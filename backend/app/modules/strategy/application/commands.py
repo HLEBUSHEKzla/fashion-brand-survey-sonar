@@ -7,12 +7,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.modules.llm.api import ModelRole, get_gateway
-from app.modules.prioritization.api import save_skeptic, signal_rows
+from app.modules.prioritization.api import apply_skeptic, quotes_of, signal_rows
 from app.modules.projects.api import get_context
+from app.modules.strategy.domain.business import business_card
 from app.modules.strategy.infrastructure.models import AlternativeRow
 from app.shared.prompts import load_prompt
 
-SKEPTIC_TOP = 8
+SKEPTIC_TOP = 12  # усі сигнали, а не лише верхні: тем зазвичай 5–9
 
 
 class VerificationQA(BaseModel):
@@ -21,37 +22,71 @@ class VerificationQA(BaseModel):
 
 
 class SkepticOut(BaseModel):
-    verification: list[VerificationQA]
     alternative_explanations: list[str]
     verdict: str = Field(description="holds | weakens | fails")
     summary: str
 
 
-def _skeptic_one(project_id: int, run_id: int | None, sig: dict) -> tuple[int, dict]:
-    system, version = load_prompt("strategy", "skeptic")
+class ClaimQuestions(BaseModel):
+    key: str
+    questions: list[str]
+
+
+class QuestionsOut(BaseModel):
+    items: list[ClaimQuestions]
+
+
+class AnswersOut(BaseModel):
+    answers: list[VerificationQA]
+
+
+def _call(project_id, run_id, task, prompt, user, schema, max_tokens=6000):
+    system, version = load_prompt("strategy", prompt)
+    res = get_gateway().run(task=task, system=system, user=user, schema=schema, role=ModelRole.SKEPTIC, effort="low",
+                            max_tokens=max_tokens, project_id=project_id, run_id=run_id)
+    return res.parsed, version
+
+
+def _skeptic_one(project_id: int, run_id: int | None, sig: dict, questions: list[str]) -> tuple[int, dict]:
+    evidence = {"evidence": [{"id": e["fragment"], "respondent": e["respondent"], "quote": e["quote"],
+                              **({"warning": e["weak"]} if e.get("weak") else {})} for e in sig["evidence"][:20]],
+                "counter_evidence": [{"id": e["fragment"], "respondent": e["respondent"], "quote": e["quote"]}
+                                     for e in sig["counter_evidence"][:12]]}
+    quotes = json.dumps(evidence["evidence"] + evidence["counter_evidence"], ensure_ascii=False, indent=1)
+    # відповідає, не знаючи висновку: інакше модель підганяє відповіді під нього
+    answers, _ = _call(project_id, run_id, "strategy.skeptic_answers", "skeptic_answers",
+                       f"<quotes>\n{quotes}\n</quotes>\n<questions>\n{json.dumps(questions, ensure_ascii=False)}\n</questions>\n"
+                       "Дай відповідь на кожне питання лише за цими цитатами.", AnswersOut)
+    qa = [x.model_dump() for x in answers.answers]
     payload = {"claim": sig["claim"], "respondents": sig["n_respondents"], "source_types": sig["source_types"],
-               "evidence": [{"id": e["fragment"], "respondent": e["respondent"], "quote": e["quote"]} for e in sig["evidence"][:14]],
-               "counter_evidence": [{"id": e["fragment"], "quote": e["quote"]} for e in sig["counter_evidence"][:8]]}
-    user = (f"<claim_with_evidence>\n{json.dumps(payload, ensure_ascii=False, indent=1)}\n</claim_with_evidence>\n"
-            "Перевір висновок за методом CoVe і поверни вердикт за схемою.")
-    res = get_gateway().run(task="strategy.skeptic", system=system, user=user, schema=SkepticOut, role=ModelRole.SKEPTIC,
-                            effort="low", max_tokens=8000, project_id=project_id, run_id=run_id)
-    out = res.parsed.model_dump()
-    if out["verdict"] not in ("holds", "weakens", "fails"):
-        out["verdict"] = "weakens"
-    out["prompt_version"] = version
-    return sig["id"], out
+               "share_in_sample": sig["share"], **evidence, "independent_answers": qa}
+    out, version = _call(project_id, run_id, "strategy.skeptic", "skeptic",
+                         f"<claim_with_evidence>\n{json.dumps(payload, ensure_ascii=False, indent=1)}\n</claim_with_evidence>\n"
+                         "Зваж незалежні відповіді й докази та винеси вердикт за схемою.", SkepticOut, 8000)
+    d = out.model_dump()
+    d["verification"] = qa
+    if d["verdict"] not in ("holds", "weakens", "fails"):
+        d["verdict"] = "weakens"
+    d["prompt_version"] = version
+    return sig["id"], d
 
 
 def run_skeptic(s: Session, project_id: int, run_id: int | None = None) -> int:
-    """Скептик бачить висновок і докази, але не міркування аналітика."""
-    sigs = [{"id": x.id, "claim": x.claim, "n_respondents": x.n_respondents, "source_types": x.source_types,
-             "evidence": x.evidence, "counter_evidence": x.counter_evidence}
+    """Chain-of-Verification у варіанті factored: питання за висновком → відповіді без висновку → вердикт."""
+    sigs = [{"id": x.id, "key": x.key, "claim": x.claim, "n_respondents": x.n_respondents, "source_types": x.source_types,
+             "evidence": x.evidence, "counter_evidence": x.counter_evidence, "share": (x.extra or {}).get("share")}
             for x in signal_rows(s, project_id)[:SKEPTIC_TOP]]
+    if not sigs:
+        return 0
+    claims = json.dumps([{"key": x["key"], "claim": x["claim"]} for x in sigs], ensure_ascii=False, indent=1)
+    asked, _ = _call(project_id, run_id, "strategy.skeptic_questions", "skeptic_questions",
+                     f"<claims>\n{claims}\n</claims>\nСклади перевірочні питання до кожного висновку.", QuestionsOut)
+    questions = {i.key: i.questions[:5] for i in asked.items}
+    default = ["Скільки різних людей кажуть про це і чи є ті, хто каже протилежне?"]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda sg: _skeptic_one(project_id, run_id, sg), sigs))
+        results = list(pool.map(lambda sg: _skeptic_one(project_id, run_id, sg, questions.get(sg["key"]) or default), sigs))
     for sid, verdict in results:
-        save_skeptic(s, sid, verdict)
+        apply_skeptic(s, sid, verdict)
     return len(results)
 
 
@@ -85,7 +120,7 @@ def build_alternatives(s: Session, project_id: int, run_id: int | None = None, c
     ctx = get_context(s, project_id)
     sigs = signal_rows(s, project_id)
     data = [{"key": x.key, "claim": x.claim, "level": x.level_label, "respondents": x.n_respondents,
-             "skeptic": (x.skeptic or {}).get("verdict"), "quotes": [e["quote"] for e in x.evidence[:2]]} for x in sigs]
+             "skeptic": (x.skeptic or {}).get("verdict"), "brand_fit": (x.extra or {}).get("brand_fit"), "quotes": [e["quote"] for e in x.evidence[:2]]} for x in sigs]
     system, _ = load_prompt("strategy", "strategist")
     user = (f"<brand_dna>\n{ctx.brand_dna}\n</brand_dna>\n"
             f"<signals>\n{json.dumps(data, ensure_ascii=False, indent=1)}\n</signals>\n"
@@ -123,4 +158,20 @@ def build_alternatives(s: Session, project_id: int, run_id: int | None = None, c
 
 def alternatives(s: Session, project_id: int) -> list[dict]:
     rows = s.scalars(select(AlternativeRow).where(AlternativeRow.project_id == project_id).order_by(AlternativeRow.key))
-    return [{c.name: getattr(r, c.name) for c in AlternativeRow.__table__.columns if c.name != "project_id"} for r in rows]
+    sigs = signal_rows(s, project_id, include_rejected=True)
+    out = []
+    for r in rows:
+        d = {c.name: getattr(r, c.name) for c in AlternativeRow.__table__.columns if c.name != "project_id"}
+        d["support"] = [{"key": x.key, "title": x.title, "level_label": x.level_label, "rejected": (x.review or {}).get("status") == "rejected",
+                         **quotes_of([x], [x.key])} for x in sigs if x.key in r.signal_keys]
+        out.append(d)
+    return out
+
+
+def save_business(s: Session, project_id: int, key: str, data: dict) -> dict:
+    row = s.scalar(select(AlternativeRow).where(AlternativeRow.project_id == project_id, AlternativeRow.key == key))
+    if row is None:
+        raise KeyError(key)
+    row.business_card = business_card(data)
+    s.commit()
+    return row.business_card
