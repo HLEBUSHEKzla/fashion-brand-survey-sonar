@@ -1,0 +1,161 @@
+"""Публічний фасад модуля methods. Інші модулі імпортують лише звідси."""
+
+from app.modules.methods.domain.calculators.agreement import (
+    cohen_kappa,
+    krippendorff_alpha_nominal,
+    landis_koch_band,
+    needs_recode,
+)
+from app.modules.methods.domain.calculators.bootstrap import bootstrap_ci
+from app.modules.methods.domain.calculators.cvi import (
+    ItemCVI,
+    PlanCVI,
+    chance_agreement,
+    i_cvi,
+    item_cvi,
+    modified_kappa,
+    plan_cvi,
+    s_cvi_ave,
+)
+from app.modules.methods.domain.calculators.evidence import (
+    Evidence,
+    EvidenceAssessment,
+    EvidenceLevel,
+    count_by_source,
+    evidence_level,
+)
+from app.modules.methods.domain.calculators.fragility import (
+    FragilityResult,
+    TopKStability,
+    signal_fragility,
+    top_k_stability,
+)
+from app.modules.methods.domain.calculators.kano import (
+    EVALUATION_TABLE,
+    KanoResult,
+    analyze_attribute,
+    category_counts,
+    classify_respondents,
+    dominant_category,
+    kano_category,
+    satisfaction_coefficients,
+)
+from app.modules.methods.domain.calculators.laddering import (
+    Ladder,
+    Link,
+    implication_matrix,
+    value_map,
+    value_maps,
+)
+from app.modules.methods.domain.calculators.maxdiff import (
+    MaxDiffScore,
+    MaxDiffTask,
+    maxdiff_counts,
+)
+from app.modules.methods.domain.calculators.opportunity import (
+    OpportunityResult,
+    opportunity,
+    opportunity_from_ratings,
+    rank_opportunities,
+    top_box_score,
+)
+from app.modules.methods.domain.calculators.ragas import faithfulness, unsupported_indices
+from app.modules.methods.domain.calculators.saturation import (
+    SaturationResult,
+    SaturationStep,
+    guest_saturation,
+    new_codes_per_interview,
+)
+from app.modules.methods.domain.calculators.semantic_differential import (
+    mean_profile,
+    osgood_d,
+    rank_by_distance,
+)
+from app.modules.methods.domain.calculators.van_westendorp import (
+    PriceCurves,
+    VanWestendorpResult,
+    cumulative_curves,
+    van_westendorp,
+)
+from app.modules.methods.domain.calculators.verbatim import is_verbatim, normalize_text
+from app.modules.methods.domain.entities import Method, SourceRef
+from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, list_methods
+
+__all__ = [
+    # реєстр
+    "Method",
+    "SourceRef",
+    "REGISTRY_VERSION",
+    "get_method",
+    "list_methods",
+    # А1
+    "ItemCVI",
+    "PlanCVI",
+    "i_cvi",
+    "chance_agreement",
+    "modified_kappa",
+    "item_cvi",
+    "s_cvi_ave",
+    "plan_cvi",
+    # А2–А3
+    "normalize_text",
+    "is_verbatim",
+    # А4
+    "cohen_kappa",
+    "krippendorff_alpha_nominal",
+    "landis_koch_band",
+    "needs_recode",
+    # А5
+    "SaturationStep",
+    "SaturationResult",
+    "guest_saturation",
+    "new_codes_per_interview",
+    # А7
+    "Ladder",
+    "Link",
+    "implication_matrix",
+    "value_map",
+    "value_maps",
+    # А8
+    "EVALUATION_TABLE",
+    "KanoResult",
+    "kano_category",
+    "classify_respondents",
+    "category_counts",
+    "satisfaction_coefficients",
+    "dominant_category",
+    "analyze_attribute",
+    # А9
+    "OpportunityResult",
+    "top_box_score",
+    "opportunity",
+    "opportunity_from_ratings",
+    "rank_opportunities",
+    "bootstrap_ci",
+    # А10
+    "MaxDiffTask",
+    "MaxDiffScore",
+    "maxdiff_counts",
+    # А11
+    "PriceCurves",
+    "VanWestendorpResult",
+    "cumulative_curves",
+    "van_westendorp",
+    # А12
+    "mean_profile",
+    "osgood_d",
+    "rank_by_distance",
+    # А14
+    "FragilityResult",
+    "TopKStability",
+    "signal_fragility",
+    "top_k_stability",
+    "Evidence",
+    "EvidenceAssessment",
+    "EvidenceLevel",
+    "evidence_level",
+    "count_by_source",
+    # А17
+    "faithfulness",
+    "unsupported_indices",
+]
