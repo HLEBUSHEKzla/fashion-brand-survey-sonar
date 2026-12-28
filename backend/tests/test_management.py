@@ -172,3 +172,16 @@ def test_idea_uses_direct_words(client, own, monkeypatch):
     a = client.post(f"{own['url']}/ideas/{idea}/assess", headers=own["h"]).json()["assessment"]
     assert seen["cached_context"] == "корпус"
     assert [q["respondent"] for q in a["said_for"]] == ["T07"] and a["supporting_signals"] == []
+
+
+def test_competitor_map_tells_its_scale(client, own):
+    from app.modules.competitors.application.commands import CompetitorRow
+
+    scores = {"expressiveness": 4, "price_level": 4, "brand_expressiveness": 5, "brand_price_level": 3}
+    with SessionLocal() as s:
+        s.add_all([CompetitorRow(project_id=own["id"], name="Перший", tier="premium", profile=scores),
+                   CompetitorRow(project_id=own["id"], name="Другий", tier="mass", profile={})])
+        s.commit()
+    data = client.get(own["url"] + "/competitors/map", headers=own["h"]).json()
+    assert data["scale"] == [1, 5] and data["missing"] == ["Другий"]
+    assert all(1 <= p[axis] <= 5 for p in data["points"] for axis in ("x", "y")) and len(data["points"]) == 2

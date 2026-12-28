@@ -22,7 +22,8 @@ export const QUADRANTS: Record<string, { label: string; hint: string }> = {
   unknown: { label: 'Недостатньо даних', hint: 'немає ДНК бренду або оцінки важливості' },
 }
 const BRAND_FIT: Record<string, string> = { core: 'ядро ДНК бренду', compatible: 'сумісне з ДНК', conflict: 'суперечить ДНК', unknown: 'відповідність ДНК невідома' }
-const KANO: Record<string, string> = { M: 'обов’язкова (M)', O: 'лінійна (O)', A: 'приваблива (A)', I: 'байдужа (I)', R: 'зворотна (R)', Q: 'сумнівна (Q)' }
+const KANO: Record<string, string> = { M: 'обов’язкова (M)', O: 'лінійна (O)', A: 'приваблива (A)', I: 'байдужа (I)', R: 'зворотна (R)', Q: 'сумнівна (Q)',
+  must_be: 'обов’язкова', one_dimensional: 'лінійна', attractive: 'приваблива', indifferent: 'байдужа', reverse: 'зворотна' }
 const REVIEW: Record<string, { label: string; cls: string }> = {
   accepted: { label: 'прийнято командою', cls: 'text-[var(--ev-behavior-fg)]' },
   changed: { label: 'змінено командою', cls: 'text-primary' },

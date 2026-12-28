@@ -26,6 +26,9 @@ class CompetitorRow(Base):
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+SCALE = [1, 5]  # обидві осі карти
+
+
 class ProfileOut(BaseModel):
     positioning: str
     audience: str
@@ -67,7 +70,7 @@ def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) 
                             max_tokens=6000, project_id=project_id)
     p = res.parsed.model_dump()
     for k in ("expressiveness", "price_level", "brand_expressiveness", "brand_price_level"):
-        p[k] = max(1, min(5, p[k]))
+        p[k] = max(SCALE[0], min(SCALE[1], p[k]))
     p["sources"] = sources
     c.profile = p
     s.commit()
@@ -104,12 +107,14 @@ def remove(s: Session, project_id: int, competitor_id: int) -> None:
 
 
 def positioning_map(s: Session, project_id: int) -> dict:
-    rows = [c for c in listing(s, project_id) if c["profile"].get("price_level")]
+    known = listing(s, project_id)
+    rows = [c for c in known if c["profile"].get("price_level")]
     points = [{"name": c["name"], "tier": c["tier"], "x": c["profile"]["expressiveness"], "y": c["profile"]["price_level"], "own": False}
               for c in rows]
     if rows:
         points.append({"name": "Наш бренд", "tier": "own", "own": True,
                        "x": round(sum(c["profile"]["brand_expressiveness"] for c in rows) / len(rows), 1),
                        "y": round(sum(c["profile"]["brand_price_level"] for c in rows) / len(rows), 1)})
-    return {"axes": {"x": ["функціональна база", "самовираження"], "y": ["дешевше", "дорожче"]}, "points": points,
+    return {"axes": {"x": ["функціональна база", "самовираження"], "y": ["дешевше", "дорожче"]}, "scale": SCALE, "points": points,
+            "missing": [c["name"] for c in known if c not in rows],
             "note": "Місця на карті — оцінка моделі за нотатками, знайденими фактами і ДНК бренду. Це ілюстрація для обговорення, а не вимірювання."}

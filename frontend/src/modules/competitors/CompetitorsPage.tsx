@@ -199,43 +199,76 @@ function PositioningMap({ projectId, refreshKey }: { projectId: string; refreshK
   const ax = (k: string) => arr<unknown>(axes, k).map(textOf)
   const [xl, xr] = ax('x')
   const [yb, yt] = ax('y')
+  const [lo, hi] = arr<number>(m.data, 'scale').length === 2 ? arr<number>(m.data, 'scale') : [1, 5]
+  const missing = arr<string>(m.data, 'missing')
   const W = 560
   const H = 380
-  const pad = 40
-  const sx = (v: number) => pad + ((Math.max(-1, Math.min(1, v)) + 1) / 2) * (W - 2 * pad)
-  const sy = (v: number) => H - pad - ((Math.max(-1, Math.min(1, v)) + 1) / 2) * (H - 2 * pad)
-  // Підтримуємо і шкалу −1…1, і 0…1
-  const norm = (v: number) => (points.every((p) => (num(p, 'x') ?? 0) >= 0 && (num(p, 'y') ?? 0) >= 0) ? v * 2 - 1 : v)
+  const pad = 48
+  const share = (v: number) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)))
+  const placed = placeLabels(
+    points.map((p) => {
+      const own = pick(p, 'own') === true
+      const tier = str(p, 'tier')
+      return {
+        own,
+        name: str(p, 'name') ?? '',
+        label: `${str(p, 'name')}${tier && !own ? ` · ${TIER_LABEL[tier] ?? tier}` : ''}`,
+        x: pad + share(num(p, 'x') ?? lo) * (W - 2 * pad),
+        y: H - pad - share(num(p, 'y') ?? lo) * (H - 2 * pad),
+      }
+    }),
+    W,
+  )
   return (
     <Section title="Карта позиціонування" description={str(m.data, 'note') ?? 'Позиції оцінено за профілями конкурентів; це орієнтир для обговорення, а не вимір сприйняття покупців.'} id="comp-map-h">
       <Card>
         <CardContent className="overflow-x-auto p-4">
-          <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-2xl" role="img" aria-label={`Карта позиціонування: ${points.map((p) => str(p, 'name')).join(', ')}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-2xl" role="img" aria-label={`Карта позиціонування: ${points.map((p) => `${str(p, 'name')} (${num(p, 'x')}; ${num(p, 'y')})`).join(', ')}`}>
             <line x1={pad} x2={W - pad} y1={H / 2} y2={H / 2} className="stroke-border" />
             <line y1={pad} y2={H - pad} x1={W / 2} x2={W / 2} className="stroke-border" />
             <text x={pad} y={H / 2 - 6} className="fill-muted-foreground text-[12px]">{xl}</text>
-            <text x={W - pad} y={H / 2 - 6} textAnchor="end" className="fill-muted-foreground text-[12px]">{xr}</text>
-            <text x={W / 2 + 6} y={H - pad + 14} className="fill-muted-foreground text-[12px]">{yb}</text>
-            <text x={W / 2 + 6} y={pad - 8} className="fill-muted-foreground text-[12px]">{yt}</text>
-            {points.map((p, i) => {
-              const x = sx(norm(num(p, 'x') ?? 0))
-              const y = sy(norm(num(p, 'y') ?? 0))
-              const own = pick(p, 'own') === true
-              return (
-                <g key={i}>
-                  <circle cx={x} cy={y} r={own ? 8 : 6} className={own ? 'fill-primary' : 'fill-muted-foreground/60'} />
-                  <text x={x + 10} y={y + 4} className={own ? 'fill-primary text-[12px] font-semibold' : 'fill-foreground text-[12px]'}>
-                    {str(p, 'name')}
-                    {str(p, 'tier') && !own ? ` · ${TIER_LABEL[str(p, 'tier') ?? ''] ?? str(p, 'tier')}` : ''}
-                  </text>
-                </g>
-              )
-            })}
+            <text x={W - pad} y={H / 2 + 16} textAnchor="end" className="fill-muted-foreground text-[12px]">{xr}</text>
+            <text x={W / 2 + 6} y={H - pad + 16} className="fill-muted-foreground text-[12px]">{yb}</text>
+            <text x={W / 2 + 6} y={pad - 10} className="fill-muted-foreground text-[12px]">{yt}</text>
+            {placed.map((p) => (
+              <g key={p.name}>
+                <circle cx={p.cx} cy={p.y} r={p.own ? 8 : 6} className={p.own ? 'fill-primary' : 'fill-muted-foreground/60'} />
+                <text x={p.tx} y={p.ty} textAnchor={p.anchor} className={p.own ? 'fill-primary text-[12px] font-semibold' : 'fill-foreground text-[12px]'}>
+                  {p.label}
+                </text>
+              </g>
+            ))}
           </svg>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
+            Обидві осі — від {lo} до {hi}. Точки з однаковою оцінкою стоять поруч.
+            {missing.length > 0 && ` Ще не проаналізовані й тому не на карті: ${missing.join(', ')}.`}
+          </p>
         </CardContent>
       </Card>
     </Section>
   )
+}
+
+type MapPoint = { own: boolean; name: string; label: string; x: number; y: number }
+
+/** Однакові оцінки — звичайна річ на шкалі від 1 до 5, тож точки розсуваються, а підписи не накладаються. */
+function placeLabels(points: MapPoint[], width: number) {
+  const same = new Map<string, number>()
+  const taken: { from: number; to: number; y: number }[] = []
+  return points.map((p) => {
+    const key = `${Math.round(p.x / 12)}:${Math.round(p.y / 12)}`
+    const order = same.get(key) ?? 0
+    same.set(key, order + 1)
+    const left = p.x > width / 2
+    const cx = p.x + order * (left ? -14 : 14)
+    const tx = left ? p.x + 8 : p.x - 8
+    const w = p.label.length * 7
+    const [from, to] = left ? [tx - w, tx] : [tx, tx + w]
+    let ty = p.y - 14
+    while (taken.some((t) => Math.abs(t.y - ty) < 14 && t.from < to && from < t.to)) ty -= 14
+    taken.push({ from, to, y: ty })
+    return { ...p, cx, tx, ty, anchor: left ? ('end' as const) : ('start' as const) }
+  })
 }
 
 function AddCompetitor({ projectId, onAdded }: { projectId: string; onAdded: () => void }) {
