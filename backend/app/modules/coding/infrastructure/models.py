@@ -36,6 +36,7 @@ class CodeAssignmentRow(Base):
     coder: Mapped[str] = mapped_column(String(20), default="main")  # main | human
     review: Mapped[str] = mapped_column(String(12), default="")  # accepted | rejected людиною
     confidence: Mapped[float] = mapped_column(Float, default=1.0)  # частка кодувальників, які поставили цей код
+    prompted: Mapped[bool | None] = mapped_column(Boolean, default=False)  # гола згода з підказкою в питанні
 
 
 class GoldCodingRow(Base):

@@ -121,3 +121,9 @@ def test_majority_against_is_disputed_even_with_behavior():
     items += [ev("form", f"c{i}", supports=False) for i in range(20)]
     r = evidence_level(items)
     assert r.level is EvidenceLevel.HYPOTHESIS and any("Спірно" in x for x in r.reasons)
+
+
+def test_talkative_person_does_not_cancel_four_others():
+    items = [ev("form", "r1")] * 6 + [ev("form", f"r{i}") for i in range(2, 6)]
+    a = evidence_level(items)
+    assert a.level == EvidenceLevel.SIGNAL and any("одна людина" in r for r in a.reasons)

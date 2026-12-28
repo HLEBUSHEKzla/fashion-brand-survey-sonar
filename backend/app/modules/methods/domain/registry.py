@@ -218,7 +218,8 @@ _METHODS: tuple[Method, ...] = (
         source_url="https://pubmed.ncbi.nlm.nih.gov/25158659/",
         params={"top_k": 5, "min_respondents": 3},
         thresholds={"max_single_respondent_share": 0.5},
-        notes="Проєктні правила: >50% доказів від одного респондента або зміна топ-5 — «крихкий».",
+        notes="Проєктні правила: >50% доказів від одного респондента — «крихкий». Рівень знижується, лише якщо без цієї людини "
+              "лишається менше трьох прихильників або змінюється топ-5.",
     ),
     Method(
         method_id="evidence_levels",

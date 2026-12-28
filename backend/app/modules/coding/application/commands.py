@@ -40,6 +40,7 @@ class Assignment(BaseModel):
     code_id: str
     quote: str
     stance: str = Field(default="for", description="for | against")
+    prompted: bool = Field(default=False, description="лише згода з підказкою в самому питанні")
 
 
 class FragmentCoding(BaseModel):
@@ -151,7 +152,7 @@ def _batches(frags: list[dict]) -> list[list[dict]]:
     return batches
 
 
-def code_all(s: Session, project_id: int, run_id: int | None = None, workers: int = 4) -> dict:
+def code_all(s: Session, project_id: int, run_id: int | None = None, workers: int = 8) -> dict:
     cb = current_codebook(s, project_id)
     if not cb or cb.status != "approved":
         raise ValueError("Кодбук ще не затверджено людиною")
@@ -184,7 +185,7 @@ def code_all(s: Session, project_id: int, run_id: int | None = None, workers: in
                     project_id=project_id, fragment_id=f["id"], fragment_code=f["code"], respondent=f["respondent"],
                     source_type=f["source_type"], code_id=a.code_id, quote=a.quote, verbatim=ok,
                     verified_source=f["source_type"] != "transcript" or bool(f.get("transcript_verified")),
-                    stance="against" if a.stance == "against" else "for",
+                    stance="against" if a.stance == "against" else "for", prompted=a.prompted,
                 ))
                 stats["assignments"] += ok
         for n in out.new_codes:
@@ -200,7 +201,7 @@ def code_all(s: Session, project_id: int, run_id: int | None = None, workers: in
 
 # ---------- надійність (А4) ----------
 
-def reliability(s: Session, project_id: int, run_id: int | None = None, workers: int = 4) -> dict:
+def reliability(s: Session, project_id: int, run_id: int | None = None, workers: int = 8) -> dict:
     """Другий кодувальник (інша модель) незалежно кодує всі фрагменти.
 
     Згода рахується по кожному коду. Код, який поставили обидва, має впевненість 1, лише перший — 0,5.

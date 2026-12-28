@@ -83,7 +83,7 @@ def run_skeptic(s: Session, project_id: int, run_id: int | None = None) -> int:
                      f"<claims>\n{claims}\n</claims>\nСклади перевірочні питання до кожного висновку.", QuestionsOut)
     questions = {i.key: i.questions[:5] for i in asked.items}
     default = ["Скільки різних людей кажуть про це і чи є ті, хто каже протилежне?"]
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda sg: _skeptic_one(project_id, run_id, sg, questions.get(sg["key"]) or default), sigs))
     for sid, verdict in results:
         apply_skeptic(s, sid, verdict)

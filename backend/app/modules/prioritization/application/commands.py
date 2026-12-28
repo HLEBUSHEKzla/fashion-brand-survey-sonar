@@ -31,6 +31,7 @@ from app.shared.prompts import load_prompt
 
 LEVEL_LABELS = {1: "гіпотеза", 2: "сигнал", 3: "підтверджено", 4: "перевірено поведінкою"}
 COMPONENTS = {"method": "методичні обмеження", "coherence": "узгодженість", "adequacy": "достатність даних", "relevance": "релевантність"}
+OWN_STORY_WORDS = 8  # коротша відповідь на навідне питання — згода, а не розповідь; проєктне рішення
 TOP_STABLE = 0.8  # проєктне рішення: у топі щонайменше у 80% повторних вибірок
 KANO = ("must_be", "one_dimensional", "attractive", "indifferent", "unknown")
 FIT = ("core", "compatible", "conflict", "unknown")
@@ -83,7 +84,18 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
     person = lambda r: dup.get(r, r)  # noqa: E731
     quality = data_quality(s, project_id, question_index(get_plan(s, project_id)))
     flagged = {r["code"] for r in quality["respondents"]}
-    is_weak = lambda code: frags.get(code, {}).get("question_id") in biased  # noqa: E731
+
+    def weak_reason(a) -> str:
+        """Чому цитата не додає прихильника. Власна розповідь у відповідь на навідне питання лишається доказом."""
+        if a.review == "accepted":
+            return ""
+        if a.prompted:
+            return "лише згода з підказкою в самому питанні"
+        f = frags.get(a.fragment_code, {})
+        if f.get("question_id") in biased and len(f["text"].split()) < OWN_STORY_WORDS:
+            return biased[f["question_id"]]
+        return ""
+
     sample = {person(f["respondent"]) for f in frags.values()}
     noise_floor = max(3, min_supporters(len(sample)))
     signals, support = [], {}
@@ -104,14 +116,18 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
         for r in (refutations or {}).get(th.key, []):
             counter.setdefault(r["fragment"], r)
 
-        evidence = [Evidence(a.source_type, person(a.respondent), a.verified_source, True, is_weak(a.fragment_code)) for a in ev_rows]
-        evidence += [Evidence(c["source_type"], person(c["respondent"]), True, False) for c in counter.values()]
-        ev_people = [a.respondent for a in ev_rows] + [c["respondent"] for c in counter.values()]
+        # копії анкети не додають ні людей, ні цитат: з однакових відповідей на те саме питання лишається одна
+        same = lambda who, fid: (person(who), frags.get(fid, {}).get("question_id") or fid)  # noqa: E731
+        unique = list({same(a.respondent, a.fragment_code): a for a in reversed(ev_rows)}.values())
+        against = list({same(c["respondent"], c["fragment"]): c for c in counter.values()}.values())
+        evidence = [Evidence(a.source_type, person(a.respondent), a.verified_source, True, bool(weak_reason(a))) for a in unique]
+        evidence += [Evidence(c["source_type"], person(c["respondent"]), True, False) for c in against]
+        ev_people = [a.respondent for a in unique] + [c["respondent"] for c in against]
         solid = [e.respondent_id for e in evidence if e.supports and not e.weak]
         frag = signal_fragility(solid) if solid else None
         # люди, у чиєму кодуванні зійшлися обидва кодувальники або яке підтвердила людина
         agreed = {person(a.respondent) for a in ev_rows
-                  if not is_weak(a.fragment_code) and ((a.confidence or 1) >= 1 or a.review == "accepted")}
+                  if not weak_reason(a) and ((a.confidence or 1) >= 1 or a.review == "accepted")}
         human = {person(a.respondent) for a in ev_rows if a.review == "accepted"}
         assess = evidence_level(evidence)
         noisy = assess.level > 1 and len(agreed) < noise_floor and len(human) < 3
@@ -135,7 +151,7 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
             seen.add(a.fragment_code)
             ev_out.append({"fragment": a.fragment_code, "respondent": a.respondent, "quote": a.quote,
                            "source_type": a.source_type, "verified": a.verified_source, "code_id": a.code_id,
-                           "confidence": a.confidence, "weak": biased.get(frags.get(a.fragment_code, {}).get("question_id"), "")})
+                           "confidence": a.confidence, "weak": weak_reason(a)})
         signals.append(SignalRow(
             project_id=project_id, key=f"S{th.key[1:]}", theme_key=th.key, title=th.name, claim=th.claim,
             level=level, level_label=LEVEL_LABELS[level], reasons=reasons,
@@ -198,7 +214,7 @@ def _concerns(x: SignalRow) -> list[Concern]:
     if e.get("agreed", 0) < e.get("noise_floor", 3):
         out.append(Concern("adequacy", True, f"Обидва кодувальники зійшлися лише на {e.get('agreed', 0)} людях (поріг {e.get('noise_floor', 3)})."))
     if (x.fragility or {}).get("fragile"):
-        out.append(Concern("adequacy", True, "Більшість доказів дала одна людина."))
+        out.append(Concern("adequacy", not x.fragility.get("survives_each_removal"), "Більшість цитат дала одна людина."))
     one_method = not {"form", "survey"} & set(x.source_types) or not {"interview", "transcript"} & set(x.source_types)
     out.append(Concern("relevance", one_method, "Вибірка невипадкова" + (" і докази зібрано одним методом." if one_method else ": висновок стосується цих респондентів.")))
     return out

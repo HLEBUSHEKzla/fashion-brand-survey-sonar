@@ -124,7 +124,10 @@ def evidence_level(
     behavior = [e for e in support if e.source_type in BEHAVIOR]
 
     fr = signal_fragility([e.respondent_id for e in resp])
-    fragile = (fr.fragile and n_resp > 0) or loo_fragile
+    # Рівень знижуємо, лише якщо без найактивнішої людини прихильників стає замало.
+    # Коли решта й без неї утворює сигнал, її багатослівність — застереження, а не причина відкинути інших.
+    dominated = fr.fragile and not fr.survives_each_removal
+    fragile = (dominated and n_resp > 0) or loo_fragile
 
     # Базовий рівень за даними респондентів.
     if n_resp == 0:
@@ -138,13 +141,16 @@ def evidence_level(
         reasons.append(f"Незалежних респондентів {n_resp}, для сигналу потрібно ≥ {signal_min_respondents}.")
     elif fragile:
         level = EvidenceLevel.HYPOTHESIS
-        reasons.extend(fr.reasons if fr.fragile else [])
+        reasons.extend(fr.reasons if dominated else [])
         if loo_fragile:
             reasons.append("Без одного з респондентів змінюється топ-5 пріоритетів — сигнал крихкий.")
         reasons.append("Крихкий сигнал іде в план другої хвилі, а не в рекомендації.")
     else:
         level = EvidenceLevel.SIGNAL
-        reasons.append(f"Незалежних респондентів: {n_resp}, сигнал не крихкий.")
+        reasons.append(f"Незалежних респондентів: {n_resp}, сигнал тримається без будь-кого з них." if fr.survives_each_removal
+                       else f"Незалежних респондентів: {n_resp}. Без одного з них доказів стане замало.")
+        if fr.fragile:
+            reasons.append(f"Застереження: {fr.top_share:.0%} цитат дала одна людина ({fr.top_respondent}).")
         solid = [e for e in resp if not (e.source_type == "transcript" and not e.verified)]
         per_type: dict[str, set[Hashable]] = {}
         for e in solid:

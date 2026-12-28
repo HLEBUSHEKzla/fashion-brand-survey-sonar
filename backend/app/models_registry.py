@@ -26,6 +26,7 @@ _ADDED_COLUMNS = [
     ("audit_findings", "resolution", "TEXT DEFAULT ''"),
     ("code_assignments", "review", "VARCHAR(12) DEFAULT ''"),
     ("code_assignments", "confidence", "FLOAT DEFAULT 1"),
+    ("code_assignments", "prompted", "BOOLEAN"),
     ("themes", "nmf_threshold", "FLOAT"),
     ("signals", "extra", "JSON"),
     ("signals", "review", "JSON"),
