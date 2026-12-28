@@ -132,7 +132,7 @@ export function AutoView({ data, depth = 0 }: { data: unknown; depth?: number })
     <dl className="flex flex-col gap-2 text-sm">
       {entries.map(([k, v]) => (
         <div key={k} className={typeof v === 'object' ? 'flex flex-col gap-1' : 'flex flex-wrap gap-x-2'}>
-          <dt className={depth === 0 && typeof v === 'object' ? 'text-xs font-semibold uppercase tracking-wide text-muted-foreground' : 'font-medium'}>{labelOf(k)}{typeof v === 'object' ? '' : ':'}</dt>
+          <dt className={depth === 0 && typeof v === 'object' ? 'label-caps text-muted-foreground' : 'font-medium'}>{labelOf(k)}{typeof v === 'object' ? '' : ':'}</dt>
           <dd className="min-w-0">
             <AutoView data={v} depth={depth + 1} />
           </dd>

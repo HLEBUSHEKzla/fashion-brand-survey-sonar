@@ -2,7 +2,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RerunHint } from '@/components/BudgetNote'
 import { GoldSet } from './GoldSet'
 import { useState, type FormEvent } from 'react'
-import { Check, Pencil, Plus, Search, CheckCircle2, Trash2, X, XCircle } from 'lucide-react'
+import { Check, Trash2, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -117,7 +117,8 @@ export function CodebookPage() {
   return (
     <>
       <PageHeader
-        title="Кодбук"
+        label="Кодбук"
+        title="слова, зведені до *сенсів*"
         description="Коди з визначенням, правилами застосування і прикладом. Кодбук затверджує людина."
         method={
           <>
@@ -129,7 +130,7 @@ export function CodebookPage() {
           <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
               <Button variant="outline" size="sm" onClick={() => setEditing({ id: '', name: '' } as Code)}>
-                <Plus aria-hidden /> Додати код
+                Додати код
               </Button>
             )}
             {version && <Badge variant="outline">версія {version}</Badge>}
@@ -153,10 +154,9 @@ export function CodebookPage() {
             </p>
           )}
           <div className="relative mb-6 max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input aria-label="Фільтр кодів" className="pl-9" placeholder="Фільтр за назвою або визначенням" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <Input aria-label="Фільтр кодів" className="" placeholder="Фільтр за назвою або визначенням" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
-          <DataState loading={cb.loading} error={cb.error} empty={codes.length === 0} onRetry={cb.reload} emptyHint="Кодбук з’явиться після етапу «Кодбук» — запустіть конвеєр.">
+          <DataState loading={cb.loading} error={cb.error} empty={codes.length === 0} onRetry={cb.reload} emptyHint="Кодбук з’явиться після етапу «Кодбук» — запусти конвеєр.">
             {families.map((fam) => (
               <Section key={fam} title={fam} id={`fam-${fam}`}>
                 <div className="grid gap-4 md:grid-cols-2">
@@ -167,7 +167,7 @@ export function CodebookPage() {
                         <CardContent className="flex flex-col gap-2 p-5">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <h3 className="font-semibold">{c.name}</h3>
+                              <h3 className="font-serif text-xl italic">{c.name}</h3>
                               <div className="mt-1 flex flex-wrap gap-1">
                                 <Badge variant="muted" className="font-mono">{c.id}</Badge>
                                 {c.origin && <Badge variant="muted">{ORIGIN_LABELS[c.origin] ?? c.origin}</Badge>}
@@ -183,7 +183,7 @@ export function CodebookPage() {
                             {canEdit && (
                               <div className="flex shrink-0 gap-1">
                                 <Button variant="ghost" size="sm" onClick={() => setEditing(c)} aria-label={`Редагувати код ${c.name}`}>
-                                  <Pencil aria-hidden /> Правка
+                                  Правка
                                 </Button>
                                 <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" onClick={() => setDeleting(c)} aria-label={`Видалити код ${c.name}`} title="Видалити код">
                                   <Trash2 aria-hidden />
@@ -316,7 +316,7 @@ function CodingsTable({ projectId, codeNames, canEdit, onChanged }: { projectId:
           </div>
           {canEdit && (
             <Button variant="outline" onClick={() => setAdding(true)}>
-              <Plus aria-hidden /> Додати кодування
+              Додати кодування
             </Button>
           )}
         </div>
@@ -362,11 +362,11 @@ function CodingsTable({ projectId, codeNames, canEdit, onChanged }: { projectId:
                 <TD>
                   {ok === true ? (
                     <span className="inline-flex items-center gap-1 text-[var(--ev-behavior-fg)]">
-                      <CheckCircle2 className="size-4" aria-hidden /> дослівно в тексті
+                      дослівно в тексті
                     </span>
                   ) : ok === false ? (
                     <span className="inline-flex items-center gap-1 text-destructive">
-                      <XCircle className="size-4" aria-hidden /> не знайдено
+                      не знайдено
                     </span>
                   ) : (
                     <span className="text-muted-foreground">—</span>
@@ -410,7 +410,7 @@ function CodingsTable({ projectId, codeNames, canEdit, onChanged }: { projectId:
           description="«Знайшов лише другий кодувальник» — призначення, з яким основний кодувальник не погодився; «відхилено самоперевіркою» — модель сама визнала код сумнівним. Такі призначення не рахуються, доки людина їх не прийме."
           id="coding-notes-h"
         >
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
+          <ul className="flex flex-col divide-y divide-border border-y border-border text-sm">
             {notes.map((n, i) => {
               const kind = str(n, 'kind') ?? ''
               const cid = str(n, 'coding_id', 'id') ?? str(items.find((x) => str(x, 'fragment') === str(n, 'fragment') && (num(x, 'confidence') ?? 1) < 1 && (!str(n, 'code_id') || str(x, 'code_id') === str(n, 'code_id'))), 'id')
@@ -423,7 +423,7 @@ function CodingsTable({ projectId, codeNames, canEdit, onChanged }: { projectId:
                   <span className="flex-1">{str(n, 'note')}</span>
                   {canEdit && cid && (kind === 'second_coder' || kind === 'self_check') && str(target, 'review') !== 'accepted' && (
                     <Button size="sm" variant="outline" onClick={() => review({ id: cid } as Loose, 'accepted')}>
-                      <Check aria-hidden /> Все ж прийняти
+                      Все ж прийняти
                     </Button>
                   )}
                   {str(target, 'review') === 'accepted' && <span className="text-xs text-[var(--ev-behavior-fg)]">прийнято людиною</span>}
@@ -513,7 +513,7 @@ function AddCodingDialog({ projectId, codeNames, onClose, onSaved }: { projectId
       description="Цитата має бути дослівним уривком з фрагмента — інакше сервер її відхилить."
       confirmLabel="Додати"
       onConfirm={async () => {
-        if (!fragment.trim() || !codeId || quote.trim().length < 3) throw new Error('Заповніть фрагмент, код і цитату')
+        if (!fragment.trim() || !codeId || quote.trim().length < 3) throw new Error('Заповни фрагмент, код і цитату')
         await api.addCoding(projectId, { fragment: fragment.trim(), code_id: codeId, quote: quote.trim(), stance })
         onSaved()
       }}

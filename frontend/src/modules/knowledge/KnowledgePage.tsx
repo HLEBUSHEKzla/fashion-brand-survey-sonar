@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { FileUp, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { BudgetNote } from '@/components/BudgetNote'
 import { Select } from '@/components/ui/select'
@@ -25,8 +25,8 @@ const CLAIM_STATUS: Record<string, { label: string; cls: string }> = {
   not_enough: { label: 'даних недостатньо', cls: 'bg-muted text-muted-foreground' },
   confirmed: { label: 'підтверджено', cls: 'bg-[var(--ev-behavior-bg)] text-[var(--ev-behavior-fg)]' },
   supported: { label: 'підтверджено', cls: 'bg-[var(--ev-behavior-bg)] text-[var(--ev-behavior-fg)]' },
-  contradicted: { label: 'суперечить даним', cls: 'bg-destructive/10 text-destructive' },
-  contradicts: { label: 'суперечить даним', cls: 'bg-destructive/10 text-destructive' },
+  contradicted: { label: 'суперечить даним', cls: 'border-destructive bg-transparent text-destructive' },
+  contradicts: { label: 'суперечить даним', cls: 'border-destructive bg-transparent text-destructive' },
   unverified: { label: 'не перевірено', cls: 'bg-muted text-muted-foreground' },
   unchecked: { label: 'не перевірено', cls: 'bg-muted text-muted-foreground' },
   not_enough_data: { label: 'не перевірено (бракує даних)', cls: 'bg-muted text-muted-foreground' },
@@ -65,7 +65,8 @@ export function KnowledgePage() {
   return (
     <>
       <PageHeader
-        title="База знань"
+        label="База знань"
+        title="що ти вже *знаєш*"
         description="Усе, що команда вже знає: брендбук, попередні дослідження, нотатки. Сонар використовує ці матеріали, але не приймає їх на віру."
         method={
           <>
@@ -77,7 +78,7 @@ export function KnowledgePage() {
       {canEdit && <AddDoc projectId={id} onAdded={docs.reload} />}
       <InlineError message={err} />
       <Section title="Документи" id="kb-docs-h">
-        <DataState loading={docs.loading} error={docs.error} empty={items.length === 0} onRetry={docs.reload} emptyTitle="База знань порожня" emptyHint="Додайте документ вище або завантажте демо-набір.">
+        <DataState loading={docs.loading} error={docs.error} empty={items.length === 0} onRetry={docs.reload} emptyTitle="База знань порожня" emptyHint="Додай документ вище або завантаж демо-набір.">
           <div className="flex flex-col gap-4">
             {items.map((d, i) => {
               const did = str(d, 'id') ?? String(i)
@@ -184,7 +185,7 @@ function AddDoc({ projectId, onAdded }: { projectId: string; onAdded: () => void
   const [fileMsg, setFileMsg] = useState<string>()
   async function upload() {
     const f = fileRef.current?.files?.[0]
-    if (!f) return setError('Оберіть файл')
+    if (!f) return setError('Обери файл')
     setPending(true)
     setError(undefined)
     setFileMsg(undefined)
@@ -217,7 +218,7 @@ function AddDoc({ projectId, onAdded }: { projectId: string; onAdded: () => void
   return (
     <Card className="mb-10">
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
+        <CardTitle as="h2">
           <Plus className="size-4" aria-hidden /> Додати документ
         </CardTitle>
       </CardHeader>
@@ -231,13 +232,13 @@ function AddDoc({ projectId, onAdded }: { projectId: string; onAdded: () => void
               <Input id="kb-file" ref={fileRef} type="file" accept=".pdf,.docx,.md,.txt,.csv,.xlsx" />
             </Field>
             <Button type="button" variant="outline" onClick={upload} disabled={pending}>
-              <FileUp aria-hidden /> Завантажити файл
+              Завантажити файл
             </Button>
           </div>
           {fileMsg && <p role="status" className="text-sm text-primary">{fileMsg}</p>}
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">Або вставте текст:</p>
+          <p className="text-sm text-muted-foreground">Або встав текст:</p>
           <Field label="Назва" htmlFor="kb-title">
             <Input id="kb-title" value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Напр., Нотатки з розмови з виробником" />
           </Field>

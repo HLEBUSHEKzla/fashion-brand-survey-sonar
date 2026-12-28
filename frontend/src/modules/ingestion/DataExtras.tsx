@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ClipboardPaste, Pencil } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { list, num, pick, str, textOf, type Loose } from '@/lib/utils'
@@ -48,8 +47,8 @@ export function PasteInterviewCard({ projectId, onDone }: { projectId: string; o
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2 text-base">
-          <ClipboardPaste className="size-4" aria-hidden /> Вставити текст інтерв’ю
+        <CardTitle as="h2">
+          Вставити текст інтерв’ю
         </CardTitle>
         <CardDescription>
           Для письмових інтерв’ю або розшифровки, скопійованої зі стороннього сервісу. Формат реплік: «Інтерв’юер: …» / «Респондент: …» або «Speaker 1: …». Імена й контакти буде знеособлено.
@@ -110,12 +109,12 @@ export function FragmentEdit({ projectId, f, onSaved }: { projectId: string; f: 
   return (
     <>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={`Виправити фрагмент ${fid}`}>
-        <Pencil aria-hidden /> Виправити
+        Виправити
       </Button>
       {open && (
         <ConfirmDialog
           title={`Фрагмент ${fid}`}
-          description="Замініть ім’я, телефон, адресу чи інші дані, що вказують на людину, на [ім’я], [телефон] тощо. Зміст відповіді не переписуйте — цитата має лишатися дослівною."
+          description="Заміни ім’я, телефон, адресу чи інші дані, що вказують на людину, на [ім’я], [телефон] тощо. Зміст відповіді не переписуй — цитата має лишатися дослівною."
           confirmLabel="Зберегти"
           onConfirm={async () => {
             await api.patchFragment(projectId, typeof f.id === 'number' ? (f.id as number) : fid, { text: text.trim(), speaker_role: isTranscript && role ? role : undefined })
@@ -174,7 +173,6 @@ export function DataQuality({ projectId, refreshKey }: { projectId: string; refr
                 <ul className="mt-2 flex flex-col gap-1.5">
                   {warnings.map((w, i) => (
                     <li key={i} className="flex gap-2 text-sm">
-                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--ev-signal-fg)]" aria-hidden />
                       {w}
                     </li>
                   ))}
@@ -186,7 +184,7 @@ export function DataQuality({ projectId, refreshKey }: { projectId: string; refr
             {flagged.length === 0 ? (
               <p className="text-sm text-muted-foreground">Підозрілих відповідей не знайдено.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+              <ul className="flex flex-col divide-y divide-border border-y border-border">
                 {flagged.map((r) => (
                   <li key={str(r, 'code')} className="flex flex-wrap items-start gap-2 p-3 text-sm">
                     <Link to={`?fragment=${encodeURIComponent(`${str(r, 'code')}-001`)}`} className="w-14 font-mono text-xs text-primary hover:underline" aria-label={`Відкрити відповіді ${str(r, 'code')}`}>

@@ -1,7 +1,6 @@
 import { CriteriaCard, ExtraResults, PilotIssues, QuestionnaireActions, QuestionnaireEditor, SemanticTarget } from './Wave2Extras'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Copy, FlaskConical, Upload } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -48,7 +47,7 @@ function questionnaireText(q: Loose): string {
   const items = arr<Loose>(q, 'maxdiff_items')
   const tasks = arr<unknown[]>(q, 'maxdiff_tasks')
   if (tasks.length) {
-    out.push('## MaxDiff: у кожному наборі оберіть найважливіше і найменш важливе')
+    out.push('## MaxDiff: у кожному наборі обери найважливіше і найменш важливе')
     const itemText = (idx: unknown) => str(items.find((i) => str(i, 'id') === textOf(idx)), 'text') ?? textOf(idx)
     tasks.forEach((t, i) => out.push(`Набір ${i + 1}: ${(Array.isArray(t) ? t : []).map(itemText).join(' · ')}`))
     out.push('')
@@ -91,7 +90,8 @@ export function Wave2Page() {
   return (
     <>
       <PageHeader
-        title="Друга хвиля"
+        label="Друга хвиля"
+        title="перевір це *цифрами*"
         description="Анкета, яка перевіряє альтернативи на більшій вибірці: парні питання Кано, MaxDiff і цінова чутливість за Van Westendorp."
         method={
           <>
@@ -103,7 +103,7 @@ export function Wave2Page() {
         actions={
           hasQ && (
             <Button variant="outline" onClick={copy}>
-              <Copy aria-hidden /> {copied ? 'Скопійовано' : 'Копіювати текст анкети'}
+              {copied ? 'Скопійовано' : 'Копіювати текст анкети'}
             </Button>
           )
         }
@@ -213,19 +213,18 @@ function Results({ results, synthetic }: { results: Loose; synthetic: boolean })
   return (
     <section aria-labelledby="w2-res-h" className="mb-10">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h2 id="w2-res-h" className="text-lg font-semibold">
+        <h2 id="w2-res-h" className="display-2">
           Розрахунки
         </h2>
         {n !== undefined && <Badge variant="outline">n = {n}</Badge>}
         {synthetic && (
           <Badge className="border-transparent bg-[var(--ev-signal-bg)] text-[var(--ev-signal-fg)]">
-            <FlaskConical className="size-3.5" aria-hidden /> синтетичні дані для демо
+            синтетичні дані для демо
           </Badge>
         )}
       </div>
       {synthetic && (
-        <p role="note" className="mb-6 flex items-center gap-2 rounded-md border-2 border-[var(--ev-signal-fg)]/50 bg-[var(--ev-signal-bg)] px-4 py-3 text-sm font-medium text-[var(--ev-signal-fg)]">
-          <FlaskConical className="size-5 shrink-0" aria-hidden />
+        <p role="note" className="mb-6 flex items-center gap-2 rounded-md bg-[var(--ev-signal-bg)] px-4 py-3 text-sm font-medium text-[var(--ev-signal-fg)]">
           Синтетичні дані, на рівні доказовості не впливають. Відповіді згенеровано програмно лише для показу розрахунків.
         </p>
       )}
@@ -289,11 +288,11 @@ function Results({ results, synthetic }: { results: Loose; synthetic: boolean })
                   <span className="truncate" title={str(m, 'text')}>
                     {str(m, 'text')}
                   </span>
-                  <span className="h-3 rounded-sm bg-primary/40" style={{ width: `${Math.max(0, (sc / maxScore) * 100)}%` }} aria-hidden />
+                  <span className="h-6 rounded-sm bg-primary" style={{ width: `${Math.max(0, (sc / maxScore) * 100)}%` }} aria-hidden />
                   <span className="text-right tabular-nums" title={`краще ${num(m, 'best') ?? '—'}, гірше ${num(m, 'worst') ?? '—'}, показів ${num(m, 'shown') ?? '—'}`}>
                     {sc.toFixed(1)}
                     {arr<number>(m, 'ci').length === 2 && (
-                      <span className="block text-[10px] text-muted-foreground">
+                      <span className="block text-[12px] text-muted-foreground">
                         {arr<number>(m, 'ci')[0].toFixed(0)}…{arr<number>(m, 'ci')[1].toFixed(0)}
                       </span>
                     )}
@@ -363,7 +362,7 @@ function ResultsUpload({ projectId, onResult }: { projectId: string; onResult: (
   async function submit(e: FormEvent) {
     e.preventDefault()
     const f = ref.current?.files?.[0]
-    if (!f) return setError('Оберіть CSV-файл')
+    if (!f) return setError('Обери CSV-файл')
     setPending('upload')
     setError(undefined)
     try {
@@ -388,8 +387,8 @@ function ResultsUpload({ projectId, onResult }: { projectId: string; onResult: (
   return (
     <Card className="mb-10">
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <Upload className="size-4" aria-hidden /> Результати другої хвилі
+        <CardTitle as="h2">
+          Результати другої хвилі
         </CardTitle>
         <CardDescription>CSV з відповідями (експорт з Google Forms у колонки вище). Після завантаження бекенд перерахує Кано, MaxDiff і ціни.</CardDescription>
       </CardHeader>
@@ -404,7 +403,7 @@ function ResultsUpload({ projectId, onResult }: { projectId: string; onResult: (
         </form>
         <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center">
           <Button variant="outline" onClick={demo} disabled={!!pending}>
-            <FlaskConical aria-hidden /> {pending === 'demo' ? 'Генеруємо…' : 'Згенерувати синтетичні відповіді для демо'}
+            {pending === 'demo' ? 'Генеруємо…' : 'Згенерувати синтетичні відповіді для демо'}
           </Button>
           <p className="text-xs text-muted-foreground">Програмно згенеровані відповіді, лише щоб показати розрахунки. Не замінюють живих респондентів.</p>
         </div>

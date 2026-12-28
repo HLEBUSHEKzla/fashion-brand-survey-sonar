@@ -35,7 +35,7 @@ export function BusinessCard({ projectId, altKey, card, canEdit, onSaved }: { pr
       const body: Record<string, number> = {}
       for (const f of FIELDS) {
         const v = Number(vals[f.key].replace(',', '.'))
-        if (!Number.isFinite(v) || vals[f.key] === '') throw new Error(`Заповніть «${f.label}»`)
+        if (!Number.isFinite(v) || vals[f.key] === '') throw new Error(`Заповни «${f.label}»`)
         body[f.key] = v
       }
       await api.putBusiness(projectId, altKey, body)
@@ -49,7 +49,7 @@ export function BusinessCard({ projectId, altKey, card, canEdit, onSaved }: { pr
   const hasComputed = Object.keys(computed).length > 0
   return (
     <div>
-      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Бізнес-картка</h4>
+      <h4 className="mb-1 label-caps text-muted-foreground">Бізнес-картка</h4>
       <p className="mb-2 text-xs text-muted-foreground">Цифри — припущення команди, не результат дослідження. Розрахунок показує, за яких умов варіант сходиться економічно.</p>
       <div className="grid grid-cols-2 gap-2">
         {FIELDS.map((f) => (

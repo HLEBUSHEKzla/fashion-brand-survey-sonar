@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Download, Lock, Pencil, Users } from 'lucide-react'
 import { api, downloadAuthed } from '@/lib/api'
 import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
 import { Section } from '@/components/page'
@@ -39,11 +38,11 @@ export function CriteriaCard({ projectId, q, locked, canEdit, onSaved }: { proje
   return (
     <Card className="mb-8">
       <CardContent className="flex flex-col gap-3 p-5">
-        <h2 className="flex items-center gap-2 font-semibold">
-          {locked && <Lock className="size-4 text-muted-foreground" aria-hidden />} Критерії рішення
+        <h2 className="font-serif text-2xl italic">
+          Критерії рішення
         </h2>
         <p className="text-sm text-muted-foreground">
-          Запишіть до збору відповідей, за яких результатів команда вважатиме альтернативу підтвердженою, напр. «CS+ властивості A ≥ 0,5 і нижня межа ДІ вище 0,3» або «OPP не нижче 450 грн». Якщо
+          Запиши до збору відповідей, за яких результатів команда вважатиме альтернативу підтвердженою, напр. «CS+ властивості A ≥ 0,5 і нижня межа ДІ вище 0,3» або «OPP не нижче 450 грн». Якщо
           формулювати критерії після того, як побачили дані, їх легко підігнати під бажаний висновок.
         </p>
         <Field label="Один критерій на рядок" htmlFor="w2-crit">
@@ -93,7 +92,7 @@ export function QuestionnaireEditor({ projectId, q, onClose, onSaved }: { projec
   return (
     <Card className="mb-8 border-primary/40">
       <CardContent className="flex flex-col gap-5 p-5">
-        <h2 className="font-semibold">Правка анкети</h2>
+        <h2 className="font-serif text-2xl italic">Правка анкети</h2>
         <Field label="Вступ" htmlFor="qe-intro">
           <Textarea id="qe-intro" value={str(d, 'intro') ?? ''} onChange={(e) => set(['intro'], e.target.value)} />
         </Field>
@@ -178,19 +177,19 @@ export function QuestionnaireActions({ projectId, canEdit, onEdit, onPiloted }: 
     <div className="mb-8 flex flex-wrap items-start gap-2">
       {canEdit && (
         <Button variant="outline" onClick={onEdit}>
-          <Pencil aria-hidden /> Редагувати анкету
+          Редагувати анкету
         </Button>
       )}
       {canEdit && (
         <span className="flex flex-col">
           <Button variant="outline" onClick={pilot} disabled={pending === 'pilot'}>
-            <Users aria-hidden /> {pending === 'pilot' ? 'Пілот триває…' : 'Пілот на синтетичних персонах'}
+            {pending === 'pilot' ? 'Пілот триває…' : 'Пілот на синтетичних персонах'}
           </Button>
           <BudgetNote className="mt-1" />
         </span>
       )}
       <Button variant="outline" onClick={download} disabled={pending === 'md'}>
-        <Download aria-hidden /> Текст для Google Forms (.md)
+        Текст для Google Forms (.md)
       </Button>
       <InlineError message={error} />
     </div>
@@ -260,7 +259,7 @@ export function SemanticTarget({ projectId, q, canEdit, onSaved }: { projectId: 
   return (
     <Section
       title="Семантичний диференціал: цільовий профіль"
-      description={`Респонденти оцінюють ${list(sem, 'objects').map((o) => str(o, 'title')).filter(Boolean).join(', ') || 'бренд і конкурентів'} за парами прикметників від −3 до +3. Задайте, яким бренд хоче бути — результати покажуть відстань.`}
+      description={`Респонденти оцінюють ${list(sem, 'objects').map((o) => str(o, 'title')).filter(Boolean).join(', ') || 'бренд і конкурентів'} за парами прикметників від −3 до +3. Задай, яким бренд хоче бути — результати покажуть відстань.`}
       id="sem-h"
     >
       <div className="flex flex-col gap-3">

@@ -34,13 +34,13 @@ export function Quote({ q, tone = 'for' }: { q: unknown; tone?: 'for' | 'against
   return (
     <figure
       className={cn(
-        'border-l-2 py-1 pl-3 text-sm',
-        tone === 'for' && 'border-[var(--ev-behavior-fg)]/60',
-        tone === 'against' && 'border-destructive/60',
+        'border-l-2 pl-4',
+        tone === 'for' && 'border-foreground',
+        tone === 'against' && 'border-destructive',
         tone === 'neutral' && 'border-border',
       )}
     >
-      <blockquote className={cn('font-serif italic leading-relaxed', weak && 'text-muted-foreground')}>«{text}»</blockquote>
+      <blockquote className={cn('font-serif text-xl italic', weak && 'text-muted-foreground')}>«{text}»</blockquote>
       {weak && (
         <p className="mt-1 text-xs text-[var(--ev-signal-fg)]" title={weak}>
           відповідь на навідне питання, у рівень доказовості не враховано

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ExternalLink, Globe, Microscope, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { BudgetNote } from '@/components/BudgetNote'
 import { api } from '@/lib/api'
@@ -54,7 +54,8 @@ export function CompetitorsPage() {
   return (
     <>
       <PageHeader
-        title="Конкуренти"
+        label="Конкуренти"
+        title="хто ще *поруч*"
         description="Профілі конкурентів з урахуванням рівня ринку. Дані з інтернету — контекст ринку, найнижчий рівень доказів."
         method={<p>Профіль будується з публічних джерел і порівнюється лише з конкурентами того самого рівня (mass, niche, premium, luxury). Факт приймається лише за двох незалежних джерел.</p>}
       />
@@ -72,7 +73,7 @@ export function CompetitorsPage() {
                 type="button"
                 aria-pressed={filter === t.value}
                 onClick={() => setFilter(t.value)}
-                className={cn('rounded-full border px-3 py-1 text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-ring', filter === t.value ? 'border-primary bg-accent-soft text-primary' : 'border-border hover:bg-muted')}
+                className={cn('rounded-md border-2 px-4 py-1 font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-ring', filter === t.value ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted')}
               >
                 {t.value ? TIER_LABEL[t.value] : t.label}
               </button>
@@ -80,7 +81,7 @@ export function CompetitorsPage() {
           </div>
         }
       >
-        <DataState loading={comps.loading} error={comps.error} empty={shown.length === 0} onRetry={comps.reload} emptyTitle="Конкурентів ще немає" emptyHint="Додайте конкурента вище.">
+        <DataState loading={comps.loading} error={comps.error} empty={shown.length === 0} onRetry={comps.reload} emptyTitle="Конкурентів ще немає" emptyHint="Додай конкурента вище.">
           <div className="grid gap-4 md:grid-cols-2">
             {shown.map((c, i) => {
               const cid = str(c, 'id') ?? String(i)
@@ -120,10 +121,10 @@ export function CompetitorsPage() {
                     {canEdit && (
                       <div className="flex flex-wrap items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => analyze(cid)} disabled={!!busy}>
-                          <Microscope aria-hidden /> {busy === cid ? 'Аналізуємо…' : 'Аналіз за нотатками'}
+                          {busy === cid ? 'Аналізуємо…' : 'Аналіз за нотатками'}
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => analyze(cid, true)} disabled={!!busy}>
-                          <Globe aria-hidden /> {busy === `${cid}:web` ? 'Шукаємо…' : 'Аналіз з пошуком в інтернеті'}
+                          {busy === `${cid}:web` ? 'Шукаємо…' : 'Аналіз з пошуком в інтернеті'}
                         </Button>
                         <BudgetNote />
                       </div>
@@ -212,10 +213,10 @@ function PositioningMap({ projectId, refreshKey }: { projectId: string; refreshK
           <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-2xl" role="img" aria-label={`Карта позиціонування: ${points.map((p) => str(p, 'name')).join(', ')}`}>
             <line x1={pad} x2={W - pad} y1={H / 2} y2={H / 2} className="stroke-border" />
             <line y1={pad} y2={H - pad} x1={W / 2} x2={W / 2} className="stroke-border" />
-            <text x={pad} y={H / 2 - 6} className="fill-muted-foreground text-[11px]">{xl}</text>
-            <text x={W - pad} y={H / 2 - 6} textAnchor="end" className="fill-muted-foreground text-[11px]">{xr}</text>
-            <text x={W / 2 + 6} y={H - pad + 14} className="fill-muted-foreground text-[11px]">{yb}</text>
-            <text x={W / 2 + 6} y={pad - 8} className="fill-muted-foreground text-[11px]">{yt}</text>
+            <text x={pad} y={H / 2 - 6} className="fill-muted-foreground text-[12px]">{xl}</text>
+            <text x={W - pad} y={H / 2 - 6} textAnchor="end" className="fill-muted-foreground text-[12px]">{xr}</text>
+            <text x={W / 2 + 6} y={H - pad + 14} className="fill-muted-foreground text-[12px]">{yb}</text>
+            <text x={W / 2 + 6} y={pad - 8} className="fill-muted-foreground text-[12px]">{yt}</text>
             {points.map((p, i) => {
               const x = sx(norm(num(p, 'x') ?? 0))
               const y = sy(norm(num(p, 'y') ?? 0))
@@ -223,7 +224,7 @@ function PositioningMap({ projectId, refreshKey }: { projectId: string; refreshK
               return (
                 <g key={i}>
                   <circle cx={x} cy={y} r={own ? 8 : 6} className={own ? 'fill-primary' : 'fill-muted-foreground/60'} />
-                  <text x={x + 10} y={y + 4} className={own ? 'fill-primary text-[12px] font-semibold' : 'fill-foreground text-[11px]'}>
+                  <text x={x + 10} y={y + 4} className={own ? 'fill-primary text-[12px] font-semibold' : 'fill-foreground text-[12px]'}>
                     {str(p, 'name')}
                     {str(p, 'tier') && !own ? ` · ${TIER_LABEL[str(p, 'tier') ?? ''] ?? str(p, 'tier')}` : ''}
                   </text>
@@ -263,8 +264,8 @@ function AddCompetitor({ projectId, onAdded }: { projectId: string; onAdded: () 
   return (
     <Card className="mb-10">
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <Plus className="size-4" aria-hidden /> Додати конкурента
+        <CardTitle as="h2">
+          Додати конкурента
         </CardTitle>
       </CardHeader>
       <CardContent>

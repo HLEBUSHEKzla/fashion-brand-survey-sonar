@@ -68,7 +68,7 @@ export function ConfirmDialog({
         {typeToConfirm !== undefined && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="confirm-type">
-              Щоб підтвердити, введіть: <span className="font-mono">{typeToConfirm}</span>
+              Щоб підтвердити, введи: <span className="font-mono">{typeToConfirm}</span>
             </Label>
             <Input id="confirm-type" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </div>

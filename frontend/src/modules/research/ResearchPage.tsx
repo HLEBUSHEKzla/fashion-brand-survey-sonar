@@ -1,6 +1,6 @@
 import { BudgetNote } from '@/components/BudgetNote'
 import { useState, type FormEvent } from 'react'
-import { ExternalLink, Search } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -32,7 +32,7 @@ function reliability(s: Loose): { label: string; cls: string; value?: string } {
   const map = {
     high: { label: 'висока надійність', cls: 'bg-[var(--ev-behavior-bg)] text-[var(--ev-behavior-fg)]' },
     medium: { label: 'середня надійність', cls: 'bg-[var(--ev-signal-bg)] text-[var(--ev-signal-fg)]' },
-    low: { label: 'низька надійність', cls: 'bg-destructive/10 text-destructive' },
+    low: { label: 'низька надійність', cls: 'border-destructive bg-transparent text-destructive' },
   }
   return level ? { ...map[level], value } : { label: 'надійність не оцінено', cls: 'bg-muted text-muted-foreground' }
 }
@@ -55,7 +55,7 @@ function SourceList({ sources }: { sources: Loose[] }) {
                   <EvidenceBadge level="hypothesis" />
                   {str(s, 'source_type', 'kind', 'type') && <Badge variant="muted">{str(s, 'source_type', 'kind', 'type')}</Badge>}
                 </div>
-                <h3 className="font-medium">
+                <h3 className="font-serif text-xl italic">
                   {url ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">
                       {str(s, 'title', 'name') ?? url} <ExternalLink className="size-3.5" aria-hidden />
@@ -106,7 +106,8 @@ export function ResearchPage() {
   return (
     <>
       <PageHeader
-        title="Інтернет"
+        label="Інтернет"
+        title="що кажуть у *мережі*"
         description="Пошук контексту ринку з оцінкою надійності джерел. Дані з інтернету — окремий, найнижчий рівень доказів і не змішуються з голосом респондентів."
         method={
           <>
@@ -118,8 +119,7 @@ export function ResearchPage() {
       {canEdit && (
         <form onSubmit={submit} role="search" aria-label="Пошук в інтернеті" className="mb-8 flex gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input aria-label="Пошуковий запит" className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Напр., ринок колгот в Україні 2026, середня ціна" />
+            <Input aria-label="Пошуковий запит" className="" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Напр., ринок колгот в Україні 2026, середня ціна" />
           </div>
           <Button type="submit" disabled={pending || !query.trim()}>
             {pending ? 'Шукаємо…' : 'Шукати'}
@@ -135,7 +135,7 @@ export function ResearchPage() {
         </Section>
       )}
       <Section title="Збережені джерела" id="res-saved-h">
-        <DataState loading={saved.loading} error={saved.error} empty={savedItems.length === 0} onRetry={saved.reload} emptyTitle="Ще немає збережених джерел" emptyHint="Виконайте пошуковий запит вище.">
+        <DataState loading={saved.loading} error={saved.error} empty={savedItems.length === 0} onRetry={saved.reload} emptyTitle="Ще немає збережених джерел" emptyHint="Виконай пошуковий запит вище.">
           <SourceList sources={savedItems} />
         </DataState>
       </Section>

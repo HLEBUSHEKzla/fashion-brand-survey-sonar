@@ -1,5 +1,4 @@
 import { useId, useState, type FormEvent } from 'react'
-import { CheckCircle2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -39,7 +38,7 @@ export function DecisionForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!choice) return setError('Оберіть варіант рішення')
+    if (!choice) return setError('Обери варіант рішення')
     if (reason.trim().length < 3) return setError('Причина обов’язкова: вона потрапить у журнал рішень')
     setPending(true)
     setError(undefined)
@@ -56,8 +55,7 @@ export function DecisionForm({
 
   if (done) {
     return (
-      <p role="status" className="flex items-center gap-2 text-sm">
-        <CheckCircle2 className="size-4 text-[var(--ev-behavior-fg)]" aria-hidden />
+      <p role="status" className="font-bold">
         Рішення записано в журнал. Можна продовжити конвеєр.
       </p>
     )
@@ -67,12 +65,12 @@ export function DecisionForm({
     <form onSubmit={submit} className="flex flex-col gap-4" aria-label="Рішення людини">
       {askOwnView && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${uid}-own`}>Спершу — ваша власна думка (необов’язково)</Label>
+          <Label htmlFor={`${uid}-own`}>Спершу — твоя власна думка (необов’язково)</Label>
           <Textarea
             id={`${uid}-own`}
             value={ownView}
             onChange={(e) => setOwnView(e.target.value)}
-            placeholder="Що ви очікуєте побачити або яку гіпотезу маєте — до того, як дивитися розбір системи"
+            placeholder="Що ви очікуєш побачити або яку гіпотезу маєш — до того, як дивитися розбір системи"
             className="min-h-[64px]"
           />
         </div>
@@ -83,8 +81,8 @@ export function DecisionForm({
           <label
             key={o.value}
             className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm transition-colors focus-within:outline-2 focus-within:outline-ring',
-              choice === o.value ? 'border-primary bg-accent-soft' : 'border-border hover:bg-muted',
+              'flex cursor-pointer items-center gap-3 rounded-md border-2 px-6 py-3 focus-within:outline-2 focus-within:outline-ring',
+              choice === o.value ? 'border-primary' : 'border-border hover:bg-muted',
             )}
           >
             <input type="radio" name={`${uid}-choice`} value={o.value} checked={choice === o.value} onChange={() => setChoice(o.value)} className="accent-[var(--primary)]" />
@@ -96,7 +94,7 @@ export function DecisionForm({
         <Label htmlFor={`${uid}-reason`}>
           Причина <span aria-hidden className="text-destructive">*</span>
         </Label>
-        <Textarea id={`${uid}-reason`} required aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Чому саме так? На які докази спираєтесь?" />
+        <Textarea id={`${uid}-reason`} required aria-required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Чому саме так? На які докази спираєшся?" />
       </div>
       <InlineError message={error} />
       <div>

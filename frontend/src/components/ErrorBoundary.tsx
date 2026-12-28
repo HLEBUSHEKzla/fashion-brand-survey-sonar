@@ -1,5 +1,4 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle, RotateCw } from 'lucide-react'
 import { Button } from './ui/button'
 
 const RELOAD_KEY = 'sonar.chunk-reload-at'
@@ -50,19 +49,18 @@ export class ErrorBoundary extends Component<{ children: ReactNode; scope?: 'app
     if (!error) return this.props.children
     const chunk = isChunkError(error)
     return (
-      <div role="alert" className={this.props.scope === 'route' ? 'py-16' : 'flex min-h-screen items-center justify-center px-6'}>
-        <div className="mx-auto max-w-lg text-center">
-          <AlertTriangle className="mx-auto size-8 text-[var(--ev-signal-fg)]" aria-hidden />
-          <h1 className="mt-4 font-serif text-2xl font-semibold">{chunk ? 'Вийшла нова версія Сонара' : 'Щось пішло не так на цьому екрані'}</h1>
-          <p className="mt-2 text-muted-foreground">
+      <div role="alert" className={this.props.scope === 'route' ? 'py-16' : 'flex min-h-screen items-center px-6 lg:px-16'}>
+        <div className="max-w-2xl">
+          <h1 className="display-1">{chunk ? 'є нова версія Сонара' : 'щось пішло не так'}</h1>
+          <p className="mt-6 text-lg text-muted-foreground">
             {chunk
-              ? 'Сторінку відкрито до оновлення, і частина файлів уже змінилася. Оновіть сторінку — дані не втратяться.'
-              : 'Дані на сервері не постраждали. Спробуйте оновити сторінку; якщо помилка повториться, повідомте розробника.'}
+              ? 'Сторінку відкрито до оновлення, і частина файлів уже змінилася. Онови сторінку — дані не втратяться.'
+              : 'Дані на сервері не постраждали. Спробуй оновити сторінку; якщо помилка повториться, повідом розробника.'}
           </p>
           {!chunk && <p className="mt-3 break-words font-mono text-xs text-muted-foreground">{error.message}</p>}
-          <div className="mt-6 flex justify-center gap-2">
+          <div className="mt-6 flex gap-3">
             <Button onClick={() => window.location.reload()}>
-              <RotateCw aria-hidden /> Оновити
+              Оновити
             </Button>
             {this.props.scope === 'route' && (
               <Button variant="outline" onClick={() => this.setState({ error: null })}>

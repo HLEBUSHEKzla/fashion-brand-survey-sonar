@@ -3,7 +3,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RerunHint } from '@/components/BudgetNote'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FileUp, Link2, Search, Trash2, Users } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -86,12 +86,13 @@ export function DataPage() {
   return (
     <>
       <PageHeader
-        title="Дані"
+        label="Дані"
+        title="що люди *сказали*"
         description="Форми, письмові інтерв’ю та готові розшифровки аудіо, зроблені стороннім сервісом. Усе знеособлюється до відправки в модель."
         method={
           <>
-            <p>У MVP Сонар сам аудіо не розпізнає: завантажте готову розшифровку (txt, docx, srt, vtt або JSON із сегментами) з будь-якого сервісу.</p>
-            <p>Якщо сервіс розмітив дикторів, зіставте мітки («Speaker 1») з ролями. Кодуються лише репліки респондента.</p>
+            <p>У MVP Сонар сам аудіо не розпізнає: завантаж готову розшифровку (txt, docx, srt, vtt або JSON із сегментами) з будь-якого сервісу.</p>
+            <p>Якщо сервіс розмітив дикторів, зістав мітки («Speaker 1») з ролями. Кодуються лише репліки респондента.</p>
             <p>Цитата з незвіреної розшифровки не може бути єдиною опорою сигналу рівня «підтверджено». Позначку «звірено з аудіо» ставить людина після вибіркового прослуховування.</p>
           </>
         }
@@ -122,7 +123,7 @@ export function DataPage() {
           )
         }
       >
-        <DataState loading={resp.loading} error={resp.error} empty={respondents.length === 0} onRetry={resp.reload} emptyHint="Завантажте файли вище або демо-набір на сторінці проєктів.">
+        <DataState loading={resp.loading} error={resp.error} empty={respondents.length === 0} onRetry={resp.reload} emptyHint="Завантаж файли вище або демо-набір на сторінці проєктів.">
           <Table caption="Респонденти">
             <THead>
               <TR>
@@ -215,7 +216,7 @@ function RespondentRow({ r, projectId, canEdit, onMap, onChanged, onDeleted }: {
         <div className="flex justify-end gap-1">
           {transcript && canEdit && (
             <Button variant="outline" size="sm" onClick={onMap}>
-              <Users aria-hidden /> Диктори
+              Диктори
             </Button>
           )}
           {canEdit && (
@@ -272,7 +273,7 @@ function SpeakerDialog({ projectId, r, onClose, onSaved }: { projectId: string; 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Диктори: {str(r, 'code', 'label') ?? rid}</DialogTitle>
-          <DialogDescription>Зіставте мітки дикторів зі сервісу розпізнавання з ролями. Кодуються лише репліки респондента; питання інтерв’юера лишаються контекстом.</DialogDescription>
+          <DialogDescription>Зістав мітки дикторів зі сервісу розпізнавання з ролями. Кодуються лише репліки респондента; питання інтерв’юера лишаються контекстом.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           {allLabels.map((l) => (
@@ -320,7 +321,7 @@ function UploadCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   async function submit(e: FormEvent) {
     e.preventDefault()
     const files = Array.from(ref.current?.files ?? [])
-    if (!files.length) return setError('Оберіть хоча б один файл')
+    if (!files.length) return setError('Обери хоча б один файл')
     setPending(true)
     setError(undefined)
     const out: string[] = []
@@ -342,8 +343,8 @@ function UploadCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileUp className="size-4" aria-hidden /> Завантажити файли
+        <CardTitle>
+          Завантажити файли
         </CardTitle>
         <CardDescription>CSV форм, txt/docx інтерв’ю, готові розшифровки srt, vtt або JSON із сегментами (з будь-якого сервісу розпізнавання).</CardDescription>
       </CardHeader>
@@ -400,8 +401,8 @@ function SheetsCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Link2 className="size-4" aria-hidden /> Google Таблиця
+        <CardTitle>
+          Google Таблиця
         </CardTitle>
         <CardDescription>Посилання на таблицю відповідей форми з доступом на перегляд.</CardDescription>
       </CardHeader>
@@ -460,7 +461,7 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
     const t = setTimeout(() => {
       const el = document.getElementById(`fragment-${highlight}`)
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el.scrollIntoView({ block: 'center' })
         el.focus({ preventScroll: true })
       }
     }, 400)
@@ -482,8 +483,7 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
     <Section title="Фрагменти" description="Знеособлені одиниці значення з метаданими. Повнотекстовий пошук і фільтри." id="frag-h">
       <form onSubmit={submit} className="mb-4 grid gap-3 md:grid-cols-[1fr_200px_200px_auto]" role="search" aria-label="Пошук фрагментів">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="Пошуковий запит" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Слово, фраза або код фрагмента" />
+          <Input aria-label="Пошуковий запит" className="" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Слово, фраза або код фрагмента" />
         </div>
         <Select value={source} onValueChange={setSource} options={SOURCE_OPTIONS} ariaLabel="Тип джерела" />
         <Select value={respondent} onValueChange={setRespondent} options={respOptions} ariaLabel="Респондент" />
@@ -491,11 +491,11 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
           Шукати
         </Button>
       </form>
-      <DataState loading={frags.loading} error={frags.error} empty={items.length === 0} onRetry={frags.reload} emptyTitle="Фрагментів не знайдено" emptyHint="Змініть запит або завантажте дані.">
+      <DataState loading={frags.loading} error={frags.error} empty={items.length === 0} onRetry={frags.reload} emptyTitle="Фрагментів не знайдено" emptyHint="Зміни запит або завантаж дані.">
         <p className="mb-2 text-xs text-muted-foreground" aria-live="polite">
           Знайдено: {num(frags.data, 'total', 'count') ?? items.length}
         </p>
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+        <ul className="flex flex-col divide-y divide-border border-y border-border">
           {items.map((f, i) => {
             const fid = str(f, 'code', 'fragment_code', 'id') ?? String(i)
             const isHl = highlight && (fid === highlight || str(f, 'id') === highlight)

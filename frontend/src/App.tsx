@@ -41,16 +41,18 @@ const SettingsPage = page(() => import('@/modules/settings/SettingsPage'), 'Sett
 function RequireAuth() {
   const { user, ready } = useAuth()
   const loc = useLocation()
-  if (!ready) return <Spinner className="justify-center py-24" label="Перевіряємо сесію…" />
+  if (!ready) return <Spinner className="px-6 py-24 lg:px-16" label="Перевіряємо сесію…" />
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />
   return <Outlet />
 }
 
 function NotFound() {
   return (
-    <main id="main" className="mx-auto max-w-xl px-6 py-24 text-center">
-      <h1 className="font-serif text-3xl font-semibold">Сторінку не знайдено</h1>
-      <p className="mt-3 text-muted-foreground">
+    <main id="main" className="page-fade px-6 py-16 lg:px-16">
+      <h1 className="display-1">
+        такої сторінки <em>немає</em>
+      </h1>
+      <p className="mt-6 text-lg">
         <a href="/projects" className="text-primary underline">
           До списку проєктів
         </a>
@@ -67,7 +69,7 @@ export default function App() {
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
           Перейти до вмісту
         </a>
-        <Suspense fallback={<Spinner className="justify-center py-24" />}>
+        <Suspense fallback={<Spinner className="px-6 py-24 lg:px-16" />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>

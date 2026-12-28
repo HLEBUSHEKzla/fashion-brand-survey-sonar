@@ -84,7 +84,7 @@ export const GATE_META: Record<string, { title: string; question: string; option
   },
   data: {
     title: 'Перевірка даних',
-    question: 'Перевірте ролі дикторів і знеособлення на екрані «Дані». Чи можна передавати дані моделі?',
+    question: 'Перевір ролі дикторів і знеособлення на екрані «Дані». Чи можна передавати дані моделі?',
     options: [
       { value: 'approve', label: 'Затвердити' },
       { value: 'stop', label: 'Зупинити' },
@@ -92,7 +92,7 @@ export const GATE_META: Record<string, { title: string; question: string; option
   },
   codebook: {
     title: 'Затвердження кодбука',
-    question: 'Перегляньте кодбук на екрані «Кодбук». Затвердити поточну версію?',
+    question: 'Переглянь кодбук на екрані «Кодбук». Затвердити поточну версію?',
     options: [
       { value: 'approve', label: 'Затвердити' },
       { value: 'rebuild', label: 'Перебудувати' },
@@ -100,7 +100,7 @@ export const GATE_META: Record<string, { title: string; question: string; option
   },
   signals: {
     title: 'Прийняття сигналів',
-    question: 'Перегляньте сигнали, контраргументи скептика і крихкі висновки. Прийняти набір сигналів для синтезу альтернатив?',
+    question: 'Переглянь сигнали, контраргументи скептика і крихкі висновки. Прийняти набір сигналів для синтезу альтернатив?',
     options: [
       { value: 'approve', label: 'Затвердити' },
       { value: 'stop', label: 'Зупинити' },
@@ -108,7 +108,7 @@ export const GATE_META: Record<string, { title: string; question: string; option
   },
   alternative: {
     title: 'Вибір альтернативи для перевірки',
-    question: 'Оберіть альтернативу позиціонування, яку перевірить друга хвиля, або всі три.',
+    question: 'Обери альтернативу позиціонування, яку перевірить друга хвиля, або всі три.',
     options: [],
   },
 }

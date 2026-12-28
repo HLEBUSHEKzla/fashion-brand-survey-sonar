@@ -27,13 +27,13 @@ export function PriceChart({ curves, marks }: { curves: Loose; marks: Record<str
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={pad.l} x2={W - pad.r} y1={y(f)} y2={y(f)} className="stroke-border" />
-            <text x={pad.l - 6} y={y(f) + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
+            <text x={pad.l - 6} y={y(f) + 4} textAnchor="end" className="fill-muted-foreground text-[12px]">
               {f * 100}%
             </text>
           </g>
         ))}
         {Array.from({ length: ticks + 1 }, (_, i) => minP + ((maxP - minP) * i) / ticks).map((p) => (
-          <text key={p} x={x(p)} y={H - pad.b + 16} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+          <text key={p} x={x(p)} y={H - pad.b + 16} textAnchor="middle" className="fill-muted-foreground text-[12px]">
             {Math.round(p)}
           </text>
         ))}
@@ -41,7 +41,7 @@ export function PriceChart({ curves, marks }: { curves: Loose; marks: Record<str
           v === undefined ? null : (
             <g key={k}>
               <line x1={x(v)} x2={x(v)} y1={pad.t} y2={pad.t + ih} className="stroke-[var(--ev-signal-fg)]" strokeDasharray="2 3" />
-              <text x={x(v)} y={pad.t - 6} textAnchor="middle" className="fill-[var(--ev-signal-fg)] text-[10px] uppercase">
+              <text x={x(v)} y={pad.t - 6} textAnchor="middle" className="fill-[var(--ev-signal-fg)] text-[12px] uppercase">
                 {k}
               </text>
             </g>

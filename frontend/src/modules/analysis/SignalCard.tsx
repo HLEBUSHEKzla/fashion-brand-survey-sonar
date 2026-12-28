@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Check, ChevronDown, FlaskConical, Pencil, Users, X } from 'lucide-react'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,7 +11,7 @@ import { Quote, sourceTypeLabel } from '@/components/quote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { api } from '@/lib/api'
 import { useProject } from '@/lib/project'
-import { cn, formatDate, num, pick, str } from '@/lib/utils'
+import { formatDate, num, pick, str } from '@/lib/utils'
 import type { Signal } from './model'
 
 export const QUADRANTS: Record<string, { label: string; hint: string }> = {
@@ -48,7 +47,7 @@ const CONF_COMPONENT: Record<string, string> = {
 const pct = (v?: number) => (v === undefined ? '—' : `${Math.round(v * 100)}%`)
 
 function H4({ children }: { children: React.ReactNode }) {
-  return <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{children}</h4>
+  return <h4 className="mb-2 label-caps text-muted-foreground">{children}</h4>
 }
 
 /** Картка сигналу: теза завжди з походженням — цитати «за» і «проти» видно одразу. */
@@ -82,17 +81,17 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
           )}
           <span className="ml-auto font-mono text-xs text-muted-foreground">{s.id}</span>
         </div>
-        <h3 className="font-serif text-lg font-semibold leading-snug">{s.title}</h3>
+        <h3 className="font-serif text-2xl italic">{s.title}</h3>
         {s.description && <p className="text-sm text-muted-foreground">{s.description}</p>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {s.share?.k !== undefined && s.share?.n !== undefined ? (
             <span className="inline-flex items-center gap-1" title="Інтервал Вілсона, 95%. Це частка людей у цьому дослідженні, а не оцінка ринку.">
-              <Users className="size-3.5" aria-hidden /> {s.share.k} з {s.share.n} респонд. ({pct(s.share.value)}, 95% ДІ {pct(s.share.low)}–{pct(s.share.high)}) — частка у вибірці, не на ринку
+              {s.share.k} з {s.share.n} респонд. ({pct(s.share.value)}, 95% ДІ {pct(s.share.low)}–{pct(s.share.high)}) — частка у вибірці, не на ринку
             </span>
           ) : (
             s.respondents !== undefined && (
               <span className="inline-flex items-center gap-1">
-                <Users className="size-3.5" aria-hidden /> {s.respondents} респонд.
+                {s.respondents} респонд.
               </span>
             )
           )}
@@ -227,12 +226,11 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
 
             <button
               type="button"
-              className="inline-flex w-fit cursor-pointer items-center gap-1 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="w-fit cursor-pointer text-left font-bold underline decoration-2 underline-offset-8 focus-visible:outline-2 focus-visible:outline-ring"
               aria-expanded={open}
               aria-controls={panelId}
               onClick={() => setOpen((v) => !v)}
             >
-              <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
               {open ? 'Сховати перевірки' : 'Як перевіряли: рівень, стійкість, скептик, реакції'}
             </button>
             {open && <Details s={s} id={panelId} />}
@@ -241,16 +239,16 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
               <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                 <span className="mr-auto self-center text-xs text-muted-foreground">Перевірка людиною:</span>
                 <Button size="sm" variant="outline" onClick={() => setReviewMode('accepted')}>
-                  <Check aria-hidden /> Прийняти
+                  Прийняти
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setReviewMode('changed')}>
-                  <Pencil aria-hidden /> Змінити формулювання
+                  Змінити формулювання
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setReviewMode('rejected')}>
-                  <X aria-hidden /> Відхилити
+                  Відхилити
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setBehaviorOpen(true)}>
-                  <FlaskConical aria-hidden /> Записати поведінковий тест
+                  Записати поведінковий тест
                 </Button>
               </div>
             )}
@@ -401,7 +399,7 @@ function BehaviorDialog({ projectId, s, onClose, onDone }: { projectId: string; 
       confirmLabel="Записати"
       onConfirm={async () => {
         const nn = Number(n)
-        if (!description.trim() || !Number.isFinite(nn) || nn <= 0) throw new Error('Опишіть тест і вкажіть кількість людей')
+        if (!description.trim() || !Number.isFinite(nn) || nn <= 0) throw new Error('Опиши тест і вкажи кількість людей')
         await api.recordBehavior(projectId, s.dbId ?? s.id, { kind, description: description.trim(), n: nn, passed: passed === 'yes' })
         onDone()
       }}

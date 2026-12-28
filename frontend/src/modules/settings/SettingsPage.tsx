@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Trash2, UserPlus } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useAuth } from '@/lib/auth'
@@ -30,8 +29,8 @@ export function SettingsPage() {
   const isOwner = project?.role === 'owner'
   return (
     <>
-      <PageHeader title="Налаштування" description="Проєкт, учасники й ролі, пароль, бюджет моделі та журнал викликів." />
-      <div className="grid gap-8 lg:grid-cols-2">
+      <PageHeader label="Налаштування" title="налаштуй під *себе*" description="Проєкт, учасники й ролі, пароль, бюджет моделі та журнал викликів." />
+      <div className="mb-16 grid gap-8 lg:grid-cols-2">
         <ProjectSettings projectId={id} isOwner={isOwner} />
         <PasswordCard />
       </div>
@@ -97,7 +96,7 @@ function ProjectSettings({ projectId, isOwner }: { projectId: string; isOwner: b
             )}
             {isOwner && (
               <Button type="button" variant="outline" className="text-destructive" onClick={() => setDeleting(true)}>
-                <Trash2 aria-hidden /> Видалити проєкт
+                Видалити проєкт
               </Button>
             )}
           </div>
@@ -151,8 +150,8 @@ function PasswordCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <KeyRound className="size-4" aria-hidden /> Зміна пароля
+        <CardTitle as="h2">
+          Зміна пароля
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -163,7 +162,7 @@ function PasswordCard() {
           <Field label="Новий пароль" htmlFor="pw-new" hint="Щонайменше 10 символів.">
             <Input id="pw-new" type="password" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required />
           </Field>
-          <Field label="Повторіть новий пароль" htmlFor="pw-again">
+          <Field label="Повтори новий пароль" htmlFor="pw-again">
             <Input id="pw-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
           </Field>
           <InlineError message={error} />
@@ -216,7 +215,7 @@ function Members({ projectId, isOwner }: { projectId: string; isOwner: boolean }
                     <span className="font-medium">{str(x, 'name') || str(x, 'email')}</span>
                     <span className="block text-xs text-muted-foreground">
                       {str(x, 'email')}
-                      {me && ' · це ви'}
+                      {me && ' · це ти'}
                     </span>
                   </TD>
                   <TD className="w-72">
@@ -229,7 +228,7 @@ function Members({ projectId, isOwner }: { projectId: string; isOwner: boolean }
                   <TD className="text-right">
                     {isOwner && !me && (
                       <Button variant="ghost" size="sm" onClick={() => setRemoving(x)} aria-label={`Прибрати ${str(x, 'email')} з проєкту`}>
-                        <Trash2 aria-hidden /> Прибрати
+                        Прибрати
                       </Button>
                     )}
                   </TD>
@@ -287,10 +286,10 @@ function AddMember({ projectId, onAdded }: { projectId: string; onAdded: () => v
   return (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle as="h3" className="flex items-center gap-2">
-          <UserPlus className="size-4" aria-hidden /> Додати учасника
+        <CardTitle as="h3">
+          Додати учасника
         </CardTitle>
-        <CardDescription>Якщо людини ще немає в системі, задайте початковий пароль (від 10 символів) і передайте його окремо.</CardDescription>
+        <CardDescription>Якщо людини ще немає в системі, задай початковий пароль (від 10 символів) і передай його окремо.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-3 md:grid-cols-2">

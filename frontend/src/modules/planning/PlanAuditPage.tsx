@@ -46,8 +46,8 @@ function normalizeQuestions(plan: unknown): Question[] {
 }
 
 const SEVERITY: Record<string, { label: string; cls: string }> = {
-  high: { label: 'висока', cls: 'bg-destructive/10 text-destructive border-transparent' },
-  critical: { label: 'критична', cls: 'bg-destructive/10 text-destructive border-transparent' },
+  high: { label: 'висока', cls: 'border-destructive bg-transparent text-destructive' },
+  critical: { label: 'критична', cls: 'border-destructive bg-transparent text-destructive' },
   medium: { label: 'середня', cls: 'bg-[var(--ev-signal-bg)] text-[var(--ev-signal-fg)] border-transparent' },
   low: { label: 'низька', cls: 'bg-muted text-muted-foreground border-transparent' },
   info: { label: 'інфо', cls: 'bg-muted text-muted-foreground border-transparent' },
@@ -106,7 +106,8 @@ export function PlanAuditPage() {
   return (
     <>
       <PageHeader
-        title="План і аудит"
+        label="План і аудит"
+        title="спершу *питання*, потім дані"
         description="Цілі дослідження, питання анкети й гайду, знахідки аудиту та змістова валідність (CVI)."
         method={
           <>
@@ -166,7 +167,7 @@ export function PlanAuditPage() {
           <AuditSummary data={audit.data} />
           <Section
             title="Знахідки аудиту"
-            description="Кожна знахідка — пропозиція, а не вирок. Прийміть, відхиліть з причиною або замініть текст питання."
+            description="Кожна знахідка — пропозиція, а не вирок. Прийми, відхили з причиною або заміни текст питання."
             id="findings-h"
             actions={
               <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +202,7 @@ export function PlanAuditPage() {
               empty={shownFindings.length === 0}
               onRetry={audit.reload}
               emptyTitle={findings.length ? 'У цьому фільтрі знахідок немає' : 'Знахідок немає'}
-              emptyHint={findings.length ? 'Змініть фільтр.' : 'Аудит ще не запускався — кнопка «Запустити аудит» вище.'}
+              emptyHint={findings.length ? 'Зміни фільтр.' : 'Аудит ще не запускався — кнопка «Запустити аудит» вище.'}
             >
               <div className="flex flex-col gap-3">
                 {shownFindings.map((f, i) => {
@@ -307,7 +308,7 @@ function AuditSummary({ data }: { data: unknown }) {
       {items.map((it) => (
         <Card key={it.label}>
           <CardContent className="p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">{it.label}</p>
+            <p className="label-caps text-muted-foreground">{it.label}</p>
             <p className="mt-1 font-serif text-2xl font-semibold">{it.value}</p>
             {it.note && <p className="mt-1 text-xs text-muted-foreground">{it.note}</p>}
           </CardContent>
@@ -348,8 +349,8 @@ function CviSection({ projectId, questions, audit, canEdit, onSaved }: { project
   async function submit(e: FormEvent) {
     e.preventDefault()
     const missing = questions.filter((q) => !ratings[q.id])
-    if (!expert.trim()) return setError('Вкажіть ім’я або код експерта')
-    if (missing.length) return setError(`Оцініть усі питання (бракує: ${missing.map((q) => q.id).join(', ')})`)
+    if (!expert.trim()) return setError('Вкажи ім’я або код експерта')
+    if (missing.length) return setError(`Оціни усі питання (бракує: ${missing.map((q) => q.id).join(', ')})`)
     setPending(true)
     setError(undefined)
     try {
@@ -412,13 +413,13 @@ function CviSection({ projectId, questions, audit, canEdit, onSaved }: { project
       {canEdit && (
         <Section title="Оцінка експерта" description="1 — нерелевантне, 2 — потребує значної переробки, 3 — релевантне з невеликими правками, 4 — дуже релевантне." id="cvi-form-h">
           {questions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Немає питань для оцінки — спершу завантажте план.</p>
+            <p className="text-sm text-muted-foreground">Немає питань для оцінки — спершу завантаж план.</p>
           ) : (
             <form onSubmit={submit} className="flex flex-col gap-4">
               <Field label="Експерт" htmlFor="expert" className="max-w-xs">
                 <Input id="expert" value={expert} onChange={(e) => setExpert(e.target.value)} placeholder="Ім’я або код" />
               </Field>
-              <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
+              <div className="flex flex-col divide-y divide-border border-y border-border">
                 {questions.map((q) => (
                   <fieldset key={q.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
                     <legend className="sr-only">Оцінка питання {q.id}</legend>
@@ -475,7 +476,7 @@ function PlanEditor({ projectId, plan, onSaved }: { projectId: string; plan: unk
     setPending(true)
     try {
       await api.savePlan(projectId, parsed)
-      setMsg('План збережено. Запустіть аудит повторно на екрані «Огляд».')
+      setMsg('План збережено. Запусти аудит повторно на екрані «Огляд».')
       onSaved()
     } catch (e) {
       setError((e as Error).message)

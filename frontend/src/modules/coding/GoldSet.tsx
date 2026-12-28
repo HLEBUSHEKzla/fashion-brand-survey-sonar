@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { list, num, pick, str, textOf, type Loose } from '@/lib/utils'
@@ -58,7 +57,7 @@ export function GoldSet({ projectId, codes, canEdit }: { projectId: string; code
         </Card>
         <Card>
           <CardContent className="p-4 text-sm text-muted-foreground">
-            Кодуйте наосліп: коди моделі тут не показуються. Каппа Коена рахується по кожному коду; на малому наборі вона нестабільна.
+            Кодуй наосліп: коди моделі тут не показуються. Каппа Коена рахується по кожному коду; на малому наборі вона нестабільна.
           </CardContent>
         </Card>
       </div>
@@ -143,7 +142,7 @@ function GoldItem({ projectId, item, codes, index, total, onPrev, onNext, onSave
           <span>респондент {str(item, 'respondent')}</span>
           {Array.isArray(existing) && (
             <Badge variant="outline">
-              <CheckCircle2 className="size-3.5" aria-hidden /> закодовано
+              закодовано
             </Badge>
           )}
         </div>
@@ -154,14 +153,14 @@ function GoldItem({ projectId, item, codes, index, total, onPrev, onNext, onSave
           <div className="flex flex-col gap-3">
             {families.map((fam) => (
               <div key={fam}>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{fam}</p>
+                <p className="mb-1 label-caps text-muted-foreground">{fam}</p>
                 <div className="flex flex-wrap gap-2">
                   {codes
                     .filter((c) => (c.family ?? 'Інші') === fam)
                     .map((c) => {
                       const on = sel.includes(c.id)
                       return (
-                        <label key={c.id} className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm ${on ? 'border-primary bg-accent-soft text-primary' : 'border-border hover:bg-muted'}`}>
+                        <label key={c.id} className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm ${on ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted'}`}>
                           <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={on} onChange={(e) => setSel((s) => (e.target.checked ? [...s, c.id] : s.filter((x) => x !== c.id)))} />
                           {c.name}
                         </label>

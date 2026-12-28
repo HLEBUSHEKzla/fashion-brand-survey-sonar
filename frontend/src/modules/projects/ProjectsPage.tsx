@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Database, LogOut, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PIPELINE_STATUS, normalizePipeline } from '../pipeline/model'
 import { api, type Project } from '@/lib/api'
@@ -35,7 +35,7 @@ export function ProjectsPage() {
     setDemoMsg(undefined)
     try {
       await api.loadDemo(p.id)
-      setDemoMsg(`Демо-набір завантажено в «${p.name}». Відкрийте проєкт і запустіть конвеєр.`)
+      setDemoMsg(`Демо-набір завантажено в «${p.name}». Відкрий проєкт і запусти конвеєр.`)
       await projects.reload()
     } catch (e) {
       setDemoErr((e as Error).message)
@@ -47,22 +47,25 @@ export function ProjectsPage() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <div className="flex items-center justify-between px-6 py-4 lg:px-16">
           <Logo />
           <div className="flex items-center gap-2">
             <span className="hidden text-sm text-muted-foreground sm:inline">{user?.name || user?.email}</span>
             <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={logout}>
-              <LogOut aria-hidden /> Вийти
+              Вийти
             </Button>
           </div>
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-5xl px-6 py-12">
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <main id="main" className="page-fade max-w-7xl px-6 py-16 lg:px-16">
+        <div className="mb-16 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-serif text-3xl font-semibold">Проєкти</h1>
-            <p className="mt-2 max-w-2xl text-muted-foreground">
+            <p className="label-caps mb-4 text-primary">Проєкти</p>
+            <h1 className="display-1">
+              твої <em>дослідження</em>
+            </h1>
+            <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
               Кожен проєкт — одне дослідження аудиторії: план, сирі дані, кодбук, сигнали з доказами і журнал рішень команди.
             </p>
           </div>
@@ -70,7 +73,7 @@ export function ProjectsPage() {
         </div>
 
         <div aria-live="polite" className="mb-4 space-y-2">
-          {demoMsg && <p className="rounded-md bg-accent-soft px-4 py-2 text-sm text-primary">{demoMsg}</p>}
+          {demoMsg && <p className="rounded-md bg-accent-soft px-6 py-4">{demoMsg}</p>}
           <InlineError message={demoErr} />
         </div>
 
@@ -80,9 +83,9 @@ export function ProjectsPage() {
           empty={items.length === 0}
           onRetry={projects.reload}
           emptyTitle="Ще немає проєктів"
-          emptyHint="Створіть проєкт, а потім завантажте в нього демо-набір: 30 форм, 8 інтерв’ю і 3 розшифровки."
+          emptyHint="Створи проєкт, а потім завантаж в нього демо-набір: 30 форм, 8 інтерв’ю і 3 розшифровки."
         >
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid gap-8 xl:grid-cols-2">
             {items.map((p) => (
               <li key={String(p.id)}>
                 <ProjectCard p={p} onChanged={projects.reload} demoBusy={demoBusy === String(p.id)} onDemo={() => loadDemo(p)} />
@@ -121,7 +124,7 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <Plus aria-hidden /> Новий проєкт
+          Новий проєкт
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -154,10 +157,10 @@ function nextStep(st: ReturnType<typeof normalizePipeline>, respondents: number 
   const status = (st.status ?? '').toLowerCase()
   if (st.gate) return `Далі: рішення команди — «${st.gate.title}».`
   if (status === 'running' || st.running) return 'Конвеєр зараз працює.'
-  if (status === 'failed') return 'Етап завершився з помилкою — подивіться «Огляд».'
+  if (status === 'failed') return 'Етап завершився з помилкою — подивись «Огляд».'
   if (status === 'done') return 'Конвеєр завершено: звіт і друга хвиля готові до перегляду.'
   const firstPending = st.stages.find((s) => s.status === 'pending')
-  return firstPending ? `Далі: запуск етапу «${firstPending.label}».` : 'Відкрийте «Огляд», щоб продовжити.'
+  return firstPending ? `Далі: запуск етапу «${firstPending.label}».` : 'Відкрий «Огляд», щоб продовжити.'
 }
 
 function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged: () => void; demoBusy: boolean; onDemo: () => void }) {
@@ -177,7 +180,7 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged
     <Card className="flex h-full flex-col">
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
-          <CardTitle as="h2" className="text-lg">
+          <CardTitle as="h2">
             <Link to={`/projects/${p.id}`} className="hover:underline">
               {p.name}
             </Link>
@@ -207,12 +210,11 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged
       <CardFooter className="flex-wrap">
         <Button asChild>
           <Link to={`/projects/${p.id}${nResp === 0 ? '?start=1' : ''}`}>
-            Відкрити <ArrowRight aria-hidden />
+            Відкрити
           </Link>
         </Button>
         {canEdit && (
           <Button variant="outline" onClick={() => (nResp === 0 ? onDemo() : setDemoAsk(true))} disabled={demoBusy || nResp === undefined}>
-            <Database aria-hidden />
             {demoBusy ? 'Завантажуємо…' : 'Демо-набір'}
           </Button>
         )}

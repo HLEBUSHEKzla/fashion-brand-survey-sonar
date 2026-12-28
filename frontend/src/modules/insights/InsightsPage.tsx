@@ -33,7 +33,8 @@ export function InsightsPage() {
   return (
     <>
       <PageHeader
-        title="Глибинний шар"
+        label="Глибинний шар"
+        title="що стоїть за *словами*"
         description="Що стоїть за відповідями: сегменти, ланцюжки «атрибут → наслідок → цінність», розрив між словами й діями, лідери-користувачі, естетичні полюси."
         method={
           <>
@@ -77,7 +78,7 @@ function Chips({ title, items }: { title: string; items: unknown[] }) {
   if (!items.length) return null
   return (
     <div>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <h3 className="mb-1 label-caps text-muted-foreground">{title}</h3>
       <ul className="list-disc space-y-0.5 pl-5 text-sm">
         {items.map((x, i) => (
           <li key={i}>{textOf(x)}</li>
@@ -100,7 +101,7 @@ function Segments({ items }: { items: Loose[] }) {
                 <Badge variant="muted" className="font-mono">{str(s, 'key')}</Badge>
                 <Badge variant="outline">{resp.length || num(s, 'respondents') || 0} респонд. у вибірці</Badge>
               </div>
-              <h2 className="font-serif text-lg font-semibold">{str(s, 'name')}</h2>
+              <h2 className="font-serif text-xl italic">{str(s, 'name')}</h2>
               {str(s, 'description') && <p className="text-sm text-muted-foreground">{str(s, 'description')}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Chips title="Потреби" items={arr(s, 'needs')} />
@@ -111,7 +112,7 @@ function Segments({ items }: { items: Loose[] }) {
               {str(s, 'price_note') && <p className="text-sm"><span className="font-medium">Ціна: </span>{str(s, 'price_note')}</p>}
               {resp.length > 0 && <p className="text-xs text-muted-foreground">Респонденти: {resp.map(textOf).join(', ')}</p>}
               <div>
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">На чому стоїть — {list(s, 'evidence').length} цит.</h3>
+                <h3 className="mb-1 label-caps text-muted-foreground">На чому стоїть — {list(s, 'evidence').length} цит.</h3>
                 {list(s, 'evidence').length ? <QuoteList quotes={list(s, 'evidence')} tone="neutral" limit={2} /> : <p className="text-sm text-destructive">Цитат немає — опис сегмента не перевірити.</p>}
               </div>
             </CardContent>
@@ -142,7 +143,7 @@ function Ladders({ ladders, maps }: { ladders: Loose[]; maps: Loose }) {
                   role="radio"
                   aria-checked={t === th}
                   onClick={() => setTh(t)}
-                  className={`rounded-md border px-2.5 py-1 tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${t === th ? 'border-primary bg-accent-soft text-primary' : 'border-border hover:bg-muted'}`}
+                  className={`rounded-md border px-2.5 py-1 tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${t === th ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted'}`}
                 >
                   {t}
                 </button>
@@ -154,7 +155,7 @@ function Ladders({ ladders, maps }: { ladders: Loose[]; maps: Loose }) {
         {edges.length ? (
           <ValueMap edges={edges} ladders={ladders} />
         ) : (
-          <EmptyState title="Зв’язків на цьому порозі немає" hint="Зменште поріг або зберіть більше інтерв’ю." />
+          <EmptyState title="Зв’язків на цьому порозі немає" hint="Зменш поріг або збери більше інтерв’ю." />
         )}
       </Section>
       <Section title="Драбини респондентів" description="Кожна драбина — з одного фрагмента: від властивості продукту до особистої цінності.">
@@ -212,7 +213,7 @@ function ValueMap({ edges, ladders }: { edges: Loose[]; ladders: Loose[] }) {
     <div className="overflow-x-auto rounded-lg border border-border p-3">
       <svg viewBox={`0 0 ${W} ${h}`} className="min-w-[700px]" role="img" aria-label={`Карта цінностей: ${edges.length} зв’язків`}>
         {(['A', 'C', 'V'] as const).map((k) => (
-          <text key={k} x={colX[k]} y={14} className="fill-muted-foreground text-[11px] font-semibold uppercase">
+          <text key={k} x={colX[k]} y={14} className="fill-muted-foreground text-[12px] font-semibold uppercase">
             {LEVEL[k].label}и
           </text>
         ))}
@@ -267,11 +268,11 @@ function Gaps({ items }: { items: Loose[] }) {
         <Card key={i}>
           <CardContent className="grid gap-4 p-5 md:grid-cols-2">
             <div>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Каже</h3>
+              <h3 className="mb-1 label-caps text-muted-foreground">Каже</h3>
               <Quote q={{ quote: str(g, 'says'), fragment: str(g, 'says_fragment'), respondent: str(g, 'respondent') }} tone="neutral" />
             </div>
             <div>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Робить</h3>
+              <h3 className="mb-1 label-caps text-muted-foreground">Робить</h3>
               <Quote q={{ quote: str(g, 'does'), fragment: str(g, 'does_fragment'), respondent: str(g, 'respondent') }} tone="against" />
             </div>
             {str(g, 'note') && <p className="text-sm text-muted-foreground md:col-span-2">{str(g, 'note')}</p>}
@@ -312,9 +313,9 @@ function Aesthetics({ items }: { items: Loose[] }) {
               <span>{str(a, 'left')}</span>
               <span>{str(a, 'right')}</span>
             </div>
-            <div className="relative my-3 h-2 rounded-full bg-muted" role="img" aria-label={`${str(a, 'left')} — ${str(a, 'right')}: позиція ${p.toFixed(1)} з шкали від −3 до 3`}>
+            <div className="relative my-3 h-2 rounded-sm bg-muted" role="img" aria-label={`${str(a, 'left')} — ${str(a, 'right')}: позиція ${p.toFixed(1)} з шкали від −3 до 3`}>
               <span className="absolute left-1/2 top-[-4px] h-4 w-px bg-border" aria-hidden />
-              <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary" style={{ left: `${((p + 3) / 6) * 100}%` }} aria-hidden />
+              <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-background bg-primary" style={{ left: `${((p + 3) / 6) * 100}%` }} aria-hidden />
             </div>
             <p className="text-xs text-muted-foreground">
               позиція {p > 0 ? '+' : ''}{p.toFixed(1)} · {arr(a, 'respondents').length || num(a, 'respondents') || 0} респонд.
@@ -347,7 +348,7 @@ function Matrix({ m }: { m: Loose }) {
             <TH>Респондент</TH>
             <TH>Сегмент</TH>
             {themes.map((t) => (
-              <TH key={str(t, 'key')} className="text-center" title={str(t, 'name')}>
+              <TH key={str(t, 'key')} className="text-left" title={str(t, 'name')}>
                 {str(t, 'key')}
                 <span className="sr-only"> {str(t, 'name')}</span>
               </TH>
@@ -364,7 +365,7 @@ function Matrix({ m }: { m: Loose }) {
                 {themes.map((t) => {
                   const v = Number(cells[str(t, 'key') ?? '']) || 0
                   return (
-                    <TD key={str(t, 'key')} className="p-1 text-center tabular-nums">
+                    <TD key={str(t, 'key')} className="p-1 text-left tabular-nums">
                       <span className="block rounded px-1 py-0.5 text-xs" style={v ? { background: `color-mix(in oklch, var(--primary) ${Math.round(15 + 60 * (v / max))}%, transparent)` } : undefined}>
                         {v || ''}
                       </span>
