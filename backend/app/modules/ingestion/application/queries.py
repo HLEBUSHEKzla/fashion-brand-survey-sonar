@@ -1,0 +1,50 @@
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.modules.ingestion.infrastructure.models import FragmentRow, RespondentRow
+
+
+def respondents(s: Session, project_id: int) -> list[dict]:
+    counts = dict(s.execute(
+        select(FragmentRow.respondent_id, func.count())
+        .where(FragmentRow.project_id == project_id, FragmentRow.speaker_role == "respondent")
+        .group_by(FragmentRow.respondent_id)
+    ).all())
+    rows = s.scalars(select(RespondentRow).where(RespondentRow.project_id == project_id).order_by(RespondentRow.code))
+    return [
+        {"id": r.id, "code": r.code, "source_type": r.source_type, "source_file": r.source_file, "service": r.service,
+         "speaker_roles": r.speaker_roles, "transcript_verified": r.transcript_verified, "answers": r.answers,
+         "fragments": counts.get(r.id, 0)}
+        for r in rows
+    ]
+
+
+def fragments(s: Session, project_id: int, q: str | None = None, source_type: str | None = None,
+              respondent: str | None = None, only_respondent: bool = True, limit: int = 2000) -> list[dict]:
+    stmt = select(FragmentRow, RespondentRow).join(RespondentRow, FragmentRow.respondent_id == RespondentRow.id)
+    stmt = stmt.where(FragmentRow.project_id == project_id)
+    if only_respondent:
+        stmt = stmt.where(FragmentRow.speaker_role == "respondent")
+    if source_type:
+        stmt = stmt.where(FragmentRow.source_type == source_type)
+    if respondent:
+        stmt = stmt.where(RespondentRow.code == respondent)
+    if q:
+        # повнотекстовий пошук: усі слова запиту, без урахування регістру
+        for word in q.split():
+            stmt = stmt.where(or_(FragmentRow.text.ilike(f"%{word}%"), FragmentRow.context.ilike(f"%{word}%")))
+    stmt = stmt.order_by(RespondentRow.code, FragmentRow.order).limit(limit)
+    return [_frag(f, r) for f, r in s.execute(stmt)]
+
+
+def _frag(f: FragmentRow, r: RespondentRow) -> dict:
+    return {
+        "id": f.id, "code": f.code, "respondent": r.code, "respondent_id": r.id, "source_type": f.source_type,
+        "question_id": f.question_id, "speaker_label": f.speaker_label, "speaker_role": f.speaker_role,
+        "context": f.context, "text": f.text, "start": f.start, "end": f.end, "low_confidence": f.low_confidence,
+        "transcript_verified": r.transcript_verified if r.source_type == "transcript" else None,
+    }
+
+
+def fragment_index(s: Session, project_id: int) -> dict[int, dict]:
+    return {f["id"]: f for f in fragments(s, project_id, limit=100000)}
