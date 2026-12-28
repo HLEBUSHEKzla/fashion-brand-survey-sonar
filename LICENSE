@@ -1,96 +1,91 @@
-НАВЧАЛЬНА ЛІЦЕНЗІЯ «СОНАР»
-Версія 1.0
+SONAR EDUCATIONAL LICENSE
+Version 1.0
 
-© 2026 HLEBUSHEKzla. Усі права застережено.
+Copyright (c) 2026 Ihor Liashko. All rights reserved.
 
-Коротко: безкоштовно лише для навчання. Будь-яке інше використання, зокрема
-комерційне, можливе тільки за окремою платною угодою з правовласником.
-
-
-1. Терміни
-
-«Програма»: вихідний код, документація, промпти, тестові дані та інші матеріали
-цього репозиторію, крім сторонніх компонентів (розділ 6).
-
-«Правовласник»: HLEBUSHEKzla.
-
-«Навчальні цілі»: власне навчання, викладання, виконання, перевірка й оцінювання
-навчальних робіт, якщо сама Програма, доступ до неї або результати її роботи при
-цьому не продаються і не використовуються для отримання прибутку.
-
-«Комерційне використання»: будь-яке використання, спрямоване на прибуток або
-іншу комерційну вигоду, пряму чи непряму, незалежно від того, хто його здійснює.
+In short: free of charge for educational purposes only. Any other use, including
+any commercial use, requires a separate paid agreement with the copyright holder.
+This is not an open source license.
 
 
-2. Що дозволено безоплатно
+1. Definitions
 
-У навчальних цілях дозволено переглядати, запускати, копіювати і змінювати
-Програму, а також безоплатно передавати її копії, зокрема змінені, за таких умов:
+"Software" means the source code, documentation, prompts, test data and other
+materials in this repository, except third-party components (Section 6).
 
-  а) до кожної копії додано цей файл без змін;
-  б) збережено ім'я Правовласника;
-  в) у змінених копіях зазначено, що саме змінено;
-  г) одержувач може користуватися копією лише на умовах цієї ліцензії.
+"Copyright Holder" means Ihor Liashko.
 
-Викладачі та рецензенти курсу, для якого створено Програму, можуть запускати,
-перевіряти й оцінювати її без додаткового дозволу.
+"Educational Purposes" means learning, teaching, and completing, reviewing or
+grading educational work, provided that the Software, access to it and the
+results of running it are not sold or used to make a profit.
 
-
-3. Що заборонено без платної угоди
-
-Без попередньої письмової угоди з Правовласником заборонено будь-яке
-використання поза навчальними цілями, зокрема:
-
-  а) продавати Програму, її частини або доступ до неї;
-  б) використовувати її в діяльності компанії чи підприємця, зокрема для
-     внутрішніх потреб;
-  в) виконувати за її допомогою дослідження чи інші роботи на замовлення;
-  г) надавати її як онлайн-сервіс поза навчальними цілями;
-  ґ) включати її або її частини до комерційних продуктів.
+"Commercial Use" means any use intended for profit or other commercial
+advantage, direct or indirect, regardless of who carries it out.
 
 
-4. Комерційна ліцензія
+2. Permitted use, free of charge
 
-Дозвіл на використання поза навчальними цілями надається за плату. Обсяг прав,
-ціну і строк визначає письмова угода з Правовласником. Звернутися щодо неї можна
-через сторінку репозиторію на GitHub. Відсутність відповіді не є дозволом.
+For Educational Purposes you may view, run, copy and modify the Software, and
+share copies of it, including modified copies, free of charge, provided that:
 
+  a) every copy includes this file unchanged;
+  b) the name of the Copyright Holder is preserved;
+  c) modified copies state what has been changed;
+  d) recipients may use their copy only under the terms of this license.
 
-5. Права Правовласника
-
-Ця ліцензія не обмежує Правовласника. Правовласник може використовувати Програму
-в будь-який спосіб, зокрема комерційно, і надавати її іншим на інших умовах.
-
-
-6. Сторонні компоненти
-
-Бібліотеки, словники, шрифти та інші сторонні компоненти поширюються на умовах
-власних ліцензій. Ця ліцензія на них не поширюється і не обмежує прав, які вони
-надають.
+Instructors and reviewers of the course for which the Software was created may
+run, review and grade it without any further permission.
 
 
-7. Припинення
+3. Use that requires a paid agreement
 
-У разі порушення умов дозвіл, наданий цією ліцензією, припиняється автоматично.
-Порушник має припинити використання Програми і видалити її копії.
+Without a prior written agreement with the Copyright Holder, any use other than
+for Educational Purposes is prohibited, including any Commercial Use. In
+particular, you may not:
 
-
-8. Відмова від гарантій
-
-Програма надається «як є», без жодних гарантій. У межах, дозволених законом,
-Правовласник не відповідає за збитки, пов'язані з її використанням.
-
-
-9. Інші права
-
-Ця ліцензія не обмежує прав, які користувач має безпосередньо за законом або за
-умовами користування GitHub. Усі права, прямо не надані вище, застережено.
+  a) sell the Software, any part of it, or access to it;
+  b) use it in the activities of a company or a sole proprietor, including for
+     internal needs;
+  c) use it to carry out research or other work for clients;
+  d) offer it as an online service other than for Educational Purposes;
+  e) include it or any part of it in commercial products.
 
 
--------------------------------------------------------------------------------
-English summary (for information only, the Ukrainian text prevails)
+4. Commercial license
 
-Free of charge for educational purposes only. Any other use, including any
-commercial use, requires a prior written paid agreement with the copyright
-holder, HLEBUSHEKzla. This is not an open source license. Provided "as is",
-without warranty of any kind.
+Permission for use other than for Educational Purposes is granted for a fee. The
+scope of rights, the price and the term are set out in a written agreement with
+the Copyright Holder. To request one, use the repository page on GitHub. The
+absence of a reply does not constitute permission.
+
+
+5. Rights of the Copyright Holder
+
+This license does not restrict the Copyright Holder, who may use the Software in
+any way, including commercially, and may license it to others on different terms.
+
+
+6. Third-party components
+
+Libraries, dictionaries, fonts and other third-party components are distributed
+under their own licenses. This license does not apply to them and does not limit
+any rights they grant.
+
+
+7. Termination
+
+If you breach these terms, the permissions granted by this license end
+automatically. You must then stop using the Software and delete all copies of it.
+
+
+8. Disclaimer of warranty and liability
+
+The Software is provided "as is", without warranty of any kind, express or
+implied. To the extent permitted by law, the Copyright Holder is not liable for
+any damages arising from its use.
+
+
+9. Other rights
+
+This license does not limit any rights you have directly under the law or under
+the GitHub Terms of Service. All rights not expressly granted above are reserved.
