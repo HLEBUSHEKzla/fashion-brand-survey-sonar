@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { NavLink, Outlet, useParams, Link, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Menu, X } from 'lucide-react'
@@ -74,6 +75,8 @@ export function ProjectLayout() {
   const { user, logout } = useAuth()
   const project = useApi(() => api.project(projectId), [projectId])
   const [open, setOpen] = useState(false)
+  const menuBtn = useRef<HTMLButtonElement>(null)
+  const openedAt = useRef('')
   const loc = useLocation()
 
   const ctx = useMemo(
@@ -81,7 +84,7 @@ export function ProjectLayout() {
       id: projectId,
       project: project.data,
       reload: project.reload,
-      canEdit: (project.data?.role ?? 'owner') !== 'viewer',
+      canEdit: !!project.data && project.data.role !== 'viewer',
     }),
     [projectId, project.data, project.reload],
   )
@@ -138,25 +141,37 @@ export function ProjectLayout() {
         </aside>
 
         {/* Мобільне меню */}
-        {open && (
-          <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Меню розділів">
-            <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} />
-            <div className="absolute inset-y-0 left-0 flex w-80 flex-col overflow-y-auto bg-background p-6">
+        <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/60 lg:hidden" />
+            <DialogPrimitive.Content
+              aria-describedby={undefined}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault()
+                // Закрили без переходу — назад на кнопку меню; перейшли на інший екран — на його вміст.
+                if (openedAt.current === window.location.pathname) menuBtn.current?.focus()
+                else document.getElementById('main')?.focus({ preventScroll: true })
+              }}
+              className="fixed inset-y-0 left-0 z-40 flex w-80 max-w-[85vw] flex-col overflow-y-auto bg-background p-6 text-foreground lg:hidden">
+              <DialogPrimitive.Title className="sr-only">Меню розділів</DialogPrimitive.Title>
               <div className="mb-4 flex items-center justify-between">
                 <Logo />
                 <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Закрити меню">
                   <X aria-hidden />
                 </Button>
               </div>
+              <Link to="/projects" className="mb-6 w-fit font-bold underline decoration-2 underline-offset-8">
+                Усі проєкти
+              </Link>
               {nav}
-            </div>
-          </div>
-        )}
+            </DialogPrimitive.Content>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 border-b border-border bg-background">
             <div className="flex items-center gap-4 px-6 py-3 lg:px-16">
-              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Відкрити меню розділів">
+              <Button variant="ghost" size="icon" ref={menuBtn} className="lg:hidden" onClick={() => { openedAt.current = loc.pathname; setOpen(true) }} aria-label="Відкрити меню розділів">
                 <Menu aria-hidden />
               </Button>
               <Link to="/projects" className="hidden text-muted-foreground hover:text-foreground sm:block">
@@ -174,17 +189,30 @@ export function ProjectLayout() {
             </div>
             <OfflineBanner compact />
           </header>
-          <main id="main" className="w-full max-w-7xl flex-1 px-6 py-10 lg:px-16 lg:py-16">
+          <main id="main" tabIndex={-1} className="w-full outline-none max-w-7xl flex-1 px-6 py-10 lg:px-16 lg:py-16">
             {project.error && !project.data && (
-              <p role="alert" className="mb-6 text-destructive">
-                Не вдалося завантажити проєкт: {project.error.message}
-              </p>
+              <div role="alert" className="flex flex-col items-start gap-6">
+                <h1 className="display-1">
+                  проєкт <em>не відкрився</em>
+                </h1>
+                <p className="text-lg text-muted-foreground">{project.error.message}</p>
+                <div className="flex flex-wrap gap-4">
+                  <Button asChild>
+                    <Link to="/projects">До списку проєктів</Link>
+                  </Button>
+                  <Button variant="outline" onClick={() => void project.reload()}>
+                    Спробувати ще раз
+                  </Button>
+                </div>
+              </div>
             )}
+            {!(project.error && !project.data) && (
             <ErrorBoundary scope="route" key={loc.pathname}>
               <div className="page-fade">
                 <Outlet />
               </div>
             </ErrorBoundary>
+            )}
           </main>
         </div>
       </div>

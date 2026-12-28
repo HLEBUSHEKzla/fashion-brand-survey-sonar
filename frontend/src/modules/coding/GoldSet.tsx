@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { list, num, pick, str, textOf, type Loose } from '@/lib/utils'
@@ -25,7 +25,11 @@ export function GoldSet({ projectId, codes, canEdit }: { projectId: string; code
   const meanKappa = num(g.data, 'mean_kappa')
   const perCode = pick<Loose>(g.data, 'per_code') ?? {}
   const [idx, setIdx] = useState(0)
+  const placed = useRef(false)
+  // Стартуємо з першого незакодованого лише раз: інакше після кожного збереження повертало б до пропущених.
   useEffect(() => {
+    if (placed.current || !items.length) return
+    placed.current = true
     const firstOpen = items.findIndex((x) => !Array.isArray(pick(x, 'code_ids')))
     setIdx(firstOpen >= 0 ? firstOpen : 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps

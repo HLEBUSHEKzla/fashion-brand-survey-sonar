@@ -24,8 +24,8 @@ export function StartSteps({ pipelineStarted, force, onRun }: { pipelineStarted:
   const dataOk = list(resp.data, 'respondents').length > 0
   const steps = [
     { done: brandOk, title: 'ДНК бренду і цілі', hint: 'Хто ми, для кого, чим відрізняємось — з цим звіряються сигнали.', to: 'plan#brand-h', cta: 'Заповнити' },
-    { done: planOk, title: 'План дослідження', hint: 'Цілі, гіпотези, питання форми й інтерв’ю. Аудит підсвітить навідні питання.', to: 'plan', cta: 'Скласти план' },
-    { done: dataOk, title: 'Дані', hint: 'Таблиця форм (CSV/XLSX), тексти інтерв’ю або готові розшифровки.', to: 'data', cta: 'Додати дані' },
+    { done: planOk, title: 'План дослідження', hint: 'Цілі, гіпотези, питання форми й інтерв’ю. Аудит підсвітить навідні питання.', to: 'plan#plan', cta: 'Скласти план' },
+    { done: dataOk, title: 'Дані', hint: 'Таблиця форм (CSV або Google Таблиця), тексти інтерв’ю або готові розшифровки.', to: 'data', cta: 'Додати дані' },
     { done: pipelineStarted, title: 'Запуск аналізу', hint: 'Конвеєр іде до першої точки рішення й зупиняється. Витрачає бюджет.', to: '', cta: 'Запустити' },
   ]
   if (plan.loading || resp.loading) return null

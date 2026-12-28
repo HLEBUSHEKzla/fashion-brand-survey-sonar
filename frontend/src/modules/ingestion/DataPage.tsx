@@ -343,7 +343,7 @@ function UploadCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle as="h2">
           Завантажити файли
         </CardTitle>
         <CardDescription>CSV форм, txt/docx інтерв’ю, готові розшифровки srt, vtt або JSON із сегментами (з будь-якого сервісу розпізнавання).</CardDescription>
@@ -401,7 +401,7 @@ function SheetsCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle as="h2">
           Google Таблиця
         </CardTitle>
         <CardDescription>Посилання на таблицю відповідей форми з доступом на перегляд.</CardDescription>
@@ -430,6 +430,9 @@ function respondentOf(fragmentCode: string): string {
   return i > 0 ? fragmentCode.slice(0, i) : ''
 }
 
+/** Скільки фрагментів показуємо одразу: сотні карток поспіль роблять сторінку неозорою. */
+const FRAG_PAGE = 30
+
 function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { projectId: string; respondents: Loose[]; canEdit: boolean; onEdited: () => void }) {
   const [params, setParams] = useSearchParams()
   const fragParam = params.get('fragment') ?? ''
@@ -441,6 +444,9 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
   const frags = useApi(() => api.fragments(projectId, applied), [projectId, applied.q, applied.source_type, applied.respondent])
   const items = list<Loose>(frags.data, 'fragments')
   const highlight = fragParam
+  const [limit, setLimit] = useState(FRAG_PAGE)
+  const hlIndex = highlight ? items.findIndex((f) => str(f, 'code', 'fragment_code', 'id') === highlight || str(f, 'id') === highlight) : -1
+  const shown = items.slice(0, Math.max(limit, hlIndex + 1))
 
   useEffect(() => {
     if (!fragParam) return
@@ -468,13 +474,18 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
     return () => clearTimeout(t)
   }, [highlight, items.length, respondents.length])
 
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    setApplied({ q: q.trim(), source_type: source === '__all__' ? '' : source, respondent: respondent === '__all__' ? '' : respondent })
+  function apply(src: string, who: string) {
+    setLimit(FRAG_PAGE)
+    setApplied({ q: q.trim(), source_type: src === '__all__' ? '' : src, respondent: who === '__all__' ? '' : who })
     if (params.has('fragment')) {
       params.delete('fragment')
       setParams(params, { replace: true })
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    apply(source, respondent)
   }
 
   const respOptions = [{ value: '__all__', label: 'Усі респонденти' }, ...respondents.map((r) => ({ value: str(r, 'code', 'id') ?? '', label: str(r, 'code', 'label', 'id') ?? '' })).filter((o) => o.value)]
@@ -485,8 +496,8 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
         <div className="relative">
           <Input aria-label="Пошуковий запит" className="" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Слово, фраза або код фрагмента" />
         </div>
-        <Select value={source} onValueChange={setSource} options={SOURCE_OPTIONS} ariaLabel="Тип джерела" />
-        <Select value={respondent} onValueChange={setRespondent} options={respOptions} ariaLabel="Респондент" />
+        <Select value={source} onValueChange={(v) => { setSource(v); apply(v, respondent) }} options={SOURCE_OPTIONS} ariaLabel="Тип джерела" />
+        <Select value={respondent} onValueChange={(v) => { setRespondent(v); apply(source, v) }} options={respOptions} ariaLabel="Респондент" />
         <Button type="submit" variant="secondary">
           Шукати
         </Button>
@@ -496,7 +507,7 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
           Знайдено: {num(frags.data, 'total', 'count') ?? items.length}
         </p>
         <ul className="flex flex-col divide-y divide-border border-y border-border">
-          {items.map((f, i) => {
+          {shown.map((f, i) => {
             const fid = str(f, 'code', 'fragment_code', 'id') ?? String(i)
             const isHl = highlight && (fid === highlight || str(f, 'id') === highlight)
             return (
@@ -538,6 +549,11 @@ function FragmentsSection({ projectId, respondents, canEdit, onEdited }: { proje
             )
           })}
         </ul>
+        {items.length > shown.length && (
+          <Button variant="outline" className="mt-6" onClick={() => setLimit(shown.length + 50)}>
+            Показати ще (лишилось {items.length - shown.length})
+          </Button>
+        )}
       </DataState>
     </Section>
   )

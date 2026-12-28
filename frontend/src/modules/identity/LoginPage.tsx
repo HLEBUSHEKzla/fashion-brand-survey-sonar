@@ -7,9 +7,11 @@ import { Field } from '@/components/ui/label'
 import { InlineError } from '@/components/states'
 import { Logo } from '@/components/Logo'
 import { useGround } from '@/lib/theme'
+import { useTitle } from '@/lib/title'
 
 export function LoginPage() {
   useGround('ink')
+  useTitle('Вхід')
   const { user, login } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()

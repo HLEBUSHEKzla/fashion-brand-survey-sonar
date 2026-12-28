@@ -1,10 +1,12 @@
 import { lazy, Suspense } from 'react'
 import type React from 'react'
+import { useEffect, useRef } from 'react'
 import { ErrorBoundary, isChunkError, reloadOnceForNewBuild } from '@/components/ErrorBoundary'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { Spinner } from '@/components/states'
 import { LoginPage } from '@/modules/identity/LoginPage'
+import { useTitle } from '@/lib/title'
 import { ProjectLayout } from '@/components/layout/ProjectLayout'
 
 /** Ліниве завантаження сторінки: якщо chunk зник після нової збірки — одне перезавантаження. */
@@ -46,7 +48,25 @@ function RequireAuth() {
   return <Outlet />
 }
 
+/** Новий екран відкривається згори, а фокус переходить на вміст. «Назад» і якорі лишаємо браузеру та сторінкам. */
+function RouteEffects() {
+  const { pathname, hash } = useLocation()
+  const type = useNavigationType()
+  const prev = useRef(pathname)
+  useEffect(() => {
+    if (prev.current === pathname) return
+    prev.current = pathname
+    if (type === 'POP') return
+    if (!hash) window.scrollTo(0, 0)
+    document.getElementById('main')?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
+  return null
+}
+
 function NotFound() {
+  useTitle('Сторінку не знайдено')
+
   return (
     <main id="main" className="page-fade px-6 py-16 lg:px-16">
       <h1 className="display-1">
@@ -69,6 +89,7 @@ export default function App() {
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">
           Перейти до вмісту
         </a>
+        <RouteEffects />
         <Suspense fallback={<Spinner className="px-6 py-24 lg:px-16" />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

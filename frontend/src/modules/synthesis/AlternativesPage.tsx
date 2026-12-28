@@ -24,7 +24,7 @@ function Block({ title, items, tone }: { title: string; items: string[]; tone?: 
   if (!items.length) return null
   return (
     <div>
-      <h4 className={`mb-1 label-caps ${tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{title}</h4>
+      <h3 className={`mb-1 label-caps ${tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{title}</h3>
       <ul className="list-disc space-y-0.5 pl-5 text-sm">
         {items.map((x, i) => (
           <li key={i}>{x}</li>
@@ -102,7 +102,7 @@ export function AlternativesPage() {
                   <Block title="Що перевірити в другій хвилі" items={strings(pick(a, 'to_validate', 'refuting_data', 'would_refute'))} />
                   {(signalKeys.length > 0 || hyps.length > 0) && (
                     <div className="text-sm">
-                      <h4 className="mb-1 label-caps text-muted-foreground">На чому тримається</h4>
+                      <h3 className="mb-1 label-caps text-muted-foreground">На чому тримається</h3>
                       {signalKeys.length > 0 ? (
                         <p>
                           Сигнали:{' '}
@@ -123,7 +123,7 @@ export function AlternativesPage() {
                   )}
                   {support.length > 0 ? (
                     <div className="flex flex-col gap-3">
-                      <h4 className="label-caps text-muted-foreground">Потреби й докази під ними</h4>
+                      <h3 className="label-caps text-muted-foreground">Потреби й докази під ними</h3>
                       {support.map((sp, j) => {
                         const fr = arr(sp, 'for')
                         const ag = arr(sp, 'against')
@@ -155,7 +155,7 @@ export function AlternativesPage() {
                   ) : (
                     evidence.length > 0 && (
                       <div className="flex flex-col gap-2">
-                        <h4 className="label-caps text-muted-foreground">Докази</h4>
+                        <h3 className="label-caps text-muted-foreground">Докази</h3>
                         <QuoteList quotes={evidence} tone="for" limit={3} />
                       </div>
                     )

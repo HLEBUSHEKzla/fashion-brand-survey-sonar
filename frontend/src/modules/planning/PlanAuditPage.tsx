@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { Select } from '@/components/ui/select'
 import { BudgetNote } from '@/components/BudgetNote'
 import { PlanForm } from './PlanForm'
+import { useUnsaved } from '@/lib/useUnsaved'
 import { CoverageMatrix, FindingActions, PlanVersions } from './AuditParts'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
@@ -77,6 +78,10 @@ export function PlanAuditPage() {
   const findings = list<Loose>(pick(audit.data, 'findings', 'issues', 'defects') ?? audit.data)
   const loc = useLocation()
   const [tab, setTab] = useState(loc.hash === '#brand-h' ? 'brand' : loc.hash === '#plan' ? 'plan' : 'audit')
+  useEffect(() => {
+    if (loc.hash === '#brand-h') setTab('brand')
+    else if (loc.hash === '#plan') setTab('plan')
+  }, [loc.hash, loc.key])
   const [msg, setMsg] = useState<string>()
   const [auditing, setAuditing] = useState(false)
   const [auditErr, setAuditErr] = useState<string>()
@@ -261,7 +266,7 @@ export function PlanAuditPage() {
           <CviSection projectId={id} questions={questions} audit={audit.data} canEdit={canEdit} onSaved={audit.reload} />
         </TabsContent>
 
-        <TabsContent value="plan">
+        <TabsContent value="plan" forceMount className="data-[state=inactive]:hidden">
           <DataState loading={plan.loading} error={plan.error} empty={false} onRetry={plan.reload}>
             <PlanForm projectId={id} plan={plan.data} canEdit={canEdit} onSaved={afterChange} />
           </DataState>
@@ -281,7 +286,7 @@ export function PlanAuditPage() {
           <PlanVersions projectId={id} canEdit={canEdit} onRestored={afterChange} />
         </TabsContent>
 
-        <TabsContent value="brand">
+        <TabsContent value="brand" forceMount className="data-[state=inactive]:hidden">
           <BrandEditor projectId={id} canEdit={canEdit} />
         </TabsContent>
       </Tabs>
@@ -476,7 +481,7 @@ function PlanEditor({ projectId, plan, onSaved }: { projectId: string; plan: unk
     setPending(true)
     try {
       await api.savePlan(projectId, parsed)
-      setMsg('План збережено. Запусти аудит повторно на екрані «Огляд».')
+      setMsg('План збережено. Запусти аудит повторно на вкладці «Аудит».')
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -505,11 +510,16 @@ function BrandEditor({ projectId, canEdit }: { projectId: string; canEdit: boole
   const [error, setError] = useState<string>()
   const [msg, setMsg] = useState<string>()
   const [pending, setPending] = useState(false)
+  const [saved, setSaved] = useState({ dna: '', goals: '' })
+  useUnsaved(canEdit && (dna !== saved.dna || goals !== saved.goals))
   useEffect(() => {
     const d = project?.brand_dna
     const g = project?.research_goals
-    setDna(typeof d === 'string' ? d : d ? JSON.stringify(d, null, 2) : '')
-    setGoals(typeof g === 'string' ? g : Array.isArray(g) ? g.map(textOf).join('\n') : g ? JSON.stringify(g, null, 2) : '')
+    const nextDna = typeof d === 'string' ? d : d ? JSON.stringify(d, null, 2) : ''
+    const nextGoals = typeof g === 'string' ? g : Array.isArray(g) ? g.map(textOf).join('\n') : g ? JSON.stringify(g, null, 2) : ''
+    setSaved({ dna: nextDna, goals: nextGoals })
+    setDna(nextDna)
+    setGoals(nextGoals)
   }, [project])
   async function save(e: FormEvent) {
     e.preventDefault()

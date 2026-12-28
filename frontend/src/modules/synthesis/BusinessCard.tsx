@@ -49,7 +49,7 @@ export function BusinessCard({ projectId, altKey, card, canEdit, onSaved }: { pr
   const hasComputed = Object.keys(computed).length > 0
   return (
     <div>
-      <h4 className="mb-1 label-caps text-muted-foreground">Бізнес-картка</h4>
+      <h3 className="mb-1 label-caps text-muted-foreground">Бізнес-картка</h3>
       <p className="mb-2 text-xs text-muted-foreground">Цифри — припущення команди, не результат дослідження. Розрахунок показує, за яких умов варіант сходиться економічно.</p>
       <div className="grid grid-cols-2 gap-2">
         {FIELDS.map((f) => (

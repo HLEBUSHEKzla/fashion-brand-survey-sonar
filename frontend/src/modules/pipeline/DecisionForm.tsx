@@ -23,7 +23,7 @@ export function DecisionForm({
   projectId: string
   gate: string
   options: GateOption[]
-  onDone?: () => void
+  onDone?: (choice: string) => void
   submitLabel?: string
   askOwnView?: boolean
   disabled?: boolean
@@ -39,13 +39,13 @@ export function DecisionForm({
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!choice) return setError('Обери варіант рішення')
-    if (reason.trim().length < 3) return setError('Причина обов’язкова: вона потрапить у журнал рішень')
+    if (reason.trim().length < 5) return setError('Причина обов’язкова, щонайменше 5 символів: вона потрапить у журнал рішень')
     setPending(true)
     setError(undefined)
     try {
       await api.decide(projectId, { gate, choice, reason: reason.trim(), own_opinion: ownView.trim() || undefined })
       setDone(true)
-      onDone?.()
+      onDone?.(choice)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -56,7 +56,7 @@ export function DecisionForm({
   if (done) {
     return (
       <p role="status" className="font-bold">
-        Рішення записано в журнал. Можна продовжити конвеєр.
+        Рішення записано в журнал.
       </p>
     )
   }
@@ -70,7 +70,7 @@ export function DecisionForm({
             id={`${uid}-own`}
             value={ownView}
             onChange={(e) => setOwnView(e.target.value)}
-            placeholder="Що ви очікуєш побачити або яку гіпотезу маєш — до того, як дивитися розбір системи"
+            placeholder="Що ти очікуєш побачити або яку гіпотезу маєш — до того, як дивитися розбір системи"
             className="min-h-[64px]"
           />
         </div>
@@ -101,7 +101,7 @@ export function DecisionForm({
         <Button type="submit" disabled={pending || disabled}>
           {pending ? 'Записуємо…' : submitLabel}
         </Button>
-        <p className="mt-2 text-xs text-muted-foreground">Рішення лише відкриває наступний етап; сам етап запускається кнопкою «Запустити / продовжити».</p>
+        <p className="mt-2 text-xs text-muted-foreground">Рішення лише відкриває наступний етап. Запуск підтвердиш окремо, з оцінкою вартості.</p>
       </div>
     </form>
   )
