@@ -33,7 +33,21 @@ class CodeAssignmentRow(Base):
     verbatim: Mapped[bool] = mapped_column(Boolean, default=False)
     verified_source: Mapped[bool] = mapped_column(Boolean, default=True)  # розшифровка звірена з аудіо
     stance: Mapped[str] = mapped_column(String(10), default="for")  # for | against: фрагмент суперечить коду
-    coder: Mapped[str] = mapped_column(String(20), default="main")
+    coder: Mapped[str] = mapped_column(String(20), default="main")  # main | human
+    review: Mapped[str] = mapped_column(String(12), default="")  # accepted | rejected людиною
+    confidence: Mapped[float] = mapped_column(Float, default=1.0)  # частка кодувальників, які поставили цей код
+
+
+class GoldCodingRow(Base):
+    """Кодування людини наосліп: еталон, з яким порівнюється модель."""
+
+    __tablename__ = "gold_codings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    fragment_code: Mapped[str] = mapped_column(String(60))
+    code_ids: Mapped[list] = mapped_column(JSON, default=list)
+    user_name: Mapped[str] = mapped_column(String(120), default="")
 
 
 class CodingNoteRow(Base):

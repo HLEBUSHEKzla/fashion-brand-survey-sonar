@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import ModelRole, documents_block, get_gateway
 from app.modules.methods.api import cohen_kappa, is_verbatim, krippendorff_alpha_nominal, landis_koch_band, needs_recode
-from app.modules.coding.infrastructure.models import CodeAssignmentRow, CodebookRow, CodingNoteRow, ReliabilityRunRow
+from app.modules.coding.infrastructure.models import CodeAssignmentRow, CodebookRow, CodingNoteRow, GoldCodingRow, ReliabilityRunRow
 from app.shared.db import SessionLocal
+from app.shared.events import subscribe
 from app.shared.prompts import load_prompt
 
 CODEBOOK_SAMPLE_CHARS = 60_000
-RELIABILITY_SAMPLE = 30
 
 
 # ---------- схеми відповідей моделі ----------
@@ -163,7 +163,8 @@ def code_all(s: Session, project_id: int, run_id: int | None = None, workers: in
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(lambda b: _code_batch(project_id, run_id, cb_xml, valid, b), _batches(frags)))
 
-    s.execute(delete(CodeAssignmentRow).where(CodeAssignmentRow.project_id == project_id))
+    # ручні кодування людини переживають повторний прогін моделі
+    s.execute(delete(CodeAssignmentRow).where(CodeAssignmentRow.project_id == project_id, CodeAssignmentRow.coder != "human"))
     s.execute(delete(CodingNoteRow).where(CodingNoteRow.project_id == project_id))
     stats = {"assignments": 0, "rejected_quotes": 0, "new_codes": 0, "ambiguous": 0}
     for out in results:
@@ -199,28 +200,46 @@ def code_all(s: Session, project_id: int, run_id: int | None = None, workers: in
 
 # ---------- надійність (А4) ----------
 
-def reliability(s: Session, project_id: int, run_id: int | None = None) -> dict:
-    """Другий кодувальник (інша модель) на випадковій вибірці, згода по кожному коду."""
+def reliability(s: Session, project_id: int, run_id: int | None = None, workers: int = 4) -> dict:
+    """Другий кодувальник (інша модель) незалежно кодує всі фрагменти.
+
+    Згода рахується по кожному коду. Код, який поставили обидва, має впевненість 1, лише перший — 0,5.
+    Знайдене тільки другим кодувальником іде людині на перегляд, у докази саме не потрапляє.
+    """
     cb = current_codebook(s, project_id)
     frags = fragments(s, project_id, limit=100000)
-    rnd = random.Random(project_id * 7 + 1)
-    sample = rnd.sample(frags, min(RELIABILITY_SAMPLE, len(frags)))
+    by_code = {f["code"]: f for f in frags}
     valid = {c["id"] for c in cb.codes}
-    out = _code_batch(project_id, run_id, codebook_xml(cb), valid, sample, role=ModelRole.SKEPTIC, task="coding.reliability")
-    second: dict[str, set[str]] = defaultdict(set)
-    for fc in out.fragments:
-        second[fc.fragment_id] |= {a.code_id for a in fc.assignments if a.code_id in valid and a.stance != "against"}
-    first: dict[str, set[str]] = defaultdict(set)
-    codes_in_sample = {f["code"] for f in sample}
+    cb_xml = codebook_xml(cb)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        outs = list(pool.map(lambda b: _code_batch(project_id, run_id, cb_xml, valid, b, role=ModelRole.SKEPTIC,
+                                                   task="coding.reliability"), _batches(frags)))
+    second: dict[str, set[tuple[str, str]]] = defaultdict(set)
+    quotes: dict[tuple[str, str, str], str] = {}
+    for out in outs:
+        for fc in out.fragments:
+            f = by_code.get(fc.fragment_id)
+            for a in fc.assignments if f else []:
+                stance = "against" if a.stance == "against" else "for"
+                if a.code_id in valid and is_verbatim(a.quote, f["text"], case_sensitive=False):
+                    second[fc.fragment_id].add((a.code_id, stance))
+                    quotes[(fc.fragment_id, a.code_id, stance)] = a.quote
+    first: dict[str, set[tuple[str, str]]] = defaultdict(set)
     for r in s.scalars(select(CodeAssignmentRow).where(CodeAssignmentRow.project_id == project_id,
-                                                       CodeAssignmentRow.verbatim.is_(True))):
-        if r.fragment_code in codes_in_sample and r.stance != "against":
-            first[r.fragment_code].add(r.code_id)
+                                                       CodeAssignmentRow.verbatim.is_(True),
+                                                       CodeAssignmentRow.coder == "main")):
+        first[r.fragment_code].add((r.code_id, r.stance))
+        r.confidence = 1.0 if (r.code_id, r.stance) in second[r.fragment_code] else 0.5
+    s.execute(delete(CodingNoteRow).where(CodingNoteRow.project_id == project_id, CodingNoteRow.kind.in_(("second_coder", "self_check"))))
+    for (frag, code, stance), quote in quotes.items():
+        if (code, stance) not in first[frag]:
+            mark = " (проти)" if stance == "against" else ""
+            s.add(CodingNoteRow(project_id=project_id, fragment_code=frag, kind="second_coder", note=f"{code}{mark}: «{quote[:200]}»"))
 
     per_code, units = {}, []
     for code in sorted(valid):
-        a = [code in first[f] for f in codes_in_sample]
-        b = [code in second[f] for f in codes_in_sample]
+        a = [(code, "for") in first[f] for f in by_code]
+        b = [(code, "for") in second[f] for f in by_code]
         if not any(a) and not any(b):
             continue
         k = cohen_kappa(a, b)
@@ -228,6 +247,124 @@ def reliability(s: Session, project_id: int, run_id: int | None = None) -> dict:
                           "main": sum(a), "second": sum(b)}
         units.extend([[x, y] for x, y in zip(a, b)])
     alpha = krippendorff_alpha_nominal(units) if units else 0.0
-    s.add(ReliabilityRunRow(project_id=project_id, n_fragments=len(sample), alpha=alpha, per_code=per_code))
+    s.add(ReliabilityRunRow(project_id=project_id, n_fragments=len(frags), alpha=alpha, per_code=per_code))
     s.commit()
-    return {"alpha": alpha, "per_code": per_code}
+    checked = self_check(s, project_id, run_id)
+    return {**checked, "alpha": alpha, "n_fragments": len(frags), "weak_codes": [c for c, v in per_code.items() if v["recode"]]}
+
+
+class SelfCheck(BaseModel):
+    index: int
+    keep: bool
+    reason: str
+
+
+class SelfCheckOut(BaseModel):
+    checks: list[SelfCheck]
+
+
+def self_check(s: Session, project_id: int, run_id: int | None = None) -> dict:
+    """Спірні коди (поставив лише один кодувальник) звіряються з визначенням. Відхилені видно людині, у докази не йдуть."""
+    cb = current_codebook(s, project_id)
+    text = {f["code"]: f for f in fragments(s, project_id, limit=100000)}
+    rows = [r for r in s.scalars(select(CodeAssignmentRow).where(
+        CodeAssignmentRow.project_id == project_id, CodeAssignmentRow.coder == "main", CodeAssignmentRow.verbatim.is_(True),
+        CodeAssignmentRow.confidence == 0.5)) if r.fragment_code in text]
+    system, _ = load_prompt("coding", "selfcheck")
+    dropped = 0
+    for start in range(0, len(rows), 40):
+        batch = rows[start:start + 40]
+        items = [{"index": i, "code": r.code_id, "stance": r.stance, "quote": r.quote, "question": text[r.fragment_code]["context"][:300],
+                  "fragment": text[r.fragment_code]["text"]} for i, r in enumerate(batch)]
+        res = get_gateway().run(task="coding.selfcheck", system=system, schema=SelfCheckOut, effort="low", max_tokens=12000,
+                                user=f"<items>\n{json.dumps(items, ensure_ascii=False, indent=1)}\n</items>\nПеревір кожен випадок за кодбуком.",
+                                cached_context=codebook_xml(cb), project_id=project_id, run_id=run_id)
+        for c in res.parsed.checks:
+            if 0 <= c.index < len(batch) and not c.keep:
+                r = batch[c.index]
+                r.confidence = 0.0
+                dropped += 1
+                s.add(CodingNoteRow(project_id=project_id, fragment_code=r.fragment_code, kind="self_check", note=f"{r.code_id}: {c.reason}"))
+    s.commit()
+    return {"disputed": len(rows), "dropped": dropped}
+
+
+# ---------- ручні правки ----------
+
+def add_code(s: Session, project_id: int, data: dict) -> dict:
+    cb = current_codebook(s, project_id)
+    if not cb:
+        cb = CodebookRow(project_id=project_id, version=1, status="draft", codes=[], prompt_version="human")
+        s.add(cb)
+    n = 1 + max((int(c["id"][2:]) for c in cb.codes if c["id"].startswith("H_") and c["id"][2:].isdigit()), default=0)
+    code = {"id": f"H_{n}", **{k: data.get(k, "") for k in ("name", "definition", "include", "exclude", "example")}, "origin": "human"}
+    cb.codes = [*cb.codes, code]
+    s.commit()
+    return code
+
+
+def delete_code(s: Session, project_id: int, code_id: str) -> None:
+    cb = current_codebook(s, project_id)
+    if not cb or code_id not in {c["id"] for c in cb.codes}:
+        raise KeyError(code_id)
+    cb.codes = [c for c in cb.codes if c["id"] != code_id]
+    s.execute(delete(CodeAssignmentRow).where(CodeAssignmentRow.project_id == project_id, CodeAssignmentRow.code_id == code_id))
+    s.commit()
+
+
+def add_coding(s: Session, project_id: int, fragment: str, code_id: str, quote: str, stance: str) -> int:
+    f = next((x for x in fragments(s, project_id, limit=100000) if x["code"] == fragment), None)
+    cb = current_codebook(s, project_id)
+    if not f or not cb or code_id not in {c["id"] for c in cb.codes}:
+        raise KeyError(fragment)
+    if not is_verbatim(quote, f["text"], case_sensitive=False):
+        raise ValueError("Цитата має дослівно бути у фрагменті")
+    row = CodeAssignmentRow(project_id=project_id, fragment_id=f["id"], fragment_code=fragment, respondent=f["respondent"],
+                            source_type=f["source_type"], code_id=code_id, quote=quote.strip(), verbatim=True,
+                            verified_source=f["source_type"] != "transcript" or bool(f.get("transcript_verified")),
+                            stance="against" if stance == "against" else "for", coder="human", review="accepted")
+    s.add(row)
+    s.commit()
+    return row.id
+
+
+def review_coding(s: Session, project_id: int, coding_id: int, review: str) -> None:
+    row = s.get(CodeAssignmentRow, coding_id)
+    if row is None or row.project_id != project_id:
+        raise KeyError(coding_id)
+    if review not in ("", "accepted", "rejected"):
+        raise ValueError("review: accepted, rejected або порожньо")
+    row.review = review
+    s.commit()
+
+
+def save_gold(s: Session, project_id: int, fragment: str, code_ids: list[str], user_name: str) -> None:
+    cb = current_codebook(s, project_id)
+    valid = {c["id"] for c in cb.codes} if cb else set()
+    if not set(code_ids) <= valid:
+        raise ValueError("Невідомий код")
+    s.execute(delete(GoldCodingRow).where(GoldCodingRow.project_id == project_id, GoldCodingRow.fragment_code == fragment))
+    s.add(GoldCodingRow(project_id=project_id, fragment_code=fragment, code_ids=code_ids, user_name=user_name))
+    s.commit()
+
+
+# ---------- реакція на зміни даних ----------
+
+def _on_fragment_changed(p: dict) -> None:
+    """Після правки тексту цитата, якої в ньому більше немає, перестає бути доказом."""
+    with SessionLocal() as s:
+        f = next((x for x in fragments(s, p["project_id"], limit=100000) if x["id"] == p["fragment_id"]), None)
+        for r in s.scalars(select(CodeAssignmentRow).where(CodeAssignmentRow.fragment_id == p["fragment_id"])):
+            r.verbatim = bool(f) and is_verbatim(r.quote, f["text"], case_sensitive=False)
+        s.commit()
+
+
+def _on_respondent_deleted(p: dict) -> None:
+    with SessionLocal() as s:
+        s.execute(delete(CodeAssignmentRow).where(CodeAssignmentRow.project_id == p["project_id"],
+                                                  CodeAssignmentRow.respondent == p["code"]))
+        s.commit()
+
+
+subscribe("FragmentChanged", _on_fragment_changed)
+subscribe("RespondentDeleted", _on_respondent_deleted)
