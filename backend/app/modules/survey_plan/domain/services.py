@@ -44,7 +44,9 @@ def structural_findings(plan: dict) -> list[Finding]:
             out.append(Finding("depth", "medium", "Ціль покрита лише закритими питаннями: буде видно «скільки», але не «чому».",
                                goal_id=gid, quote=g["text"], suggestion="Додайте відкрите питання про конкретний випадок з досвіду."))
 
-    sp = plan.get("sample_plan", {})
+    sp = plan.get("sample_plan") or {}
+    if isinstance(sp, list):  # самі сегменти без інших полів
+        sp = {"target_segments": sp}
     n_int = sp.get("planned_interviews")
     if isinstance(n_int, int) and n_int < MIN_INTERVIEWS:
         out.append(Finding("sample", "high",

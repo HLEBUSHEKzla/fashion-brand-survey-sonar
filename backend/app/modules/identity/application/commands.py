@@ -9,6 +9,10 @@ from app.modules.identity.infrastructure.models import MembershipRow, UserRow
 from app.shared.config import get_settings
 
 
+def has_users(s: Session) -> bool:
+    return s.scalar(select(UserRow.id).limit(1)) is not None
+
+
 def create_user(s: Session, email: str, name: str, password: str) -> UserRow:
     user = s.scalar(select(UserRow).where(UserRow.email == email))
     if user:

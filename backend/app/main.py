@@ -12,7 +12,7 @@ from sqlalchemy import select
 from app.modules.analysis.http.router import router as analysis_router
 from app.modules.coding.http.router import router as coding_router
 from app.modules.competitors.http.router import router as competitors_router
-from app.modules.identity.api import Role, create_user, grant
+from app.modules.identity.api import Role, create_user, grant, has_users
 from app.modules.identity.http.router import members_router, router as auth_router
 from app.modules.ideas.http.router import router as ideas_router
 from app.modules.ingestion.http.router import router as ingestion_router
@@ -47,6 +47,8 @@ def seed_demo_users() -> None:
         return
     data = json.loads(path.read_text(encoding="utf-8"))
     with SessionLocal() as s:
+        if has_users(s):
+            return  # лише перший запуск: інакше видалений демо-проєкт і змінені ролі поверталися б після кожного перезапуску
         project = s.scalar(select(ProjectRow).where(ProjectRow.name == data["project"]))
         if not project:
             project = create_project(s, data["project"], "Синтетичний демонстраційний набір")

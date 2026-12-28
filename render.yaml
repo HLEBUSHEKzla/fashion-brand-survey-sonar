@@ -17,6 +17,9 @@ services:
         generateValue: true
       - key: LLM_MODE
         value: live
+      # перші користувачі: Secret File із вмістом за зразком backend/seed/demo_users.example.json
+      - key: SEED_FILE
+        value: /etc/secrets/demo_users.json
 databases:
   - name: sonar-db
     plan: free
