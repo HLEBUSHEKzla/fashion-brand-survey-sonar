@@ -1,5 +1,6 @@
 """Парсери вхідних форматів (патерн Strategy): новий формат = новий клас із тим самим інтерфейсом."""
 import csv
+import hashlib
 import io
 import json
 import re
@@ -20,7 +21,11 @@ class SourceParser(Protocol):
 def _code_from_name(filename: str, prefix: str) -> str:
     stem = Path(filename).stem
     m = re.search(r"([A-ZА-Я]\d{2,3})", stem.upper())
-    return m.group(1) if m else f"{prefix}{abs(hash(stem)) % 1000:03d}"
+    return m.group(1) if m else f"{prefix}{int(hashlib.sha1(stem.encode()).hexdigest(), 16) % 1000:03d}"
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", " ", text).strip().lower()
 
 
 class FormsCsvParser:
@@ -31,6 +36,8 @@ class FormsCsvParser:
     def parse(self, filename, data, plan_questions):
         text = data.decode("utf-8-sig")
         rows = list(csv.DictReader(io.StringIO(text)))
+        # Google Forms ставить у заголовок текст питання, а не його id
+        by_text = {_norm(q.get("text", "")): qid for qid, q in plan_questions.items()}
         out: list[ParsedSource] = []
         for i, row in enumerate(rows, start=1):
             age = (row.get("age_group") or "").lower()
@@ -42,6 +49,7 @@ class FormsCsvParser:
                 if col is None or col in META_COLUMNS or val is None or not str(val).strip():
                     continue
                 val = str(val).strip()
+                col = by_text.get(_norm(col), col)
                 qtype = plan_questions.get(col, {}).get("type")
                 is_open = qtype == "open" or (qtype is None and len(val) > 40 and " " in val)
                 if is_open:

@@ -3,7 +3,15 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.modules.identity.api import Role, project_access
-from app.modules.ingestion.api import fragments, import_file, respondents, update_respondent
+from app.modules.ingestion.api import (
+    data_quality,
+    delete_respondent,
+    edit_fragment,
+    fragments,
+    import_file,
+    respondents,
+    update_respondent,
+)
 from app.modules.integrations.api import fetch_sheet_csv
 from app.modules.survey_plan.api import get_plan, question_index
 from app.shared.db import get_session
@@ -20,6 +28,11 @@ class SheetIn(BaseModel):
 class RespondentPatch(BaseModel):
     transcript_verified: bool | None = None
     speaker_roles: dict[str, str] | None = None
+
+
+class FragmentPatch(BaseModel):
+    text: str | None = None
+    speaker_role: str | None = None
 
 
 @router.post("/files")
@@ -64,3 +77,30 @@ def patch_respondent(project_id: int, respondent_id: int, body: RespondentPatch,
 def list_fragments(project_id: int, q: str | None = None, source_type: str | None = None, respondent: str | None = None,
                    user=Depends(project_access()), s: Session = Depends(get_session)):
     return fragments(s, project_id, q=q, source_type=source_type, respondent=respondent, limit=500)
+
+
+@router.patch("/fragments/{fragment_id}")
+def patch_fragment(project_id: int, fragment_id: int, body: FragmentPatch, user=Depends(project_access(Role.ANALYST)),
+                   s: Session = Depends(get_session)):
+    try:
+        edit_fragment(s, project_id, fragment_id, body.text, body.speaker_role)
+    except KeyError:
+        raise HTTPException(404, "Фрагмент не знайдено")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return {"ok": True}
+
+
+@router.delete("/respondents/{respondent_id}")
+def remove_respondent(project_id: int, respondent_id: int, user=Depends(project_access(Role.ANALYST)),
+                      s: Session = Depends(get_session)):
+    try:
+        delete_respondent(s, project_id, respondent_id)
+    except KeyError:
+        raise HTTPException(404, "Респондента не знайдено")
+    return {"ok": True}
+
+
+@router.get("/data-quality")
+def get_quality(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    return data_quality(s, project_id, question_index(get_plan(s, project_id)))

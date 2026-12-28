@@ -10,6 +10,8 @@ from app.modules.ingestion.domain.parsers import guess_roles, parser_for
 from app.modules.ingestion.infrastructure.models import FragmentRow, RespondentRow
 from app.shared.events import publish
 
+ROLES = (INTERVIEWER, RESPONDENT)
+
 
 def import_file(s: Session, project_id: int, filename: str, data: bytes, plan_questions: dict[str, dict]) -> dict:
     sources = parser_for(filename).parse(filename, data, plan_questions)
@@ -70,3 +72,32 @@ def update_respondent(s: Session, project_id: int, respondent_id: int, transcrip
             f.speaker_role = r.speaker_roles.get(f.speaker_label, f.speaker_role)
     s.commit()
     return r
+
+
+def edit_fragment(s: Session, project_id: int, fragment_id: int, text: str | None, speaker_role: str | None) -> None:
+    """Ручне виправлення знеособлення або ролі. Правила знеособлення застосовуються і до нового тексту."""
+    f = s.get(FragmentRow, fragment_id)
+    if f is None or f.project_id != project_id:
+        raise KeyError(fragment_id)
+    if text is not None:
+        if not text.strip():
+            raise ValueError("Текст фрагмента не може бути порожнім")
+        f.text = Anonymizer()(text.strip())
+    if speaker_role is not None:
+        if speaker_role not in ROLES:
+            raise ValueError("Роль може бути interviewer або respondent")
+        f.speaker_role = speaker_role
+    s.commit()
+    publish(s, "FragmentChanged", {"project_id": project_id, "code": f.code, "fragment_id": f.id,
+                                   "is_respondent": f.speaker_role == RESPONDENT})
+
+
+def delete_respondent(s: Session, project_id: int, respondent_id: int) -> None:
+    r = s.get(RespondentRow, respondent_id)
+    if r is None or r.project_id != project_id:
+        raise KeyError(respondent_id)
+    code = r.code
+    s.execute(delete(FragmentRow).where(FragmentRow.respondent_id == r.id))
+    s.delete(r)
+    s.commit()
+    publish(s, "RespondentDeleted", {"project_id": project_id, "code": code})

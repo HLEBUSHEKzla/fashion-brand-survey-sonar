@@ -1,6 +1,7 @@
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.modules.ingestion.domain.quality import find_duplicates, respondent_flags, sample_warnings
 from app.modules.ingestion.infrastructure.models import FragmentRow, RespondentRow
 
 
@@ -48,3 +49,28 @@ def _frag(f: FragmentRow, r: RespondentRow) -> dict:
 
 def fragment_index(s: Session, project_id: int) -> dict[int, dict]:
     return {f["id"]: f for f in fragments(s, project_id, limit=100000)}
+
+
+def duplicates(s: Session, project_id: int) -> dict[str, str]:
+    texts: dict[str, list[str]] = {}
+    for f in fragments(s, project_id, limit=100000):
+        texts.setdefault(f["respondent"], []).append(f["text"])
+    return find_duplicates({k: " ".join(v) for k, v in texts.items()})
+
+
+def data_quality(s: Session, project_id: int, questions: dict[str, dict]) -> dict:
+    texts: dict[str, list[str]] = {}
+    for f in fragments(s, project_id, limit=100000):
+        texts.setdefault(f["respondent"], []).append(f["text"])
+    dup = duplicates(s, project_id)
+    out, by_source = [], {}
+    for r in respondents(s, project_id):
+        by_source[r["source_type"]] = by_source.get(r["source_type"], 0) + 1
+        flags = respondent_flags(texts.get(r["code"], []), r["answers"], questions) if r["source_type"] == "form" else []
+        if r["code"] in dup:
+            flags.insert(0, {"kind": "duplicate", "duplicate_of": dup[r["code"]],
+                             "note": f"Відповіді майже повністю збігаються з {dup[r['code']]}. У доказах вони рахуються як одна людина."})
+        if flags:
+            out.append({"code": r["code"], "flags": flags})
+    return {"respondents": out, "sample": {"n": sum(by_source.values()), "by_source": by_source,
+                                           "warnings": sample_warnings(by_source)}}
