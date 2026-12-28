@@ -111,6 +111,7 @@
 | GET | `/saturation` | viewer | крива нових кодів |
 | GET | `/insights` | viewer | сегменти, драбини, карти цінностей, матриця «респондент × тема» |
 | GET | `/closed-answers` | viewer | розподіли закритих питань з інтервалами, відсіяні анкети, ціна за Van Westendorp |
+| GET | `/closed-answers/contrasts?by=Q2` | viewer | чим група відрізняється від решти: частки, p, q; без `by` розріз береться з критеріїв гіпотез |
 | GET | `/signals` | viewer | сигнали з рівнем, довірою, вердиктом скептика і гіпотези команди |
 | PATCH | `/signals/{signal_id}/review` | analyst | `{status, note, title, claim}`: accepted, changed, rejected |
 | POST | `/signals/{signal_id}/behavior` | analyst | `{kind, description, n, passed}`; kind: preorder, clicks, waitlist, sales |

@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.prioritization.application.closed import closed_digest, closed_summary
+from app.modules.prioritization.application.closed import closed_digest, closed_summary, group_contrasts, planned_split
 from app.modules.prioritization.application.commands import (
     apply_skeptic,
     apply_wave2,
@@ -15,7 +15,7 @@ from app.modules.prioritization.application.commands import (
 )
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 
-__all__ = ["closed_digest", "closed_summary", "quotes_of", "build_signals", "compare_hypotheses", "find_refutations", "enrich_signals", "apply_skeptic", "apply_wave2",
+__all__ = ["planned_split", "group_contrasts", "closed_digest", "closed_summary", "quotes_of", "build_signals", "compare_hypotheses", "find_refutations", "enrich_signals", "apply_skeptic", "apply_wave2",
            "record_behavior", "review_signal", "signal_rows", "signals"]
 
 

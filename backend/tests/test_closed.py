@@ -43,3 +43,18 @@ def test_codebook_example_must_be_somebody_words():
     out = {c["id"]: c for c in link_examples(codes, frags)}
     assert out["A"]["example_source"] == "F01-Q2"
     assert out["B"]["example"] == "" and out["C"]["example"] == ""
+
+
+def test_groups_are_compared_only_by_planned_question(monkeypatch):
+    from app.modules.prioritization.application import closed as c
+
+    questions = {"Q1": {"type": "single", "text": "слухає?", "options": ["так", "ні"]},
+                 "Q2": {"type": "single", "text": "головне", "options": ["колір", "ціна"]},
+                 "Q3": {"type": "likert", "text": "дропи"}}
+    rows = [{"Q1": "так", "Q2": "колір", "Q3": "5"}] * 8 + [{"Q1": "ні", "Q2": "ціна", "Q3": "3"}] * 8
+    monkeypatch.setattr(c, "_forms", lambda s, pid: (rows, [], questions))
+    r = c.group_contrasts(None, 1, "Q1")
+    assert {d["question"] for d in r["differences"]} == {"Q2", "Q3"} and all(d["q"] < 0.01 for d in r["differences"])
+    same = [{"Q1": "так" if i % 2 else "ні", "Q2": "колір" if i % 4 < 2 else "ціна", "Q3": "3"} for i in range(16)]
+    monkeypatch.setattr(c, "_forms", lambda s, pid: (same, [], questions))
+    assert c.group_contrasts(None, 1, "Q1")["differences"] == []

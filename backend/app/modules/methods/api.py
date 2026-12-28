@@ -1,6 +1,7 @@
 """Публічний фасад модуля methods. Інші модулі імпортують лише звідси."""
 
 from app.modules.methods.domain.calculators import criteria
+from app.modules.methods.domain.calculators.contrast import benjamini_hochberg, fisher_exact
 from app.modules.methods.domain.calculators.agreement import (
     cohen_kappa,
     krippendorff_alpha_nominal,
@@ -88,6 +89,8 @@ from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, li
 
 __all__ = [
     "criteria",
+    "fisher_exact",
+    "benjamini_hochberg",
     # реєстр
     "Method",
     "SourceRef",

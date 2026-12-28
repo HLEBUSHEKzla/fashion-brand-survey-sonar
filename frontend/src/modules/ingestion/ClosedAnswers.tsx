@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { api, type Id } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { arr, num, plural, str, type Loose } from '@/lib/utils'
@@ -60,6 +61,7 @@ export function ClosedAnswers({ projectId, refreshKey }: { projectId: Id; refres
             </div>
           ))}
         </div>
+        <Contrasts projectId={projectId} refreshKey={refreshKey} />
         {psm && num(psm, 'opp') !== undefined && (
           <p className="mt-6 text-sm">
             Ціна за Van Westendorp ({num(psm, 'n')} {plural(num(psm, 'n') ?? 0, 'анкета', 'анкети', 'анкет')}): прийнятний діапазон {num(psm, 'pmc')?.toFixed(0) ?? '—'}–
@@ -69,5 +71,54 @@ export function ClosedAnswers({ projectId, refreshKey }: { projectId: Id; refres
         )}
       </DataState>
     </Section>
+  )
+}
+
+/** Чим одна група відрізняється від решти. За замовчуванням розріз, який команда заклала в план. */
+function Contrasts({ projectId, refreshKey }: { projectId: Id; refreshKey?: unknown }) {
+  const [by, setBy] = useState('')
+  const r = useApi(() => api.contrasts(projectId, by || undefined), [projectId, by, refreshKey])
+  const options = arr<Loose>(r.data, 'by')
+  const rows = arr<Loose>(r.data, 'differences')
+  const split = str(r.data, 'split')
+  const planned = str(r.data, 'planned')
+  if (!r.data || options.length === 0) return null
+  return (
+    <div className="mt-8 border-t border-border pt-6">
+      <h3 className="font-serif text-xl italic">Хто відповідає інакше</h3>
+      <p className="mt-1 mb-3 max-w-3xl text-sm text-muted-foreground">
+        Кожен варіант порівнюється між групою і рештою анкет точним тестом Фішера, з поправкою на кількість порівнянь. Різниця на малій вибірці — підстава
+        перевірити в другій хвилі, а не доказ.
+      </p>
+      <label className="flex flex-col gap-1 text-sm">
+        Розділити анкети за питанням
+        <select className="h-10 max-w-xl rounded-full border border-border bg-background px-4" value={by || split || ''} onChange={(e) => setBy(e.target.value)}>
+          {!split && <option value="">оберіть питання</option>}
+          {options.map((o) => (
+            <option key={str(o, 'id')} value={str(o, 'id')}>
+              {str(o, 'id')} {str(o, 'text')}
+              {str(o, 'id') === planned ? ' (з плану)' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      {split && (
+        <>
+          {planned && split !== planned && (
+            <p className="mt-2 text-xs text-muted-foreground">Цього розрізу немає в критеріях гіпотез, він обраний уже після збору даних. Довіряти йому варто менше.</p>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">Порівнянь: {num(r.data, 'tested')}. Витримали поправку: {rows.length}.</p>
+          <ul className="mt-2 flex flex-col divide-y divide-border border-y border-border">
+            {rows.map((d, i) => (
+              <li key={i} className="py-2 text-sm">
+                <span className="font-mono text-xs text-muted-foreground">{str(d, 'question')}</span> «{str(d, 'option')}»: <strong>{num(d, 'k')} з {num(d, 'n')}</strong> у групі «
+                {str(d, 'group')}», {num(d, 'rest_k')} з {num(d, 'rest_n')} серед решти
+                <span className="text-xs text-muted-foreground"> · q = {num(d, 'q')?.toFixed(3)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }

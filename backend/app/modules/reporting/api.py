@@ -5,7 +5,7 @@ from app.modules.analysis.api import insights, saturation_data, themes
 from app.modules.coding.api import codebook
 from app.modules.ingestion.api import data_quality
 from app.modules.orchestration.api import decisions
-from app.modules.prioritization.api import closed_summary, signals
+from app.modules.prioritization.api import closed_summary, group_contrasts, planned_split, signals
 from app.modules.projects.api import get_context
 from app.modules.quant.api import wave2
 from app.modules.strategy.api import alternatives
@@ -96,6 +96,14 @@ def report_markdown(s: Session, project_id: int) -> str:
             if q.get("mean") is not None:
                 out.append(f"  - середнє {q['mean']:.1f}, медіана {q['median']:g}")
             out += [f"  - {o['option']}: {o['k']} ({o['share']:.0%}, 95% інтервал {o['low']:.0%}–{o['high']:.0%})" for o in q["options"] if o["k"]]
+        split = planned_split(s, project_id)
+        if split:
+            diff = group_contrasts(s, project_id, split)
+            out += ["", f"### Хто відповідає інакше (розріз {split})", "",
+                    f"Порівнянь {diff['tested']}, показано різниці з q ≤ {diff['fdr']} (точний тест Фішера, поправка Бенджаміні — Гохберга). На малій вибірці це підстава перевірити, а не доказ.", ""]
+            out += [f"- «{d['option']}» ({d['question']}): {d['k']} з {d['n']} у групі «{d['group']}», {d['rest_k']} з {d['rest_n']} серед решти, q = {d['q']:.3f}"
+                    for d in diff["differences"]] or ["- Різниць, що витримують поправку, немає."]
+            out.append("")
         p = closed["psm"]
         if p and p.get("opp"):
             out.append(f"- Ціна за Van Westendorp ({p['n']} анкет): прийнятний діапазон {p['pmc'] or 0:.0f}–{p['pme'] or 0:.0f} грн, оптимальна ціна {p['opp']:.0f} грн")

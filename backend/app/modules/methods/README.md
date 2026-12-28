@@ -39,6 +39,7 @@
 | `opportunity_odi` | А9 | [Strategyn](https://strategyn.com/quantify-your-customers-unmet-needs); Ulwick 2005 | top-two-box × 10; варіант з max (звірити) |
 | `maxdiff_counts` | А10 | [Sawtooth](https://sawtoothsoftware.com/help/discover/analysis/maxdiff/maxdiff-scores) | бал −100..100 |
 | `hypothesis_criteria` | — | [Nosek та ін., 2018](https://doi.org/10.1073/pnas.1708274114) | критерій гіпотези, перевірений кодом, тризначна логіка |
+| `group_contrast` | — | [Fisher, 1922](https://en.wikipedia.org/wiki/Fisher%27s_exact_test); [Benjamini, Hochberg, 1995](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) | p, q для різниці між групами |
 | `van_westendorp` | А11 | [PSM](https://en.wikipedia.org/wiki/Van_Westendorp%27s_Price_Sensitivity_Meter) | PMC, PME, OPP, IPP |
 | `semantic_differential` | А12 | [Osgood та ін., 1957](https://en.wikipedia.org/wiki/Semantic_differential) | однакові пари й шкала |
 | `hybrid_rrf` | А13 | [Cormack та ін., 2009](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf) | k = 60, після MVP |
