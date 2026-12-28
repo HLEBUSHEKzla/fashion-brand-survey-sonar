@@ -11,7 +11,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["LLM_MODE"] = "fake"
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 os.environ["SEED_FILE"] = str(_tmp / "no_seed.json")
+os.environ["CHECKPOINT_PATH"] = str(_tmp / "checkpoints.db")
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["RATE_LOGIN"] = "1000"
+os.environ["RATE_PAID"] = "1000"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

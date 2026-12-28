@@ -80,6 +80,19 @@ def test_all_evidence_quotes_are_verbatim(client, project, analyst):
                 assert e["quote"].lower().strip() in frags[e["fragment"]]
 
 
+def test_every_thesis_shows_where_it_came_from(client, project, analyst):
+    """Немає сигналу без цитати «за», а «проти» — це цитати або чесна позначка, що шукали й не знайшли."""
+    base = f"/api/projects/{project['id']}"
+    for x in client.get(base + "/signals", headers=analyst).json()["signals"]:
+        assert x["evidence"], x["key"]
+        assert x["counter_evidence"] or x["counter_check"]["searched"], x["key"]
+        assert x["confidence"]["label"] and x["reasons"]
+    for t in client.get(base + "/themes", headers=analyst).json()["themes"]:
+        assert t["evidence"] and "counter_evidence" in t
+    for h in client.get(base + "/signals", headers=analyst).json()["hypotheses"]:
+        assert h["for"] or h["status"] != "supported"
+
+
 def test_fabricated_quote_is_rejected(project):
     """Перевірка цитат: цитата, якої немає у фрагменті, не потрапляє в докази."""
     from app.modules.coding.application import commands as coding
@@ -111,3 +124,18 @@ def test_report_and_budget(client, project, analyst):
     assert r.status_code == 200 and "## Сигнали" in r.text and "рекомендуємо" not in r.text.lower()
     b = client.get("/api/llm/budget", headers=analyst).json()
     assert b["mode"] == "fake" and b["limit_usd"] == 50
+
+
+def test_reset_requires_new_decisions(client, project, analyst):
+    """Після перезапуску з етапу старі рішення в журналі не відкривають ворота автоматично."""
+    pid = project["id"]
+    url = f"/api/projects/{pid}/pipeline"
+    assert client.post(url + "/reset", headers=analyst, json={"stage": "alternatives"}).status_code == 200
+    client.post(url + "/run", headers=analyst)
+    st = _wait(client, url, analyst)
+    assert st["status"] == "waiting" and st["waiting_gate"]["key"] == "alternative"
+    r = client.post(f"/api/projects/{pid}/decisions", headers=analyst,
+                    json={"gate": "alternative", "choice": "B", "reason": "перевірка перезапуску"})
+    assert r.status_code == 200
+    client.post(url + "/run", headers=analyst)
+    assert _wait(client, url, analyst)["status"] == "done"

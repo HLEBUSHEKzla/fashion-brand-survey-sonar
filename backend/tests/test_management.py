@@ -1,0 +1,114 @@
+"""Керування проєктом: учасники, пароль, видалення, експорт, рішення, ліміти запитів."""
+import secrets
+
+import pytest
+
+from app.modules.identity.api import Role, create_user, grant
+from app.modules.projects.api import create_project
+from app.shared.db import SessionLocal
+from tests.conftest import PASSWORD, login
+
+
+@pytest.fixture()
+def own(client):
+    """Окремий проєкт на кожен тест, щоб видалення не чіпало інших."""
+    tag = secrets.token_hex(4)
+    with SessionLocal() as s:
+        p = create_project(s, f"Проєкт {tag}")
+        u = create_user(s, f"{tag}@test.local", "Власниця", PASSWORD)
+        grant(s, u.id, p.id, Role.OWNER)
+    return {"id": p.id, "name": p.name, "user_id": u.id, "email": u.email, "h": login(client, u.email), "url": f"/api/projects/{p.id}"}
+
+
+def test_members_lifecycle(client, own):
+    email = f"{secrets.token_hex(4)}@test.local"
+    url = own["url"] + "/members"
+    assert client.post(url, headers=own["h"], json={"email": email, "role": "viewer"}).status_code == 422  # новому потрібен пароль
+    r = client.post(url, headers=own["h"], json={"email": email, "role": "viewer", "password": PASSWORD})
+    uid = next(m["user_id"] for m in r.json() if m["email"] == email)
+    guest = login(client, email)
+    assert client.get(own["url"], headers=guest).status_code == 200
+    assert client.patch(f"{url}/{uid}", headers=guest, json={"role": "owner"}).status_code == 403  # сам собі роль не підвищить
+    assert client.delete(f"{url}/{uid}", headers=own["h"]).status_code == 200
+    assert client.get(own["url"], headers=guest).status_code in (403, 404)
+
+
+def test_last_owner_stays(client, own):
+    me = f"{own['url']}/members/{own['user_id']}"
+    assert client.delete(me, headers=own["h"]).status_code == 422
+    assert client.patch(me, headers=own["h"], json={"role": "viewer"}).status_code == 422
+
+
+def test_password_change(client, own):
+    new = secrets.token_urlsafe(12)
+    post = lambda old, pw: client.post("/api/auth/password", headers=own["h"], json={"old_password": old, "new_password": pw}).status_code  # noqa: E731
+    assert post("не той", new) == 422
+    assert post(PASSWORD, "коротко") == 422
+    assert post(PASSWORD, new) == 200
+    assert client.post("/api/auth/login", data={"username": own["email"], "password": PASSWORD}).status_code == 401
+
+
+def test_delete_project_needs_exact_name_and_clears_data(client, own):
+    client.post(own["url"] + "/ideas", headers=own["h"], json={"title": "Панчохи з равликами", "description": ""})
+    assert client.delete(own["url"], headers=own["h"], params={"confirm": "інша"}).status_code == 422
+    assert client.delete(own["url"], headers=own["h"], params={"confirm": own["name"]}).status_code == 200
+    assert client.get(own["url"], headers=own["h"]).status_code in (403, 404)
+    from app.modules.ideas.application.commands import IdeaRow
+    with SessionLocal() as s:
+        assert s.query(IdeaRow).filter(IdeaRow.project_id == own["id"]).count() == 0
+
+
+def test_only_owner_deletes(client, project, analyst):
+    r = client.delete(f"/api/projects/{project['id']}", headers=analyst, params={"confirm": "Тестовий проєкт"})
+    assert r.status_code == 403
+
+
+def test_idea_test_needs_threshold_and_result(client, own):
+    url = own["url"] + "/ideas"
+    idea = client.post(url, headers=own["h"], json={"title": "Подарунковий набір", "description": "три пари"}).json()["id"]
+    patch = lambda **b: client.patch(f"{url}/{idea}", headers=own["h"], json=b).status_code  # noqa: E731
+    assert patch(status="testing") == 422
+    assert patch(status="testing", test_threshold="10 передзамовлень за тиждень") == 200
+    assert patch(status="confirmed") == 422
+    assert patch(status="confirmed", test_result="14 передзамовлень") == 200
+    assert client.delete(f"{url}/{idea}", headers=own["h"]).status_code == 200
+
+
+def test_decision_refused_when_pipeline_does_not_wait(client, own):
+    r = client.post(own["url"] + "/decisions", headers=own["h"], json={"gate": "signals", "choice": "approve", "reason": "зарано"})
+    assert r.status_code == 422
+
+
+def test_csv_export_neutralizes_formulas(client, own):
+    from app.modules.reporting.application.tables import _safe
+    assert _safe("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _safe("звичайний текст") == "звичайний текст" and _safe(-3) == -3
+    assert client.get(own["url"] + "/export/signals.csv", headers=own["h"]).status_code == 200
+    assert client.get(own["url"] + "/export/users.csv", headers=own["h"]).status_code == 404
+
+
+def test_estimate_without_data(client, own):
+    assert client.get(own["url"] + "/pipeline/estimate", headers=own["h"]).json()["high_usd"] == 0
+
+
+def test_knowledge_rejects_unknown_file(client, own):
+    url = own["url"] + "/knowledge/files"
+    assert client.post(url, headers=own["h"], files={"file": ("a.exe", b"MZ")}).status_code == 422
+    assert client.post(url, headers=own["h"], files={"file": ("a.pdf", "не pdf".encode())}).status_code == 422
+    r = client.post(url, headers=own["h"], files={"file": ("нотатки.md", "Ринок росте".encode())}, data={"kind": "external"})
+    assert r.status_code == 200 and r.json()["chars"] == 11
+
+
+def test_llm_calls_of_foreign_projects_are_hidden(client, project, outsider):
+    assert all(c["project_id"] == project["other_id"] for c in client.get("/api/llm/calls", headers=outsider).json())
+
+
+def test_rate_limit_window():
+    from app.shared.ratelimit import allow
+    who = secrets.token_hex(4)
+    assert [allow("t", who, 2, now=0), allow("t", who, 2, now=1), allow("t", who, 2, now=2)] == [True, True, False]
+    assert allow("t", who, 2, now=61)
+
+
+def test_methods_registry_has_sources(client, viewer):
+    data = client.get("/api/methods", headers=viewer).json()["methods"]
+    assert len(data) >= 20 and all(m["source_url"].startswith("https://") for m in data)
