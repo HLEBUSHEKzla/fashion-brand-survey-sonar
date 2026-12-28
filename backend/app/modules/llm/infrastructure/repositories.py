@@ -19,8 +19,8 @@ class LLMCallRepository:
         q = select(func.coalesce(func.sum(LLMCallRow.cost_usd), 0.0)).where(LLMCallRow.run_id == run_id)
         return float(self.s.scalar(q) or 0.0)
 
-    def recent(self, limit: int = 100) -> list[LLMCallRow]:
-        return list(self.s.scalars(select(LLMCallRow).order_by(LLMCallRow.id.desc()).limit(limit)))
+    def recent(self, project_ids: list[int], limit: int = 100) -> list[LLMCallRow]:
+        return list(self.s.scalars(select(LLMCallRow).where(LLMCallRow.project_id.in_(project_ids)).order_by(LLMCallRow.id.desc()).limit(limit)))
 
     def by_task(self) -> list[tuple[str, int, float]]:
         q = select(LLMCallRow.task, func.count(), func.sum(LLMCallRow.cost_usd)).group_by(LLMCallRow.task)

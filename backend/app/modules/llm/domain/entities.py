@@ -47,3 +47,7 @@ class BudgetExceeded(RuntimeError):
 
 class LLMOutputError(RuntimeError):
     """Модель двічі не дала відповіді, що проходить схему, або відмовила."""
+
+
+class LLMUnavailable(RuntimeError):
+    """Сервіс моделі не відповів: мережа, ліміт запитів чи ключ. Етап можна повторити."""

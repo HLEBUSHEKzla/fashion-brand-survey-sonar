@@ -2,7 +2,7 @@
 import anthropic
 from pydantic import BaseModel
 
-from app.modules.llm.domain.entities import LLMOutputError, LLMResult, Usage
+from app.modules.llm.domain.entities import LLMOutputError, LLMResult, LLMUnavailable, Usage
 
 # Якщо модель відмовить через класифікатор безпеки, запит виконає резервна модель
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -11,6 +11,9 @@ _FALLBACK_BETA = "server-side-fallback-2026-07-01"
 class ClaudeAdapter:
     def __init__(self, api_key: str, base_url: str = "https://api.anthropic.com"):
         self._client = anthropic.Anthropic(api_key=api_key, base_url=base_url, max_retries=3, timeout=300)
+
+    def count_tokens(self, model: str, text: str) -> int:
+        return self._client.messages.count_tokens(model=model, messages=[{"role": "user", "content": text}]).input_tokens
 
     def complete(self, *, model, system, messages, schema, effort, max_tokens, task, tools=None) -> LLMResult:
         kwargs = dict(
@@ -29,8 +32,13 @@ class ClaudeAdapter:
                 resp = self._client.beta.messages.parse(output_format=schema, **kwargs)
             except ValueError as exc:  # обрізаний JSON
                 raise LLMOutputError(f"{task}: не вдалося розібрати JSON: {exc}") from exc
+            except anthropic.APIError as exc:
+                raise LLMUnavailable(f"Claude API: {type(exc).__name__}") from exc
         else:
-            resp = self._client.beta.messages.create(**kwargs)
+            try:
+                resp = self._client.beta.messages.create(**kwargs)
+            except anthropic.APIError as exc:
+                raise LLMUnavailable(f"Claude API: {type(exc).__name__}") from exc
 
         u = resp.usage
         usage = Usage(

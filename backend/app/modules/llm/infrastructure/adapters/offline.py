@@ -105,12 +105,14 @@ def _themes(messages, system):
     m = re.search(r"<coded_data>\n(.*)\n</coded_data>", messages[0]["content"], re.S)
     codes = {c["id"]: c for c in json.loads(m.group(1))} if m else {}
     themes = []
-    for name, claim, ids in THEME_MAP:
+    for name, _, ids in THEME_MAP:
         present = [i for i in ids if i in codes]
         if not present:
             continue
         counter = [q["fragment"] for i in present for q in codes[i].get("counter", [])][:4]
-        themes.append({"name": name, "claim": claim, "description": claim, "code_ids": present, "counter_evidence_ids": counter,
+        n = max(codes[i].get("respondents", 0) for i in present)
+        claim = f"Слова цієї теми є у відповідях щонайменше {n} людей: {', '.join(codes[i]['name'].lower() for i in present)}."
+        themes.append({"name": name, "claim": claim, "description": "Офлайн-режим: збіг ключових слів, а не аналіз змісту.", "code_ids": present, "counter_evidence_ids": counter,
                        "counter_note": "" if counter else "Протилежних фрагментів не знайдено.",
                        "unknowns": "Офлайн-режим: тема зібрана за заданою схемою, без аналізу змісту моделлю."})
     return {"themes": themes}
@@ -194,6 +196,8 @@ def _alternatives(messages, system):
 
 def _questionnaire(messages, system):
     return {"intro": "Дякуємо, що допомагаєте новому бренду. Опитування займе 7 хвилин.",
+            "needs": [{"id": "N1", "text": "Рідше поправляти колготки протягом дня", "source_key": "S1"},
+                      {"id": "N2", "text": "Довше носити пару без стрілок", "source_key": "S1"}],
             "kano": [{"id": f"K{i + 1}", "feature": f, "functional": f"Як ви почуватиметеся, якщо колготки {f}?",
                       "dysfunctional": f"Як ви почуватиметеся, якщо колготки НЕ {f}?", "source_key": "S1"}
                      for i, f in enumerate(["не сповзають протягом дня", "мають пояс, що не тисне", "мають авторський принт",
@@ -246,12 +250,52 @@ def _competitor(messages, system):
     m = re.search(r'<competitor name="([^"]*)" tier="([^"]*)"[^>]*>\n(.*?)\n</competitor>', messages[0]["content"], re.S)
     return {"positioning": m.group(3)[:200] if m else "", "audience": "Не оцінено", "aesthetic": "Не оцінено",
             "price_note": "", "strengths": [], "gaps": [], "comparability": f"Рівень ринку: {m.group(2) if m else '?'}",
-            "overlap": "Не оцінено", "unknowns": "Офлайн-режим: профіль потребує Claude API"}
+            "overlap": "Не оцінено", "unknowns": "Офлайн-режим: профіль потребує Claude API",
+            "expressiveness": 3, "price_level": 3, "brand_expressiveness": 3, "brand_price_level": 3}
 
 
 def _research(messages, system):
     return {"summary": "Пошук в інтернеті недоступний в офлайн-режимі.", "sources": [],
             "insufficient_evidence": "Потрібен Claude API з інструментом web_search."}
+
+
+def _claims(messages, tag="claims"):
+    return json.loads(re.search(rf"<{tag}>\n(.*?)\n</{tag}>", messages[0]["content"], re.S).group(1))
+
+
+def _disconfirm(messages, system):
+    return {"items": [{"key": c["key"], "refutations": []} for c in _claims(messages)]}
+
+
+def _questions(messages, system):
+    return {"items": [{"key": c["key"], "questions": ["Скільки різних людей про це говорять?"]} for c in _claims(messages)]}
+
+
+def _answers(messages, system):
+    n = len({q["respondent"] for q in _claims(messages, "quotes")})
+    return {"answers": [{"question": q, "answer": f"За цими цитатами: {n}. Офлайн-режим зміст не оцінює."} for q in _claims(messages, "questions")]}
+
+
+def _enrich(messages, system):
+    return {"items": [{"key": x["key"], "jtbd": "", "kano_prelim": "unknown", "brand_fit": "unknown",
+                       "brand_fit_reason": "Офлайн-режим не оцінює відповідність ДНК.", "reactions": []} for x in _claims(messages, "signals")]}
+
+
+def _insights(messages, system):
+    return {"segments": [], "ladders": [], "say_do_gaps": [], "lead_users": [], "aesthetics": [],
+            "insufficient_evidence": "Глибинний шар потребує Claude API."}
+
+
+def _selfcheck(messages, system):
+    return {"checks": [{"index": x["index"], "keep": True, "reason": "Офлайн-режим не перевіряє."} for x in _claims(messages, "items")]}
+
+
+def _pilot(messages, system):
+    return {"issues": []}
+
+
+def _verify(messages, system):
+    return {"checks": [{"index": c["index"], "supported": bool(c["fragments"])} for c in _claims(messages)]}
 
 
 def offline_llm() -> FakeLLM:
@@ -260,5 +304,7 @@ def offline_llm() -> FakeLLM:
         "analysis.themes": _themes, "prioritization.hypotheses": _hypotheses, "strategy.skeptic": _skeptic,
         "strategy.counterarguments": _skeptic, "strategy.alternatives": _alternatives, "quant.questionnaire": _questionnaire,
         "search.chat": _chat, "knowledge.check": _kb_check, "ideas.assess": _idea, "competitors.profile": _competitor,
-        "research.web": _research,
+        "research.web": _research, "prioritization.disconfirm": _disconfirm, "prioritization.enrich": _enrich,
+        "strategy.skeptic_questions": _questions, "strategy.skeptic_answers": _answers, "analysis.insights": _insights,
+        "quant.pilot": _pilot, "coding.selfcheck": _selfcheck, "search.verify": _verify,
     }, usage=Usage(0, 0))

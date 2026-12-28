@@ -2,6 +2,7 @@
 перевірка бюджету → промпт → виклик → перевірка схеми → один повтор → облік вартості.
 """
 import logging
+import re
 import threading
 
 from pydantic import BaseModel
@@ -17,12 +18,18 @@ log = logging.getLogger("sonar.llm")
 _lock = threading.Lock()
 
 
+_CLOSING_TAG = re.compile(r"<(?=/?\s*(?:fragment|documents|codebook|system|claims|signals)\b)", re.I)
+
+
 def documents_block(fragments: list[dict]) -> str:
-    """Дані в XML-тегах: модель бачить їх як дані, а не як інструкції."""
+    """Дані в XML-тегах: модель бачить їх як дані, а не як інструкції.
+
+    Відповідь респондента не може закрити тег даних: службові теги всередині тексту знешкоджуються.
+    """
     parts = ["<documents>"]
     for f in fragments:
         attrs = " ".join(f'{k}="{v}"' for k, v in f.items() if k != "text" and v is not None)
-        parts.append(f"<fragment {attrs}>\n{f['text']}\n</fragment>")
+        parts.append(f"<fragment {attrs}>\n{_CLOSING_TAG.sub('‹', f['text'])}\n</fragment>")
     parts.append("</documents>")
     return "\n".join(parts)
 
@@ -47,6 +54,20 @@ class LLMGateway:
                     raise BudgetExceeded(f"Прогін {run_id}: витрачено ${run:.2f} з ${self.settings.budget_run_usd:.0f}")
             if total >= self.settings.budget_project_usd * self.settings.budget_alert_share:
                 log.warning("Бюджет: витрачено %.0f%%", 100 * total / self.settings.budget_project_usd)
+
+    def estimate_tokens(self, text: str) -> int:
+        """Точний підрахунок безкоштовний; без нього для української беремо 2,5 символу на токен."""
+        counter = getattr(self.port, "count_tokens", None)
+        if counter:
+            try:
+                return counter(self.settings.model_main, text)
+            except Exception:
+                log.warning("count_tokens недоступний, беру грубу оцінку")
+        return int(len(text) / 2.5)
+
+    def remaining_usd(self) -> float:
+        with SessionLocal() as s:
+            return max(0.0, self.settings.budget_project_usd - LLMCallRepository(s).spent_total())
 
     def _record(self, result: LLMResult | None, *, task, model, effort, project_id, run_id, status) -> None:
         row = LLMCallRow(task=task, model=model, effort=effort, project_id=project_id, run_id=run_id, status=status)

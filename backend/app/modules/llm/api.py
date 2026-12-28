@@ -2,10 +2,10 @@
 from functools import lru_cache
 
 from app.modules.llm.application.commands import LLMGateway, documents_block
-from app.modules.llm.domain.entities import BudgetExceeded, LLMOutputError, LLMResult, ModelRole
+from app.modules.llm.domain.entities import BudgetExceeded, LLMOutputError, LLMResult, LLMUnavailable, ModelRole
 from app.shared.config import get_settings
 
-__all__ = ["get_gateway", "set_gateway", "documents_block", "BudgetExceeded", "LLMOutputError", "LLMResult", "ModelRole"]
+__all__ = ["get_gateway", "set_gateway", "documents_block", "BudgetExceeded", "LLMOutputError", "LLMResult", "LLMUnavailable", "ModelRole"]
 
 _override: LLMGateway | None = None
 

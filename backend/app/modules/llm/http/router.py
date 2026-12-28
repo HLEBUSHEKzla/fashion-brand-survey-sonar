@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.modules.identity.api import current_user
+from app.modules.identity.api import current_user, project_ids_of
 from app.modules.llm.infrastructure.repositories import LLMCallRepository
 from app.shared.config import get_settings
 from app.shared.db import get_session
@@ -33,5 +33,5 @@ def calls(session: Session = Depends(get_session), user=Depends(current_user)):
             "input": r.input_tokens, "output": r.output_tokens, "cache_read": r.cache_read_tokens,
             "cache_write": r.cache_write_tokens, "cost_usd": round(r.cost_usd, 5), "at": r.created_at.isoformat(),
         }
-        for r in LLMCallRepository(session).recent()
+        for r in LLMCallRepository(session).recent(project_ids_of(session, user.id))
     ]
