@@ -5,11 +5,14 @@
    база знань чи інтернет.
 2. Сигнал — ≥3 незалежні респонденти і сигнал не крихкий.
 3. Підтверджено — тріангуляція: ≥2 типи даних респондентів (форма, інтерв'ю,
-   розшифровка, кількісна анкета). Цитата з незвіреної розшифровки не може
+   розшифровка, кількісна анкета), у кожному щонайменше двоє незалежних людей. Цитата з незвіреної розшифровки не може
    бути єдиною опорою: такі докази не рахуються в тріангуляцію.
 4. Перевірено поведінкою — є поведінкові дані (передзамовлення, кліки,
-   лист очікування, друга хвиля).
-Протидокази з часткою ≥ 1/3 від доказів знижують рівень на один.
+   лист очікування). Анкета другої хвилі — не поведінка, а ще один тип даних.
+Відповіді на навідні питання (weak) показуються, але в рівень не рахуються.
+Протидокази: чверть і більше від усіх людей, які висловились, знижують рівень на один;
+половина і більше — висновок спірний, рівень «гіпотеза» за будь-яких інших умов.
+Інтерв'ю і розшифровка — один метод (розмова), тому одне одного не підтверджують.
 Вага — кількість незалежних людей, а не згадок.
 """
 
@@ -24,7 +27,10 @@ from app.modules.methods.domain.registry import param, threshold
 
 SIGNAL_MIN_RESPONDENTS: int = param("evidence_levels", "signal_min_respondents")
 TRIANGULATION_MIN_TYPES: int = param("evidence_levels", "triangulation_min_source_types")
+TRIANGULATION_MIN_PER_TYPE: int = param("evidence_levels", "triangulation_min_per_type")
 COUNTER_SHARE: float = threshold("evidence_levels", "counter_evidence_share")
+DISPUTED_SHARE: float = threshold("evidence_levels", "disputed_share")
+METHOD_OF = {"interview": "розмова", "transcript": "розмова", "form": "форма", "survey": "анкета"}
 
 # Дані респондентів: якісні й кількісні.
 QUALITATIVE = frozenset({"interview", "transcript", "form"})
@@ -62,12 +68,14 @@ class Evidence:
     source_type: interview | transcript | form | survey | behavior | team | knowledge_base | web.
     verified: для transcript — позначка «звірено з аудіо»; для інших не впливає.
     supports: False — протидоказ (суперечливий випадок).
+    weak: відповідь на навідне питання, яка сама по собі нічого не доводить.
     """
 
     source_type: str
     respondent_id: Hashable | None = None
     verified: bool = True
     supports: bool = True
+    weak: bool = False
 
     def __post_init__(self) -> None:
         if self.source_type not in SOURCE_TYPES:
@@ -104,7 +112,8 @@ def evidence_level(
 
     loo_fragile — результат перевірки топ-5 «без одного» (top_k_stability).
     """
-    support = [e for e in evidence if e.supports]
+    weak = [e for e in evidence if e.supports and e.weak]
+    support = [e for e in evidence if e.supports and not e.weak]
     counter = [e for e in evidence if not e.supports]
     reasons: list[str] = []
 
@@ -137,19 +146,28 @@ def evidence_level(
         level = EvidenceLevel.SIGNAL
         reasons.append(f"Незалежних респондентів: {n_resp}, сигнал не крихкий.")
         solid = [e for e in resp if not (e.source_type == "transcript" and not e.verified)]
-        solid_types = sorted({e.source_type for e in solid})
-        if len(solid_types) >= triangulation_min_types:
+        per_type: dict[str, set[Hashable]] = {}
+        for e in solid:
+            per_type.setdefault(METHOD_OF[e.source_type], set()).add(e.respondent_id)
+        solid_types = sorted(t for t, r in per_type.items() if len(r) >= TRIANGULATION_MIN_PER_TYPE)
+        people = set().union(*(per_type[t] for t in solid_types)) if solid_types else set()
+        if len(solid_types) >= triangulation_min_types and len(people) >= len(solid_types) * TRIANGULATION_MIN_PER_TYPE:
             level = EvidenceLevel.CONFIRMED
-            mixed = bool(set(solid_types) & QUALITATIVE) and bool(set(solid_types) & QUANTITATIVE)
+            mixed = "анкета" in solid_types
             kind = "якісні й кількісні дані" if mixed else "типи даних"
             reasons.append(f"Тріангуляція: {kind} збігаються ({', '.join(solid_types)}).")
-        elif len(types) >= triangulation_min_types:
+        elif len(per_type) >= triangulation_min_types:
+            reasons.append(
+                f"Другий тип даних тримається на одній людині; для тріангуляції потрібно щонайменше "
+                f"{TRIANGULATION_MIN_PER_TYPE} у кожному типі."
+            )
+        elif len({METHOD_OF[t] for t in types}) >= triangulation_min_types:
             reasons.append(
                 "Тріангуляція тримається лише на незвіреній розшифровці — "
                 "вона не може бути єдиною опорою «підтверджено»."
             )
         else:
-            reasons.append(f"Лише один тип даних ({types[0]}), тріангуляції немає.")
+            reasons.append(f"Лише один метод збору ({METHOD_OF[types[0]]}), тріангуляції немає.")
 
     if behavior:
         level = EvidenceLevel.BEHAVIOR_VERIFIED
@@ -158,16 +176,19 @@ def evidence_level(
     # Протидокази: рахуємо незалежні одиниці, а не згадки.
     support_units = _units(support)
     counter_units = _units(counter)
-    counter_share = len(counter_units) / len(support_units) if support_units else (1.0 if counter_units else 0.0)
-    if counter_units and counter_share >= counter_share_threshold - 1e-12:
+    counter_share = len(counter_units) / len(support_units | counter_units) if (support_units or counter_units) else 0.0
+    if counter_units and counter_share >= DISPUTED_SHARE - 1e-12:
+        level = EvidenceLevel.HYPOTHESIS
+        reasons.append(f"Спірно: проти {len(counter_units)}, за {len(support_units)}. Висновок не можна вважати сигналом.")
+    elif counter_units and counter_share >= counter_share_threshold - 1e-12:
         if level > EvidenceLevel.HYPOTHESIS:
             level = EvidenceLevel(level - 1)
-            reasons.append(
-                f"Протидоказів {len(counter_units)} на {len(support_units)} доказів "
-                f"(≥ {counter_share_threshold:.2g}) — рівень знижено на один."
-            )
+            reasons.append(f"Проти {len(counter_units)}, за {len(support_units)}: рівень знижено на один.")
         else:
             reasons.append(f"Є протидокази ({len(counter_units)}); нижче за гіпотезу рівня немає.")
+
+    if weak:
+        reasons.append(f"Відповідей на навідні питання: {len(weak)}. Їх показано, але в рівень не враховано.")
 
     no_respondents = [e for e in support if e.source_type in NON_RESPONDENT]
     if no_respondents and n_resp:

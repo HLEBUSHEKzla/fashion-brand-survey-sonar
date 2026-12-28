@@ -50,7 +50,7 @@ def test_coefficients_and_dominant():
 
 
 def test_tie_is_reported():
-    assert dominant_category({"A": 2, "O": 0, "M": 2, "I": 1}) == ("A", True)
+    assert dominant_category({"A": 2, "O": 0, "M": 2, "I": 1}) == ("M", True)
 
 
 def test_analyze_attribute_ci_and_review_flag():
@@ -62,3 +62,15 @@ def test_analyze_attribute_ci_and_review_flag():
 
     noisy = _pairs() + [("dislike", "like")] * 3  # R
     assert analyze_attribute(noisy, n_boot=100).needs_review
+
+
+def test_reverse_majority_is_not_hidden():
+    assert dominant_category({"A": 0, "O": 0, "M": 4, "I": 6, "R": 40, "Q": 0}) == ("R", False)
+
+
+def test_fong():
+    from app.modules.methods.domain.calculators.kano import fong_significant
+
+    # n = 100, 40 проти 20: 1,65·√(60·140/200) ≈ 10,7 < 20
+    assert fong_significant({"A": 40, "O": 20, "M": 15, "I": 15, "R": 5, "Q": 5})
+    assert not fong_significant({"A": 28, "O": 25, "M": 22, "I": 15, "R": 5, "Q": 5})

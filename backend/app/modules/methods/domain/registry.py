@@ -101,11 +101,14 @@ _METHODS: tuple[Method, ...] = (
         source_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC7200005",
         params={"base": 4, "run": 2, "conservative_run": 3},
         thresholds={"new_info_max": 0.05, "strict_new_info_max": 0.0},
-        notes="Досягнутий поріг не гарантує насичення (застереження авторів).",
+        notes=(
+            "Метод розрахований на коди, що виникають під час аналізу. У Сонарі кодбук складено наперед, "
+            "тому система показує криву, усереднену за перестановками порядку, і не оголошує насичення."
+        ),
     ),
     Method(
         method_id="themes_reflexive_ta",
-        name="Рефлексивний тематичний аналіз + незалежна кластеризація",
+        name="Тематичний аналіз з кодбуком + незалежна тематична модель",
         purpose="Фази 3–5: теми з кодів, перевірка кластеризацією, суперечливі випадки (А6).",
         source_title="Braun і Clarke, 2006; Grootendorst, 2022 (BERTopic)",
         source_url="https://en.wikipedia.org/wiki/Thematic_analysis",
@@ -115,7 +118,10 @@ _METHODS: tuple[Method, ...] = (
             "support_unit": "respondent",
             "mvp_topic_model": "NMF на TF-IDF після лематизації",
         },
-        notes="Тема без відповідного кластера отримує позначку «перевірити вручну».",
+        notes=(
+            "Це codebook TA, а не рефлексивний варіант: там каппу й насичення не рахують (Braun, Clarke, 2021). "
+            "Збіг з NMF порівнюється з 95-м перцентилем випадкових наборів того самого розміру."
+        ),
     ),
     Method(
         method_id="laddering",
@@ -220,12 +226,46 @@ _METHODS: tuple[Method, ...] = (
         purpose="Гіпотеза / сигнал / підтверджено / перевірено поведінкою (А14, «Рівні доказовості»).",
         source_title="Carter та ін., 2014; Lincoln і Guba, 1985; проєктні правила Сонара",
         source_url="https://pubmed.ncbi.nlm.nih.gov/25158659/",
-        params={"signal_min_respondents": 3, "triangulation_min_source_types": 2},
-        thresholds={"counter_evidence_share": 1 / 3},
+        params={"signal_min_respondents": 3, "triangulation_min_source_types": 2, "triangulation_min_per_type": 2},
+        thresholds={"counter_evidence_share": 0.25, "disputed_share": 0.5},
         notes=(
             "Рівень виставляє код, а не модель. Цитата з незвіреної розшифровки "
-            "не може бути єдиною опорою «підтверджено». Частка протидоказів 1/3 — проєктне рішення."
+            "не може бути єдиною опорою «підтверджено». Частка «проти» рахується від усіх, хто висловився; межі 0,25 і 0,5 — проєктні рішення."
         ),
+    ),
+    Method(
+        method_id="noise_threshold",
+        name="Поріг випадкового сигналу",
+        purpose="Скільки людей треба, щоб тема не пояснювалася помилками кодувальника.",
+        source_title="Біноміальний розподіл; проєктне правило Сонара",
+        source_url="https://en.wikipedia.org/wiki/Binomial_distribution",
+        params={"false_positive_rate": 0.05, "alpha": 0.05},
+        notes="Частка помилок 5% — припущення до появи золотого набору. Теми, перевірені людиною, порога не потребують.",
+    ),
+    Method(
+        method_id="cerqual_confidence",
+        name="Довіра до висновку за мотивами GRADE-CERQual",
+        purpose="Словесна оцінка довіри з причинами: метод, узгодженість, достатність, релевантність.",
+        source_title="Lewin та ін., 2018. Applying GRADE-CERQual to qualitative evidence synthesis findings",
+        source_url="https://pmc.ncbi.nlm.nih.gov/articles/PMC5791047/",
+        params={"levels": ["висока", "помірна", "низька", "дуже низька"]},
+        notes="Метод створено для огляду багатьох досліджень; пристосування до одного дослідження — проєктне рішення.",
+    ),
+    Method(
+        method_id="wilson_interval",
+        name="Інтервал Вілсона для частки",
+        purpose="Наскільки точна частка за малої вибірки. Зміщення невипадкової вибірки не виправляє.",
+        source_title="Wilson, 1927; Brown, Cai, DasGupta, 2001",
+        source_url="https://doi.org/10.1214/ss/1009213286",
+        params={"ci": 0.95},
+    ),
+    Method(
+        method_id="code_self_check",
+        name="Самоперевірка спірних кодів за кодбуком",
+        purpose="Код, з яким не погодився другий кодувальник, перевіряється ще раз за визначенням.",
+        source_title="Самоперевірка міток LLM у якісному кодуванні, 2025",
+        source_url="https://arxiv.org/abs/2511.09785",
+        notes="В експерименті авторів каппа зросла з 0,32 до 0,64 на розмітці уроків. На даних Сонара не міряли.",
     ),
     Method(
         method_id="cove_skeptic",

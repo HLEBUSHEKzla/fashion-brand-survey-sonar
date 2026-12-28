@@ -97,3 +97,21 @@ def top_k_stability(
             changed[r] = dropped
             fragile |= set(dropped) | (set(top) - set(baseline))
     return TopKStability(baseline, changed, fragile)
+
+
+def top_k_frequency(signals: Mapping[Hashable, Sequence[Hashable]], people: Sequence[Hashable], k: int,
+                    n_boot: int = 1000, seed: int = 42) -> dict[Hashable, float]:
+    """Як часто сигнал лишається в топ-k, якщо опитати «таку саму» вибірку ще раз (бутстреп по людях)."""
+    import numpy as np
+
+    keys = sorted(signals, key=str)
+    idx = {p: i for i, p in enumerate(people)}
+    m = np.zeros((len(keys), len(people)))
+    for i, key in enumerate(keys):
+        for p in set(signals[key]):
+            m[i, idx[p]] = 1
+    rng = np.random.default_rng(seed)
+    weights = rng.multinomial(len(people), [1 / len(people)] * len(people), size=n_boot)
+    counts = weights @ m.T
+    order = np.argsort(-counts + rng.random(counts.shape) * 1e-6, axis=1)[:, :k]
+    return {key: float((order == i).any(axis=1).mean()) for i, key in enumerate(keys)}

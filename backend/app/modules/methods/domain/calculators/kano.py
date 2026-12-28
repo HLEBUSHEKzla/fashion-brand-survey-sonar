@@ -79,13 +79,26 @@ def satisfaction_coefficients(counts: dict[str, int]) -> tuple[float, float]:
 
 
 def dominant_category(counts: dict[str, int]) -> tuple[str | None, bool]:
-    """Найчастіша серед A, O, M, I. Повертає (категорія, чи є нічия)."""
-    core = {k: counts.get(k, 0) for k in "AOMI"}
-    top = max(core.values())
+    """Найчастіша категорія, зокрема R і Q. Повертає (категорія, чи є нічия).
+
+    Нічия розв'язується за Berger та ін., 1993: M > O > A > I. Якщо переважає R, люди хочуть
+    протилежного, а якщо Q — питання не зрозуміли; приховувати це за «байдуже» не можна.
+    """
+    top = max((counts.get(k, 0) for k in "MOAIRQ"), default=0)
     if top == 0:
         return None, False
-    leaders = [k for k, v in core.items() if v == top]
+    leaders = [k for k in "MOAIRQ" if counts.get(k, 0) == top]
     return leaders[0], len(leaders) > 1
+
+
+def fong_significant(counts: dict[str, int]) -> bool:
+    """Тест Fong: чи відрізняється найчастіша категорія від другої (рівень 90%).
+
+    |a − b| ≥ 1,65·√((a + b)(2n − a − b) / 2n).
+    """
+    n = sum(counts.values())
+    a, b = sorted(counts.values(), reverse=True)[:2]
+    return n > 0 and abs(a - b) >= 1.65 * (((a + b) * (2 * n - a - b)) / (2 * n)) ** 0.5
 
 
 @dataclass(frozen=True)
@@ -99,6 +112,7 @@ class KanoResult:
     cs_plus_ci: tuple[float, float]
     cs_minus_ci: tuple[float, float]
     qr_share: float
+    significant: bool  # чи відрізняється перша категорія від другої
     needs_review: bool  # велика частка Q+R: атрибут на перегляд, а не в пріоритети
 
 
@@ -139,5 +153,6 @@ def analyze_attribute(
         cs_plus_ci=plus_ci,
         cs_minus_ci=minus_ci,
         qr_share=qr_share,
-        needs_review=qr_share >= review_share_qr,
+        significant=fong_significant(counts),
+        needs_review=qr_share >= review_share_qr or category in ("R", "Q"),
     )

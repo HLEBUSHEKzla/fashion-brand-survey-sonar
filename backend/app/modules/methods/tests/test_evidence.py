@@ -25,20 +25,20 @@ def test_three_respondents_one_type_is_signal():
 
 
 def test_triangulation_confirms():
-    r = evidence_level([ev("interview", "r1"), ev("interview", "r2"), ev("form", "r3")])
+    r = evidence_level([ev("interview", "r1"), ev("interview", "r2"), ev("form", "r3"), ev("form", "r4")])
     assert r.level is EvidenceLevel.CONFIRMED and r.label == "підтверджено"
 
 
 def test_qual_plus_quant_confirms():
-    r = evidence_level([ev("interview", "r1"), ev("interview", "r2"), ev("survey", "r3")])
+    r = evidence_level([ev("interview", "r1"), ev("interview", "r2"), ev("survey", "r3"), ev("survey", "r4")])
     assert r.level is EvidenceLevel.CONFIRMED
     assert any("якісні й кількісні" in x for x in r.reasons)
 
 
 def test_unverified_transcript_cannot_be_sole_support_of_confirmed():
     items = [
-        ev("interview", "r1"),
-        ev("interview", "r2"),
+        ev("form", "r1"),
+        ev("form", "r2"),
         ev("transcript", "r3", verified=False),
         ev("transcript", "r4", verified=False),
     ]
@@ -47,6 +47,7 @@ def test_unverified_transcript_cannot_be_sole_support_of_confirmed():
     assert any("незвіреній розшифровці" in x for x in r.reasons)
 
     items[2] = ev("transcript", "r3", verified=True)
+    items[3] = ev("transcript", "r4", verified=True)
     assert evidence_level(items).level is EvidenceLevel.CONFIRMED
 
 
@@ -63,17 +64,17 @@ def test_loo_fragile_flag():
 
 
 def test_counter_evidence_lowers_one_level():
-    items = [ev("interview", f"r{i}") for i in range(3)] + [ev("form", "r9")]
+    items = [ev("interview", f"r{i}") for i in range(2)] + [ev("form", "r8"), ev("form", "r9")]
     assert evidence_level(items).level is EvidenceLevel.CONFIRMED
     items += [ev("interview", "c1", supports=False), ev("interview", "c2", supports=False)]
-    r = evidence_level(items)  # 2 / 4 ≥ 1/3
+    r = evidence_level(items)  # 2 з 6 ≥ 0,25
     assert r.level is EvidenceLevel.SIGNAL
-    assert r.counter_share == pytest.approx(0.5)
+    assert r.counter_share == pytest.approx(1 / 3)
 
 
 def test_counter_evidence_below_third_keeps_level():
     items = [ev("interview", f"r{i}") for i in range(4)] + [ev("interview", "c1", supports=False)]
-    assert evidence_level(items).level is EvidenceLevel.SIGNAL  # 1/4 < 1/3
+    assert evidence_level(items).level is EvidenceLevel.SIGNAL  # 1 з 5 < 0,25
 
 
 def test_behavior_verified():
@@ -90,3 +91,33 @@ def test_unknown_source_type():
 def test_count_by_source():
     items = [ev("interview", "r1"), ev("interview", "r1"), ev("form", "r2"), ev("web")]
     assert count_by_source(items) == {"form": 1, "interview": 1}
+
+
+def test_one_person_in_second_source_is_not_triangulation():
+    r = evidence_level([ev("interview", "r1"), ev("interview", "r2"), ev("interview", "r3"), ev("form", "r4")])
+    assert r.level is EvidenceLevel.SIGNAL
+    assert any("на одній людині" in x for x in r.reasons)
+
+
+def test_leading_question_answers_do_not_raise_level():
+    items = [ev("form", f"r{i}", weak=True) for i in range(20)]
+    r = evidence_level(items)
+    assert r.level is EvidenceLevel.HYPOTHESIS and r.n_respondents == 0
+    assert any("навідні" in x for x in r.reasons)
+
+
+def test_interview_and_transcript_are_one_method():
+    items = [ev("interview", "r1"), ev("interview", "r2"), ev("transcript", "r3"), ev("transcript", "r4")]
+    assert evidence_level(items).level is EvidenceLevel.SIGNAL
+
+
+def test_same_two_people_in_two_sources_do_not_triangulate():
+    items = [ev(src, r) for src in ("form", "interview") for r in ("r1", "r2")] + [ev("form", "r3")]
+    assert evidence_level(items).level is EvidenceLevel.SIGNAL
+
+
+def test_majority_against_is_disputed_even_with_behavior():
+    items = [ev("interview", "r1"), ev("interview", "r2"), ev("form", "r3"), ev("form", "r4"), ev("behavior", "b1")]
+    items += [ev("form", f"c{i}", supports=False) for i in range(20)]
+    r = evidence_level(items)
+    assert r.level is EvidenceLevel.HYPOTHESIS and any("Спірно" in x for x in r.reasons)

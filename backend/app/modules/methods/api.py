@@ -7,6 +7,7 @@ from app.modules.methods.domain.calculators.agreement import (
     needs_recode,
 )
 from app.modules.methods.domain.calculators.bootstrap import bootstrap_ci
+from app.modules.methods.domain.calculators.confidence import Concern, confidence
 from app.modules.methods.domain.calculators.cvi import (
     ItemCVI,
     PlanCVI,
@@ -28,6 +29,7 @@ from app.modules.methods.domain.calculators.fragility import (
     FragilityResult,
     TopKStability,
     signal_fragility,
+    top_k_frequency,
     top_k_stability,
 )
 from app.modules.methods.domain.calculators.kano import (
@@ -59,6 +61,8 @@ from app.modules.methods.domain.calculators.opportunity import (
     rank_opportunities,
     top_box_score,
 )
+from app.modules.methods.domain.calculators.noise import min_supporters, paired_p_value
+from app.modules.methods.domain.calculators.proportion import wilson_interval
 from app.modules.methods.domain.calculators.ragas import faithfulness, unsupported_indices
 from app.modules.methods.domain.calculators.saturation import (
     SaturationResult,
@@ -150,11 +154,17 @@ __all__ = [
     "TopKStability",
     "signal_fragility",
     "top_k_stability",
+    "top_k_frequency",
     "Evidence",
     "EvidenceAssessment",
     "EvidenceLevel",
     "evidence_level",
     "count_by_source",
+    "wilson_interval",
+    "min_supporters",
+    "paired_p_value",
+    "Concern",
+    "confidence",
     # А17
     "faithfulness",
     "unsupported_indices",
