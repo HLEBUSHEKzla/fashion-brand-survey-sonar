@@ -1,4 +1,5 @@
 """Чат з дослідженням. У MVP весь знеособлений корпус іде в контекст з кешем замість RAG (ТЗ, А13)."""
+import json
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -6,7 +7,7 @@ from sqlalchemy import JSON, DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.modules.ingestion.api import corpus_documents, fragments
-from app.modules.llm.api import documents_block, get_gateway
+from app.modules.llm.api import ModelRole, documents_block, get_gateway
 from app.modules.methods.api import faithfulness, is_verbatim
 from app.shared.db import Base, utcnow
 from app.shared.prompts import load_prompt
@@ -37,6 +38,15 @@ class Citation(BaseModel):
 class Claim(BaseModel):
     text: str
     fragment_ids: list[str]
+
+
+class ClaimCheck(BaseModel):
+    index: int
+    supported: bool
+
+
+class VerifyOut(BaseModel):
+    checks: list[ClaimCheck]
 
 
 class AnswerOut(BaseModel):
@@ -74,14 +84,28 @@ def ask(s: Session, project_id: int, user_id: int, question: str) -> dict:
         ok = bool(f) and is_verbatim(c.quote, f["text"], case_sensitive=False)
         cites.append({"fragment_id": c.fragment_id, "quote": c.quote, "verified": ok,
                       "respondent": f["respondent"] if f else None, "source_type": f["source_type"] if f else None})
-    # faithfulness (А17): частка тверджень, усі фрагменти яких існують у корпусі
-    supported = [bool(cl.fragment_ids) and all(fid in by_code for fid in cl.fragment_ids) for cl in out.claims]
+    supported = verify_claims(project_id, out.claims, by_code)
     faith = faithfulness(supported) if supported else None
     row = ChatMessageRow(project_id=project_id, user_id=user_id, question=question, answer=out.answer, citations=cites,
                          insufficient=out.insufficient_evidence, respondents=out.respondents_for, faithfulness=faith)
     s.add(row)
     s.commit()
     return _out(row, out.respondents_against)
+
+
+def verify_claims(project_id: int, claims: list[Claim], by_code: dict[str, dict]) -> list[bool]:
+    """Faithfulness (А17, RAGAS): інша модель перевіряє, чи твердження випливає з названих фрагментів."""
+    linked = [bool(c.fragment_ids) and all(f in by_code for f in c.fragment_ids) for c in claims]
+    todo = [{"index": i, "claim": c.text, "fragments": [{"id": f, "respondent": by_code[f]["respondent"], "text": by_code[f]["text"]}
+                                                       for f in c.fragment_ids]} for i, c in enumerate(claims) if linked[i]]
+    if not todo:
+        return linked
+    system, _ = load_prompt("search", "verify")
+    res = get_gateway().run(task="search.verify", system=system, schema=VerifyOut, role=ModelRole.SKEPTIC, effort="low", max_tokens=4000,
+                            user=f"<claims>\n{json.dumps(todo, ensure_ascii=False, indent=1)}\n</claims>\nПеревір кожне твердження.",
+                            project_id=project_id)
+    verdict = {c.index: c.supported for c in res.parsed.checks}
+    return [ok and verdict.get(i, False) for i, ok in enumerate(linked)]
 
 
 def _out(r: ChatMessageRow, against: int | None = None) -> dict:

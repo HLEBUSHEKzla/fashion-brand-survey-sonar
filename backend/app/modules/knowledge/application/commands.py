@@ -18,10 +18,14 @@ class DocumentRow(Base):
     project_id: Mapped[int] = mapped_column(Integer, index=True)
     title: Mapped[str] = mapped_column(String(200))
     text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(12), default="internal")  # internal | external | expert | sales
     version: Mapped[int] = mapped_column(Integer, default=1)
     claims: Mapped[list] = mapped_column(JSON, default=list)  # [{text, status, fragment_ids, note}]
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+KINDS = ("internal", "external", "expert", "sales")
 
 
 class ClaimOut(BaseModel):
@@ -35,13 +39,14 @@ class CheckOut(BaseModel):
     claims: list[ClaimOut]
 
 
-def add_document(s: Session, project_id: int, title: str, text: str) -> DocumentRow:
+def add_document(s: Session, project_id: int, title: str, text: str, kind: str = "internal") -> DocumentRow:
     prev = s.scalar(select(DocumentRow).where(DocumentRow.project_id == project_id, DocumentRow.title == title))
     if prev:
         prev.text, prev.version, prev.claims, prev.checked_at = text, prev.version + 1, [], None
+        prev.kind = kind
         s.commit()
         return prev
-    row = DocumentRow(project_id=project_id, title=title, text=text)
+    row = DocumentRow(project_id=project_id, title=title, text=text, kind=kind if kind in KINDS else "internal")
     s.add(row)
     s.commit()
     return row
@@ -67,7 +72,7 @@ def check_document(s: Session, project_id: int, doc_id: int) -> DocumentRow:
 
 def documents(s: Session, project_id: int) -> list[dict]:
     rows = s.scalars(select(DocumentRow).where(DocumentRow.project_id == project_id).order_by(DocumentRow.id))
-    return [{"id": d.id, "title": d.title, "text": d.text, "version": d.version, "claims": d.claims,
+    return [{"id": d.id, "title": d.title, "kind": d.kind or "internal", "text": d.text, "version": d.version, "claims": d.claims,
              "checked_at": d.checked_at.isoformat() if d.checked_at else None} for d in rows]
 
 
@@ -77,3 +82,11 @@ def context_text(s: Session, project_id: int, limit: int = 6000) -> str:
     for d in documents(s, project_id):
         out.append(f"## {d['title']}\n{d['text'][:2000]}")
     return "\n\n".join(out)[:limit]
+
+
+def remove_document(s: Session, project_id: int, doc_id: int) -> None:
+    d = s.get(DocumentRow, doc_id)
+    if not d or d.project_id != project_id:
+        raise KeyError(doc_id)
+    s.delete(d)
+    s.commit()

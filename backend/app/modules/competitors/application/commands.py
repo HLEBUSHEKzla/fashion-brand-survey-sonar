@@ -1,14 +1,17 @@
 """Конкуренти з урахуванням рівня ринку: люкс не порівнюється з масмаркетом напряму."""
+import json
+
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.modules.llm.api import get_gateway
 from app.modules.projects.api import get_context
+from app.modules.research.api import search
 from app.shared.db import Base
 from app.shared.prompts import load_prompt
 
-TIERS = {"mass": "масмаркет", "niche": "нішевий локальний", "premium": "преміум", "luxury": "люкс"}
+TIERS = {"mass": "масмаркет", "mid": "середній", "niche": "нішевий локальний", "premium": "преміум", "luxury": "люкс"}
 
 
 class CompetitorRow(Base):
@@ -33,6 +36,10 @@ class ProfileOut(BaseModel):
     comparability: str = Field(description="наскільки коректно порівнювати з брендом з огляду на рівень ринку")
     overlap: str = Field(description="де конкурент перетинається з ДНК бренду, а де ні")
     unknowns: str
+    expressiveness: int = Field(description="1 — суто функціональна базова річ, 5 — річ для самовираження")
+    price_level: int = Field(description="1 — найдешевший сегмент ринку, 5 — люкс")
+    brand_expressiveness: int = Field(description="та сама шкала 1–5 для нашого бренду за його ДНК")
+    brand_price_level: int = Field(description="та сама шкала 1–5 для нашого бренду за його ДНК")
 
 
 def add(s: Session, project_id: int, name: str, tier: str, url: str = "", notes: str = "") -> CompetitorRow:
@@ -42,18 +49,27 @@ def add(s: Session, project_id: int, name: str, tier: str, url: str = "", notes:
     return row
 
 
-def analyze(s: Session, project_id: int, competitor_id: int) -> dict:
+def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) -> dict:
     c = s.get(CompetitorRow, competitor_id)
     if not c or c.project_id != project_id:
         raise KeyError(competitor_id)
     ctx = get_context(s, project_id)
+    facts, sources = "", []
+    if web:
+        found = search(s, project_id, f"Бренд {c.name} {c.url}: асортимент колгот і білизни, ціни в гривнях, позиціонування, для кого, відгуки")
+        sources = found["sources"]
+        facts = f"<web_facts>\n{json.dumps(sources, ensure_ascii=False, indent=1)}\n</web_facts>\n"
     system, _ = load_prompt("competitors", "analyst")
     user = (f"<brand_dna>\n{ctx.brand_dna[:4000]}\n</brand_dna>\n"
-            f'<competitor name="{c.name}" tier="{TIERS[c.tier]}" url="{c.url}">\n{c.notes}\n</competitor>\n'
+            f'<competitor name="{c.name}" tier="{TIERS[c.tier]}" url="{c.url}">\n{c.notes}\n</competitor>\n{facts}'
             "Склади профіль конкурента за схемою.")
     res = get_gateway().run(task="competitors.profile", system=system, user=user, schema=ProfileOut, effort="low",
                             max_tokens=6000, project_id=project_id)
-    c.profile = res.parsed.model_dump()
+    p = res.parsed.model_dump()
+    for k in ("expressiveness", "price_level", "brand_expressiveness", "brand_price_level"):
+        p[k] = max(1, min(5, p[k]))
+    p["sources"] = sources
+    c.profile = p
     s.commit()
     return out(c)
 
@@ -65,3 +81,35 @@ def out(c: CompetitorRow) -> dict:
 
 def listing(s: Session, project_id: int) -> list[dict]:
     return [out(c) for c in s.scalars(select(CompetitorRow).where(CompetitorRow.project_id == project_id).order_by(CompetitorRow.id))]
+
+
+def update(s: Session, project_id: int, competitor_id: int, patch: dict) -> dict:
+    c = s.get(CompetitorRow, competitor_id)
+    if not c or c.project_id != project_id:
+        raise KeyError(competitor_id)
+    if patch.get("tier", c.tier) not in TIERS:
+        raise ValueError(f"Рівень ринку: {', '.join(TIERS)}")
+    for k, v in patch.items():
+        setattr(c, k, v)
+    s.commit()
+    return out(c)
+
+
+def remove(s: Session, project_id: int, competitor_id: int) -> None:
+    c = s.get(CompetitorRow, competitor_id)
+    if not c or c.project_id != project_id:
+        raise KeyError(competitor_id)
+    s.delete(c)
+    s.commit()
+
+
+def positioning_map(s: Session, project_id: int) -> dict:
+    rows = [c for c in listing(s, project_id) if c["profile"].get("price_level")]
+    points = [{"name": c["name"], "tier": c["tier"], "x": c["profile"]["expressiveness"], "y": c["profile"]["price_level"], "own": False}
+              for c in rows]
+    if rows:
+        points.append({"name": "Наш бренд", "tier": "own", "own": True,
+                       "x": round(sum(c["profile"]["brand_expressiveness"] for c in rows) / len(rows), 1),
+                       "y": round(sum(c["profile"]["brand_price_level"] for c in rows) / len(rows), 1)})
+    return {"axes": {"x": ["функціональна база", "самовираження"], "y": ["дешевше", "дорожче"]}, "points": points,
+            "note": "Місця на карті — оцінка моделі за нотатками, знайденими фактами і ДНК бренду. Це ілюстрація для обговорення, а не вимірювання."}
