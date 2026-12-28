@@ -31,7 +31,8 @@ from app.modules.search.http.router import router as search_router
 from app.modules.strategy.http.router import router as strategy_router
 from app.modules.survey_plan.http.router import router as plan_router
 from app.shared.config import ROOT_DIR, get_settings
-from app.shared.db import SessionLocal, init_db
+from app.models_registry import init_db
+from app.shared.db import SessionLocal
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sonar")

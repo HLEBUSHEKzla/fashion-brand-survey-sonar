@@ -16,9 +16,18 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _normalize(url: str) -> str:
+    # Render і Heroku віддають postgres:// без драйвера, а встановлено psycopg 3
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 _settings = get_settings()
-_connect_args = {"check_same_thread": False} if _settings.database_url.startswith("sqlite") else {}
-engine = create_engine(_settings.database_url, connect_args=_connect_args, pool_pre_ping=True)
+_url = _normalize(_settings.database_url)
+_connect_args = {"check_same_thread": False} if _url.startswith("sqlite") else {}
+engine = create_engine(_url, connect_args=_connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
@@ -28,10 +37,3 @@ def get_session() -> Iterator[Session]:
         yield session
     finally:
         session.close()
-
-
-def init_db() -> None:
-    # імпорт моделей усіх модулів, щоб metadata знала про таблиці
-    from app import models_registry  # noqa: F401
-
-    Base.metadata.create_all(engine)

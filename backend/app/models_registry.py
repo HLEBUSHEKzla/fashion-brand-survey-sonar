@@ -16,3 +16,9 @@ from app.modules.search.application import commands as _search  # noqa: F401
 from app.modules.strategy.infrastructure import models as _strategy  # noqa: F401
 from app.modules.survey_plan.infrastructure import models as _survey_plan  # noqa: F401
 from app.shared import events as _events  # noqa: F401
+from app.shared.db import Base, engine  # noqa: E402
+
+
+def init_db() -> None:
+    """Створює таблиці всіх модулів. Міграції Alembic додаються, коли схема стабілізується."""
+    Base.metadata.create_all(engine)
