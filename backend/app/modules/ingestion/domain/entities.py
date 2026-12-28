@@ -22,6 +22,7 @@ class ParsedSource:
     answers: dict = field(default_factory=dict)
     known_names: list[str] = field(default_factory=list)
     known_contacts: list[str] = field(default_factory=list)
+    minor: bool = False  # відповідь не зберігається, лише рахується
 
 
 INTERVIEWER, RESPONDENT = "interviewer", "respondent"

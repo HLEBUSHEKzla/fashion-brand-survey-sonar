@@ -73,9 +73,17 @@ def test_forms_csv_open_and_closed_and_minors_skipped():
                 "F02,Тест Тестенко,,до 18,щодня,Мені 16 і я ношу колготки щодня до школи\n")
     plan = {"Q1": {"type": "single"}, "Q2": {"type": "open"}}
     out = parser_for("forms.csv").parse("forms.csv", csv_text.encode(), plan)
-    assert [s.respondent_code for s in out] == ["F01"]  # неповнолітня не обробляється
+    assert [s.respondent_code for s in out if not s.minor] == ["F01"]
+    assert out[1].minor and not out[1].turns and not out[1].answers  # від неповнолітньої лишається тільки лічильник
     assert out[0].answers["Q1"] == "щодня"
     assert out[0].turns[0].question_id == "Q2"
+
+
+def test_minor_is_found_in_google_forms_wording():
+    from app.modules.ingestion.domain.parsers import is_minor
+
+    assert is_minor({"Скільки тобі років?": "17"}) and is_minor({"Ваш вік": "до 18"})
+    assert not is_minor({"Ваш вік": "18–24"}) and not is_minor({"Скільки років ти носиш колготи?": "10"})
 
 
 def test_anonymizer_contacts_and_names():

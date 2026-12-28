@@ -15,8 +15,11 @@ ROLES = (INTERVIEWER, RESPONDENT)
 
 def import_file(s: Session, project_id: int, filename: str, data: bytes, plan_questions: dict[str, dict]) -> dict:
     sources = parser_for(filename).parse(filename, data, plan_questions)
-    stats = {"file": filename, "respondents": 0, "fragments": 0, "replacements": 0}
+    stats = {"file": filename, "respondents": 0, "fragments": 0, "replacements": 0, "minors_skipped": 0}
     for src in sources:
+        if src.minor:
+            stats["minors_skipped"] += 1
+            continue
         stats["fragments"] += _store(s, project_id, filename, src, stats)
         stats["respondents"] += 1
     publish(s, "FragmentsCreated", {"project_id": project_id, "file": filename, **stats})

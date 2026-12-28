@@ -8,7 +8,7 @@ import { Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
-import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
+import { arr, list, num, pick, plural, str, textOf, type Loose } from '@/lib/utils'
 import { PageHeader, Section } from '@/components/page'
 import { DataState, InlineError } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -331,7 +331,7 @@ function UploadCard({ projectId, onDone }: { projectId: string; onDone: () => vo
       try {
         const res = await api.uploadFile(projectId, f, service.trim() ? { service: service.trim() } : undefined)
         const n = num(res, 'fragments', 'fragments_created', 'n_fragments', 'count')
-        out.push(`✓ ${f.name}${n !== undefined ? ` — ${n} фрагментів` : ''}`)
+        out.push(`✓ ${f.name}${n !== undefined ? ` — ${n} ${plural(n, 'фрагмент', 'фрагменти', 'фрагментів')}` : ''}.${minorsNote(res)}`)
       } catch (err) {
         out.push(`✗ ${f.name}: ${(err as Error).message}`)
       }
@@ -379,6 +379,11 @@ function UploadCard({ projectId, onDone }: { projectId: string; onDone: () => vo
   )
 }
 
+function minorsNote(res: unknown) {
+  const n = num(res, 'minors_skipped') ?? 0
+  return n > 0 ? ` Не збережено анкет від людей до 18 років: ${n}.` : ''
+}
+
 function SheetsCard({ projectId, onDone }: { projectId: string; onDone: () => void }) {
   const [url, setUrl] = useState('')
   const [pending, setPending] = useState(false)
@@ -392,7 +397,7 @@ function SheetsCard({ projectId, onDone }: { projectId: string; onDone: () => vo
     try {
       const res = await api.importSheet(projectId, url.trim())
       const n = num(res, 'rows', 'respondents', 'imported', 'count')
-      setMsg(`Імпортовано${n !== undefined ? `: ${n}` : ''}.`)
+      setMsg(`Імпортовано${n !== undefined ? `: ${n}` : ''}.${minorsNote(res)}`)
       onDone()
     } catch (err) {
       setError((err as Error).message)

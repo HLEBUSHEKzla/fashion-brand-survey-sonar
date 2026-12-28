@@ -28,6 +28,17 @@ def _norm(text: str) -> str:
     return re.sub(r"\W+", " ", text).strip().lower()
 
 
+def is_minor(row: dict) -> bool:
+    """Вік до 18: колонка age_group або питання про вік своїми словами, варіант «до 18» або число."""
+    for col, val in row.items():
+        val = str(val or "").strip().lower()
+        if not val or not (col == "age_group" or re.search(r"\bвік\b|скільки (тобі|вам) років|\bage\b", str(col).lower())):
+            continue
+        if re.search(r"до 18|менше 18|< ?18|under 18", val) or (val.isdigit() and int(val) < 18):
+            return True
+    return False
+
+
 class FormsCsvParser:
     """CSV з Google Forms / Typeform: рядок = респондент, колонки = питання."""
 
@@ -40,10 +51,10 @@ class FormsCsvParser:
         by_text = {_norm(q.get("text", "")): qid for qid, q in plan_questions.items()}
         out: list[ParsedSource] = []
         for i, row in enumerate(rows, start=1):
-            age = (row.get("age_group") or "").lower()
-            if "до 18" in age or "<18" in age or "under 18" in age:
-                continue  # відповіді неповнолітніх не обробляються (ТЗ, «Приватність»)
             code = (row.get("respondent_id") or f"F{i:02d}").strip()
+            if is_minor(row):  # відповіді неповнолітніх не обробляються (ТЗ, «Приватність»)
+                out.append(ParsedSource(respondent_code=code, source_type="form", turns=[], minor=True))
+                continue
             turns, answers = [], {}
             for col, val in row.items():
                 if col is None or col in META_COLUMNS or val is None or not str(val).strip():
