@@ -21,7 +21,8 @@ class ThemeOut(BaseModel):
     name: str
     claim: str = Field(description="тема як твердження, яке можна перевірити")
     description: str
-    code_ids: list[str]
+    code_ids: list[str] = Field(description="коди людей, які погодилися б із твердженням")
+    opposing_code_ids: list[str] = Field(default=[], description="коди людей, які сказали б протилежне")
     counter_evidence_ids: list[str] = Field(description="id фрагментів, що суперечать темі")
     counter_note: str
     unknowns: str
@@ -58,7 +59,7 @@ def build_themes(s: Session, project_id: int, run_id: int | None = None) -> int:
     codes.sort(key=lambda c: -c["respondents"])
     system, _ = load_prompt("analysis", "themes")
     user = (f"<coded_data>\n{json.dumps(codes, ensure_ascii=False, indent=1)}\n</coded_data>\n"
-            "Збери з цих кодів 5–9 тем і поверни їх за схемою.")
+            "Збери з цих кодів 7–14 тем і поверни їх за схемою.")
     res = get_gateway().run(task="analysis.themes", system=system, user=user, schema=ThemesOut, effort="medium",
                             max_tokens=16000, project_id=project_id, run_id=run_id)
     valid = {c["id"] for c in cb.codes}
@@ -67,7 +68,8 @@ def build_themes(s: Session, project_id: int, run_id: int | None = None) -> int:
     grounded = [t for t in res.parsed.themes if any(resp_for.get(c) for c in t.code_ids)]
     for i, t in enumerate(grounded, start=1):
         themes.append(ThemeRow(project_id=project_id, key=f"T{i}", name=t.name, claim=t.claim, description=t.description,
-                               code_ids=[c for c in t.code_ids if c in valid], counter_fragment_ids=t.counter_evidence_ids,
+                               code_ids=[c for c in t.code_ids if c in valid],
+                               opposing_code_ids=[c for c in t.opposing_code_ids if c in valid and c not in t.code_ids], counter_fragment_ids=t.counter_evidence_ids,
                                counter_note=t.counter_note, unknowns=t.unknowns))
     s.execute(delete(ThemeRow).where(ThemeRow.project_id == project_id))
     s.add_all(themes)

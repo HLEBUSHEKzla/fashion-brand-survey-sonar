@@ -188,6 +188,7 @@ export interface Theme {
   modelWords: string[]
   modelThreshold?: number
   codes: string[]
+  opposing: string[]
 }
 
 export function normalizeThemes(data: unknown): Theme[] {
@@ -209,6 +210,7 @@ export function normalizeThemes(data: unknown): Theme[] {
       modelOverlap: nmf && typeof nmf === 'object' ? num(nmf, 'overlap') : undefined,
       modelWords: nmf && typeof nmf === 'object' ? arr<unknown>(nmf, 'words').map(textOf) : [],
       codes: arr<unknown>(t, 'code_ids', 'codes').map(textOf).filter(Boolean),
+      opposing: arr<unknown>(t, 'opposing_code_ids').map(textOf).filter(Boolean),
       modelThreshold: nmf && typeof nmf === 'object' ? num(nmf, 'threshold') : undefined,
     }
   })

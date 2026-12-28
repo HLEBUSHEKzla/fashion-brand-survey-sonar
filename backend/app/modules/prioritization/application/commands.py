@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.modules.analysis.api import nmf_supported, theme_rows
+from app.modules.analysis.api import nmf_supported, side, theme_rows
 from app.modules.coding.api import assignments
 from app.modules.ingestion.api import corpus_documents, data_quality, duplicates, fragments
 from app.modules.llm.api import ModelRole, documents_block, get_gateway
@@ -133,14 +133,13 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
     noise_floor = max(3, min_supporters(len(sample)))
     signals, support = [], {}
     for th in themes:
-        codes = set(th.code_ids)
-        ev_rows = [a for a in rows if a.code_id in codes and a.stance == "for"]
+        ev_rows = [a for a in rows if side(th, a.code_id, a.stance) == "for"]
         if not ev_rows:
             continue  # теза без жодної дослівної цитати не стає сигналом
         for_fragments = {a.fragment_code for a in ev_rows}
         counter = {a.fragment_code: {"fragment": a.fragment_code, "respondent": a.respondent, "quote": a.quote,
                                      "source_type": a.source_type, "origin": "coding"}
-                   for a in rows if a.code_id in codes and a.stance == "against"}
+                   for a in rows if side(th, a.code_id, a.stance) == "against"}
         for fid in th.counter_fragment_ids or []:
             f = frags.get(fid)
             if f and fid not in counter and fid not in for_fragments:

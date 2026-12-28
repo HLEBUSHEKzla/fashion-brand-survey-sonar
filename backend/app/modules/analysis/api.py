@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 from app.modules.analysis.application.commands import build_themes, cross_check, saturation
 from app.modules.analysis.application.insights import build_insights, insights
 from app.modules.coding.api import assignments
-from app.modules.analysis.infrastructure.models import SaturationRow, ThemeRow, TopicModelRow
+from app.modules.analysis.infrastructure.models import SaturationRow, ThemeRow, TopicModelRow, side
 
-__all__ = ["nmf_supported", "build_insights", "insights", "build_themes", "cross_check", "saturation", "themes", "saturation_data", "theme_rows"]
+__all__ = ["side", "nmf_supported", "build_insights", "insights", "build_themes", "cross_check", "saturation", "themes", "saturation_data", "theme_rows"]
 
 
 def nmf_supported(t: ThemeRow) -> bool:
@@ -19,7 +19,7 @@ def _quotes(t: ThemeRow, by_code: dict[str, list]) -> dict:
     out = {}
     for name, stance in (("evidence", "for"), ("counter_evidence", "against")):
         rows, seen_frag, seen_person = [], set(), set()
-        for a in (x for c in t.code_ids for x in by_code.get(c, []) if x.stance == stance):
+        for a in (x for c in [*t.code_ids, *(t.opposing_code_ids or [])] for x in by_code.get(c, []) if side(t, c, x.stance) == stance):
             if a.fragment_code not in seen_frag:
                 seen_frag.add(a.fragment_code)
                 rows.append((a.respondent in seen_person, a))
@@ -42,7 +42,7 @@ def themes(s: Session, project_id: int) -> dict:
         by_code.setdefault(a.code_id, []).append(a)
     tm = s.scalar(select(TopicModelRow).where(TopicModelRow.project_id == project_id))
     return {
-        "themes": [{"key": t.key, "name": t.name, "claim": t.claim, "description": t.description, "code_ids": t.code_ids,
+        "themes": [{"key": t.key, "name": t.name, "claim": t.claim, "description": t.description, "code_ids": t.code_ids, "opposing_code_ids": t.opposing_code_ids or [],
                     "counter_fragment_ids": t.counter_fragment_ids, "counter_note": t.counter_note, **_quotes(t, by_code), "unknowns": t.unknowns,
                     "nmf": {"topic": t.nmf_topic, "overlap": t.nmf_overlap, "words": t.nmf_words,
                             "threshold": t.nmf_threshold, "supported": nmf_supported(t)}} for t in theme_rows(s, project_id)],

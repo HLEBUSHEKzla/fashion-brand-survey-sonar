@@ -166,6 +166,11 @@ function ThemesTab({ projectId }: { projectId: string }) {
                       {c}
                     </Badge>
                   ))}
+                  {th.opposing.map((c) => (
+                    <Badge key={`o-${c}`} variant="outline" title="Люди з цим кодом кажуть протилежне">
+                      проти: {c}
+                    </Badge>
+                  ))}
                 </div>
               )}
               <div>

@@ -28,6 +28,7 @@ _ADDED_COLUMNS = [
     ("code_assignments", "confidence", "FLOAT DEFAULT 1"),
     ("code_assignments", "prompted", "BOOLEAN"),
     ("themes", "nmf_threshold", "FLOAT"),
+    ("themes", "opposing_code_ids", "JSON"),
     ("signals", "extra", "JSON"),
     ("signals", "review", "JSON"),
     ("hypothesis_checks", "numbers", "JSON"),

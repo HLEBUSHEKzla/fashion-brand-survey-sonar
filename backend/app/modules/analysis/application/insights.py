@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.modules.analysis.infrastructure.models import InsightsRow, ThemeRow
+from app.modules.analysis.infrastructure.models import InsightsRow, ThemeRow, side
 from app.modules.coding.api import assignments
 from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import documents_block, get_gateway
@@ -149,15 +149,11 @@ def _matrix(s: Session, project_id: int, segments: list[dict]) -> dict:
     """Матриця «респондент × тема»: скільки фрагментів людини підтримують тему."""
     themes = list(s.scalars(select(ThemeRow).where(ThemeRow.project_id == project_id).order_by(ThemeRow.id)))
     segment_of = {r: sg["name"] for sg in segments for r in sg["respondents"]}
-    themes_of = defaultdict(set)
-    for t in themes:
-        for c in t.code_ids:
-            themes_of[c].add(t.key)
     cells: dict[str, dict[str, set]] = defaultdict(lambda: defaultdict(set))
     for a in assignments(s, project_id):
-        if a.stance == "for":
-            for key in themes_of[a.code_id]:
-                cells[a.respondent][key].add(a.fragment_code)
+        for t in themes:
+            if side(t, a.code_id, a.stance) == "for":
+                cells[a.respondent][t.key].add(a.fragment_code)
     return {"themes": [{"key": t.key, "name": t.name} for t in themes],
             "rows": [{"respondent": r, "segment": segment_of.get(r), "cells": {k: len(v) for k, v in sorted(c.items())}}
                      for r, c in sorted(cells.items())]}
