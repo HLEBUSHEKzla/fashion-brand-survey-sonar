@@ -1,0 +1,47 @@
+# prioritization
+
+## Призначення
+
+Сигнали з рівнями доказовості. Рівень (гіпотеза, сигнал, підтверджено, перевірено поведінкою) виставляє код, правила описані в [methods](../methods/README.md).
+
+Порядок роботи:
+
+1. `find_refutations`: друга модель перечитує весь корпус лише в пошуку протилежного досвіду. Цитати перевіряються кодом.
+2. `build_signals`: докази з кодування, протидокази з кодування, тем і пошуку спростувань. Дублікати анкет рахуються як одна людина. Відповіді на навідні питання й питання з припущенням не йдуть у рівень. Якщо рівень вищий за гіпотезу, а обидва кодувальники зійшлися на меншій кількості людей, ніж поріг шуму (не менше 3), і людина не підтвердила коди трьох респондентів, рівень знижується до гіпотези. Тут же рахуються інтервал Вілсона, стійкість топу і довіра за мотивами CERQual.
+3. `enrich_signals`: JTBD, попередній Кано, відповідність ДНК, реакції, пріоритет. ДНК бренду з'являється лише на цьому кроці.
+4. `compare_hypotheses`: гіпотези команди порівнюються з уже зафіксованими сигналами. Код не дає статус «підтримано» без сигналу рівня 2 і вище.
+
+Стійкість топу: `k = min(5, max(1, тем // 2))`, сигнал із топу, який лишається в ньому менш ніж у 80% бутстреп-вибірок, позначається `top_k_fragile` (проєктне рішення).
+
+Пріоритет: `100 × нижня межа частки × рівень/4 × (1 − частка протидоказів)`. Це порядок показу, а не методика.
+
+Після побудови рівень змінюють: скептик (тільки вниз), друга хвиля (на один щабель вниз або з 2 на 3), поведінковий тест (до 4 або вниз до гіпотези).
+
+## Сутності
+
+- `signals` (`SignalRow`): `id`, `project_id`, `key`, `theme_key`, `title`, `claim`, `level`, `level_label`, `reasons`, `n_respondents`, `source_types`, `counter_share`, `evidence`, `counter_evidence`, `fragility`, `top_k_fragile`, `nmf_supported`, `skeptic`, `unknowns`, `extra` (частка з інтервалом, перевірка спростувань, чутливість, довіра, пріоритет, JTBD, Кано, ДНК, друга хвиля, поведінка), `review`.
+- `hypothesis_checks` (`HypothesisCheckRow`): `id`, `project_id`, `hypothesis_id`, `text`, `status` (supported, contradicted, not_enough), `signal_keys`, `explanation`.
+
+## Публічний API (`api.py`)
+
+- `find_refutations(s, project_id, run_id=None) -> dict`
+- `build_signals(s, project_id, refutations=None) -> int`
+- `apply_skeptic(s, signal_id, verdict)`, `enrich_signals`, `compare_hypotheses`
+- `apply_wave2(s, project_id, findings)`, `record_behavior`, `review_signal`
+- `signal_rows(s, project_id, min_level=1, include_rejected=False)`, `signals(s, project_id)`, `quotes_of(rows, keys, per_signal=3)`
+
+## Події
+
+Не публікує і не слухає.
+
+## Залежності
+
+`analysis`, `coding`, `ingestion`, `survey_plan`, `projects`, `llm`, `methods`, `identity` (HTTP), `shared`.
+
+## Приклад
+
+```python
+build_signals(s, pid, find_refutations(s, pid))
+for sig in signal_rows(s, pid, min_level=2):
+    print(sig.key, sig.level_label)
+```
