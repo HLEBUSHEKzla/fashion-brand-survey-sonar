@@ -1,0 +1,12 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+*.db
+*.db-journal
+node_modules/
+frontend/dist/
+.pytest_cache/
+.claude/settings.local.json
+uploads/
+backend/seed/demo_users.json
