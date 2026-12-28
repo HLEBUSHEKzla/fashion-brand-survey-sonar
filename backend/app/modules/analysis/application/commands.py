@@ -6,12 +6,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.modules.analysis.domain.chance import discovery_curve, overlap_threshold
 from app.modules.analysis.domain.topics import nmf_topics
 from app.modules.analysis.infrastructure.models import SaturationRow, ThemeRow, TopicModelRow
-from app.modules.coding.api import assignments, current_codebook
+from app.modules.coding.api import assignments, current_codebook, new_code_notes
 from app.modules.ingestion.api import fragments
 from app.modules.llm.api import get_gateway
-from app.modules.methods.api import guest_saturation
 from app.shared.prompts import load_prompt
 
 QUOTES_PER_CODE = 4
@@ -63,7 +63,9 @@ def build_themes(s: Session, project_id: int, run_id: int | None = None) -> int:
                             max_tokens=16000, project_id=project_id, run_id=run_id)
     valid = {c["id"] for c in cb.codes}
     themes = []
-    for i, t in enumerate(res.parsed.themes, start=1):
+    # тема без жодної цитати «за» не має на що спертися, тому далі не йде
+    grounded = [t for t in res.parsed.themes if any(resp_for.get(c) for c in t.code_ids)]
+    for i, t in enumerate(grounded, start=1):
         themes.append(ThemeRow(project_id=project_id, key=f"T{i}", name=t.name, claim=t.claim, description=t.description,
                                code_ids=[c for c in t.code_ids if c in valid], counter_fragment_ids=t.counter_evidence_ids,
                                counter_note=t.counter_note, unknowns=t.unknowns))
@@ -96,26 +98,47 @@ def cross_check(s: Session, project_id: int) -> None:
         if counts:
             best = max(counts, key=counts.get)
             th.nmf_topic, th.nmf_overlap, th.nmf_words = best, round(counts[best] / len(ids), 3), words[best]
+            th.nmf_threshold = round(overlap_threshold(dominant, len(ids)), 3)
     s.execute(delete(TopicModelRow).where(TopicModelRow.project_id == project_id))
     s.add(TopicModelRow(project_id=project_id, topics=[
         {"topic": i, "words": w, "fragments": sum(1 for d in dominant if d == i)} for i, w in enumerate(words)]))
     s.commit()
 
 
+TAIL = 2  # скільки останніх розмов порівнюємо з початком
+
+
 def saturation(s: Session, project_id: int) -> dict:
-    """Насичення рахуємо лише для інтерв'ю і розшифровок, у порядку їхніх кодів (порядок проведення)."""
+    """Крива нових кодів по розмовах.
+
+    Кодбук складено з того самого корпусу до кодування, тому крива завжди вирівнюється охочіше, ніж слід.
+    Через це враховуємо й нові коди, які кодувальник запропонував поза кодбуком, усереднюємо за випадковим
+    порядком розмов і ніколи не оголошуємо насичення досягнутим.
+    """
     per_resp: dict[str, set[str]] = defaultdict(set)
+    talk = {f["code"]: f["respondent"] for f in fragments(s, project_id, limit=100000) if f["source_type"] in ("interview", "transcript")}
     for a in assignments(s, project_id):
-        if a.source_type in ("interview", "transcript") and a.stance == "for":
+        if a.fragment_code in talk and a.stance == "for":
             per_resp[a.respondent].add(a.code_id)
+    outside = 0
+    for frag, name in new_code_notes(s, project_id):
+        if frag in talk:
+            per_resp[talk[frag]].add(f"new:{name.lower()}")
+            outside += 1
     order = sorted(per_resp)
-    data: dict = {"order": order}
+    data: dict = {"order": order, "reached": False, "outside_codebook": outside}
     if len(order) >= 6:
-        r = guest_saturation([per_resp[k] for k in order])
-        data.update({"new_per_interview": r.new_per_interview, "reached": r.reached, "summary": r.summary,
-                     "caveat": r.caveat, "steps": [st.__dict__ for st in r.steps]})
+        curve = discovery_curve([per_resp[k] for k in order])
+        first, tail = sum(curve[:4]), sum(curve[-TAIL:])
+        share = tail / first if first else 0
+        trend = "нові думки майже перестали з'являтися" if share <= 0.05 else "нові думки ще з'являються, варто провести більше розмов"
+        data.update({
+            "new_per_interview": curve, "tail_share": round(share, 3),
+            "summary": f"Останні {TAIL} з {len(order)} розмов у середньому дають {share:.0%} нових кодів відносно перших чотирьох: {trend}.",
+            "caveat": "Крива усереднена за 500 випадковими порядками розмов. Кодбук складено з цих самих даних, "
+                      "тому це ознака стабілізації, а не доказ насичення."})
     else:
-        data.update({"reached": False, "summary": f"Лише {len(order)} інтерв'ю: для оцінки насичення потрібно щонайменше 6."})
+        data["summary"] = f"Лише {len(order)} розмов: для такої оцінки потрібно щонайменше 6."
     s.execute(delete(SaturationRow).where(SaturationRow.project_id == project_id))
     s.add(SaturationRow(project_id=project_id, data=data))
     s.commit()

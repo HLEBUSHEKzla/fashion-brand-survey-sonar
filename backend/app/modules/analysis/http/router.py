@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.modules.analysis.api import saturation_data, themes
+from app.modules.analysis.api import insights, saturation_data, themes
 from app.modules.identity.api import project_access
 from app.shared.db import get_session
 
@@ -16,3 +16,8 @@ def get_themes(project_id: int, user=Depends(project_access()), s: Session = Dep
 @router.get("/saturation")
 def get_saturation(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
     return saturation_data(s, project_id)
+
+
+@router.get("/insights")
+def get_insights(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    return insights(s, project_id)

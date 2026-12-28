@@ -21,6 +21,17 @@ class ThemeRow(Base):
     nmf_topic: Mapped[int | None] = mapped_column(Integer)
     nmf_overlap: Mapped[float] = mapped_column(Float, default=0.0)
     nmf_words: Mapped[list] = mapped_column(JSON, default=list)
+    nmf_threshold: Mapped[float | None] = mapped_column(Float)  # 95-й перцентиль збігу випадкових наборів
+
+
+class InsightsRow(Base):
+    """Глибинний шар: сегменти, драбини, розрив слів і дій, лідери-користувачі, естетика."""
+
+    __tablename__ = "insights"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class SaturationRow(Base):
