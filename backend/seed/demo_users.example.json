@@ -1,0 +1,23 @@
+{
+  "project": "Демо: бренд колгот і білизни",
+  "users": [
+    {
+      "email": "owner@sonar.local",
+      "name": "Власниця",
+      "role": "owner",
+      "password": "задайте-свій-пароль"
+    },
+    {
+      "email": "analyst@sonar.local",
+      "name": "Аналітикиня",
+      "role": "analyst",
+      "password": "задайте-свій-пароль"
+    },
+    {
+      "email": "viewer@sonar.local",
+      "name": "Глядач",
+      "role": "viewer",
+      "password": "задайте-свій-пароль"
+    }
+  ]
+}
