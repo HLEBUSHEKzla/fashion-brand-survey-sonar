@@ -37,7 +37,7 @@ def structural_findings(plan: dict) -> list[Finding]:
         open_qs = [q for q in qs if q.get("type") == "open" or q.get("block") == "interview"]
         if len(qs) < MIN_QUESTIONS_PER_GOAL:
             out.append(Finding("coverage", "high",
-                               f"Ціль покрита {len(qs)} питанням(и): цього замало, щоб побачити її з різних боків.",
+                               f"Питань до цієї цілі: {len(qs)}. Цього замало, щоб побачити її з різних боків.",
                                goal_id=gid, quote=g["text"],
                                suggestion="Додайте щонайменше одне відкрите питання про досвід і одне закрите для оцінки поширеності."))
         elif not open_qs:

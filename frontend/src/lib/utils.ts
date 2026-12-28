@@ -71,9 +71,19 @@ const dateFmt = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'medium', timeStyl
 
 export function formatDate(v: unknown): string {
   if (!v) return '—'
-  const d = new Date(String(v))
+  // SQLite віддає час без поясу, а він завжди в UTC
+  const s = String(v)
+  const d = new Date(/T[\d:.]+$/.test(s) ? `${s}Z` : s)
   if (Number.isNaN(d.getTime())) return String(v)
   return dateFmt.format(d)
+}
+
+/** Форма слова за числом: plural(21, 'людина', 'людини', 'людей') → «людина». */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const d = n % 10
+  const h = n % 100
+  if (d === 1 && h !== 11) return one
+  return d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
 }
 
 export function formatUsd(v: number | undefined): string {

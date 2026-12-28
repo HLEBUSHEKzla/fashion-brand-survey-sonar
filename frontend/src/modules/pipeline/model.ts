@@ -263,7 +263,7 @@ const RESULT_LABELS: Record<string, string> = {
 
 const SOURCE_LABELS: Record<string, string> = { form: 'форми', interview: 'інтерв’ю', transcript: 'розшифровки' }
 
-/** Короткий людський опис результату етапу: «41 респондентів · форми 30, інтерв’ю 8». */
+/** Короткий людський опис результату етапу: «респондентів: 41 · форми 30, інтерв’ю 8». */
 export function describeResult(result: unknown): string | undefined {
   if (result === undefined || result === null) return undefined
   if (typeof result !== 'object') return String(result)
@@ -273,14 +273,14 @@ export function describeResult(result: unknown): string | undefined {
     if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
       const label = RESULT_LABELS[k] ?? k.replace(/_/g, ' ')
       const val = typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : String(v)
-      parts.push(label.length <= 2 ? `${label} = ${val}` : `${val} ${label}`)
+      parts.push(label.length <= 2 ? `${label} = ${val}` : `${label}: ${val}`)
     } else if (typeof v === 'object' && !Array.isArray(v)) {
       const inner = Object.entries(v as Loose)
         .filter(([, x]) => typeof x === 'number' || typeof x === 'string')
         .map(([ik, x]) => `${SOURCE_LABELS[ik] ?? ik} ${x}`)
       if (inner.length) parts.push(inner.join(', '))
     } else if (Array.isArray(v)) {
-      parts.push(`${v.length} ${RESULT_LABELS[k] ?? k}`)
+      parts.push(`${RESULT_LABELS[k] ?? k}: ${v.length}`)
     }
   }
   return parts.join(' · ') || undefined

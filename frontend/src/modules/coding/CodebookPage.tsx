@@ -6,7 +6,7 @@ import { Check, Trash2, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
-import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
+import { arr, list, num, pick, plural, str, textOf, type Loose } from '@/lib/utils'
 import { Select } from '@/components/ui/select'
 import { PageHeader, Section } from '@/components/page'
 import { DataState, InlineError } from '@/components/states'
@@ -171,7 +171,7 @@ export function CodebookPage() {
                               <div className="mt-1 flex flex-wrap gap-1">
                                 <Badge variant="muted" className="font-mono">{c.id}</Badge>
                                 {c.origin && <Badge variant="muted">{ORIGIN_LABELS[c.origin] ?? c.origin}</Badge>}
-                                {c.count !== undefined && <Badge variant="outline">{c.count} респондентів</Badge>}
+                                {c.count !== undefined && <Badge variant="outline">{c.count} {plural(c.count, 'людина', 'людини', 'людей')}</Badge>}
                                 {c.kappa !== undefined && (
                                   <Badge variant="outline" className={c.recode ? 'border-destructive/40 text-destructive' : ''} title="Каппа Коена між двома кодувальниками">
                                     κ = {c.kappa.toFixed(2)}{c.band ? ` · ${c.band}` : ''}

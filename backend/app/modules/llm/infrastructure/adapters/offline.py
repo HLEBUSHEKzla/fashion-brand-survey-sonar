@@ -111,7 +111,7 @@ def _themes(messages, system):
             continue
         counter = [q["fragment"] for i in present for q in codes[i].get("counter", [])][:4]
         n = max(codes[i].get("respondents", 0) for i in present)
-        claim = f"Слова цієї теми є у відповідях щонайменше {n} людей: {', '.join(codes[i]['name'].lower() for i in present)}."
+        claim = f"Слова цієї теми є у відповідях, людей щонайменше {n}: {', '.join(codes[i]['name'].lower() for i in present)}."
         themes.append({"name": name, "claim": claim, "description": "Офлайн-режим: збіг ключових слів, а не аналіз змісту.", "code_ids": present, "counter_evidence_ids": counter,
                        "counter_note": "" if counter else "Протилежних фрагментів не знайдено.",
                        "unknowns": "Офлайн-режим: тема зібрана за заданою схемою, без аналізу змісту моделлю."})
@@ -199,9 +199,10 @@ def _questionnaire(messages, system):
             "needs": [{"id": "N1", "text": "Рідше поправляти колготки протягом дня", "source_key": "S1"},
                       {"id": "N2", "text": "Довше носити пару без стрілок", "source_key": "S1"}],
             "kano": [{"id": f"K{i + 1}", "feature": f, "functional": f"Як ви почуватиметеся, якщо колготки {f}?",
-                      "dysfunctional": f"Як ви почуватиметеся, якщо колготки НЕ {f}?", "source_key": "S1"}
-                     for i, f in enumerate(["не сповзають протягом дня", "мають пояс, що не тисне", "мають авторський принт",
-                                            "служать щонайменше сезон", "є в розмірах 5–6"])],
+                      "dysfunctional": f"Як ви почуватиметеся, якщо колготки {no}?", "source_key": "S1"}
+                     for i, (f, no) in enumerate([("не сповзають протягом дня", "сповзають протягом дня"), ("мають пояс, що не тисне", "мають пояс, що тисне"),
+                                                  ("мають авторський принт", "без жодного принта"), ("служать щонайменше сезон", "служать менше сезону"),
+                                                  ("є в розмірах 5–6", "лише до розміру 4")])],
             "maxdiff_items": [{"id": f"M{i + 1}", "text": t, "source_key": "S1"} for i, t in enumerate(
                 ["не сповзають", "не закручуються на талії", "не рвуться після першого носіння", "авторський принт",
                  "базовий чорний без декору", "реклама без сексуалізації", "розміри для високих", "екологічна упаковка",

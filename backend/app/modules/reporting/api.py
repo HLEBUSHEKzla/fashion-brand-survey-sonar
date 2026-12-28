@@ -16,6 +16,9 @@ __all__ = ["report_markdown", "table_csv", "TABLES"]
 
 VERDICT = {"holds": "тримається", "weakens": "слабшає", "fails": "не тримається"}
 HYP = {"supported": "підтримано", "contradicted": "суперечить даним", "not_enough": "даних недостатньо"}
+SOURCE = {"form": "форма", "interview": "інтерв'ю", "transcript": "розшифровка", "team": "команда", "survey": "анкета", "web": "інтернет", "knowledge": "база знань"}
+SEVERITY = {"high": "висока", "medium": "середня", "low": "низька"}
+KIND = {"coverage": "покриття цілей", "depth": "глибина", "sample": "вибірка"}
 
 
 def report_markdown(s: Session, project_id: int) -> str:
@@ -32,14 +35,14 @@ def report_markdown(s: Session, project_id: int) -> str:
     out += ["## Етап 0: аудит плану", ""]
     for f in a["findings"]:
         where = f["question_id"] or f["goal_id"] or "план"
-        out.append(f"- **{where}** ({f['severity']}, {f['problem_code'] or f['kind']}): {f['problem']}"
+        out.append(f"- **{where}** ({SEVERITY.get(f['severity'], f['severity'])}, {f['problem_code'] or KIND.get(f['kind'], f['kind'])}): {f['problem']}"
                    + (f" Пропозиція: {f['suggestion']}" if f["suggestion"] else ""))
     out.append("")
 
     cb = codebook(s, project_id)
     if cb:
         rel = cb.get("reliability")
-        out += [f"## Кодбук (версія {cb['version']}, {cb['status']})", "",
+        out += [f"## Кодбук (версія {cb['version']}, {'затверджено' if cb['status'] == 'approved' else 'чернетка'})", "",
                 f"Кодів: {len(cb['codes'])}." + (f" Альфа Кріппендорфа другого кодувальника: {rel['alpha']} на {rel['n_fragments']} фрагментах." if rel else ""), ""]
 
     sat = saturation_data(s, project_id)
@@ -57,7 +60,7 @@ def report_markdown(s: Session, project_id: int) -> str:
         sk = (x.get("skeptic") or {}).get("verdict")
         out += [f"### {x['key']}. {x['title']}", "",
                 f"{x['claim']}", "",
-                f"- Рівень: **{x['level_label']}** ({x['n_respondents']} респондентів; джерела: {', '.join(x['source_types'])})",
+                f"- Рівень: **{x['level_label']}** (респондентів: {x['n_respondents']}; джерела: {', '.join(SOURCE.get(t, t) for t in x['source_types'])})",
                 f"- Про це сказали {sh['k']} з {sh['n']} опитаних (95% інтервал {sh['low']:.0%}–{sh['high']:.0%}, лише для цієї вибірки)",
                 f"- Довіра (за мотивами CERQual): {(x['confidence'] or {}).get('label', 'не оцінено')}. "
                 + " ".join(c["reason"] for c in (x["confidence"] or {}).get("concerns", [])),
@@ -70,7 +73,7 @@ def report_markdown(s: Session, project_id: int) -> str:
         for e in x["counter_evidence"][:3]:
             out.append(f"  - проти: «{e['quote']}» ({e['fragment']})")
         if not x["counter_evidence"]:
-            out.append(f"  - проти: шукали серед {cc['fragments']} фрагментів {cc['respondents']} людей, не знайшли" if cc["searched"]
+            out.append(f"  - проти: переглянуто фрагментів: {cc['fragments']}, людей: {cc['respondents']}, не знайшли" if cc["searched"]
                        else "  - проти: спростувань ще не шукали")
         if x["sensitivity"] and x["sensitivity"]["changed"]:
             out.append(f"  - без сумнівних анкет рівень був би «{x['sensitivity']['level_label']}»")
