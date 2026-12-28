@@ -1,0 +1,8 @@
+.venv
+.env
+**/__pycache__
+*.db
+frontend/node_modules
+frontend/dist
+backend/seed/demo_users.json
+.git

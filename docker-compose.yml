@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://sonar:sonar@db:5432/sonar
+      CORS_ORIGINS: http://localhost:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      # файл із демо-користувачами не входить в образ
+      - ./backend/seed:/app/backend/seed:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
