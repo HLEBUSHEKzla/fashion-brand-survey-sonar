@@ -19,10 +19,11 @@ def codebook(s: Session, project_id: int) -> dict:
     if not cb:
         return {}
     counts = code_respondent_counts(s, project_id)
+    counted = bool(counts)  # до етапу кодування людей ще ніхто не рахував: це не нуль
     rel = s.scalar(select(ReliabilityRunRow).where(ReliabilityRunRow.project_id == project_id).order_by(ReliabilityRunRow.id.desc()))
     return {
         "version": cb.version, "status": cb.status, "prompt_version": cb.prompt_version,
-        "codes": [{**c, "respondents": len(counts.get(c["id"], set())),
+        "codes": [{**c, "respondents": len(counts.get(c["id"], set())) if counted else None,
                    "reliability": (rel.per_code.get(c["id"]) if rel else None)} for c in cb.codes],
         "reliability": {"alpha": round(rel.alpha, 3), "n_fragments": rel.n_fragments} if rel else None,
     }

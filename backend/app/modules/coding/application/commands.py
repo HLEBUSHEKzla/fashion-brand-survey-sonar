@@ -71,6 +71,16 @@ def current_codebook(s: Session, project_id: int) -> CodebookRow | None:
     return s.scalar(select(CodebookRow).where(CodebookRow.project_id == project_id).order_by(CodebookRow.version.desc()))
 
 
+def link_examples(codes: list[dict], frags: list[dict]) -> list[dict]:
+    """Приклад у кодбуку теж має бути зі слів людей: дослівний отримує посилання на фрагмент, переказ прибирається."""
+    said = [f for f in frags if f.get("speaker_role") != "interviewer"]
+    out = []
+    for c in codes:
+        src = next((f["code"] for f in said if c.get("example") and is_verbatim(c["example"], f["text"], case_sensitive=False)), "")
+        out.append({**c, "example": c["example"] if src else "", "example_source": src})
+    return out
+
+
 def build_codebook(s: Session, project_id: int, run_id: int | None = None) -> CodebookRow:
     frags = fragments(s, project_id, limit=100000)
     if not frags:
@@ -90,7 +100,7 @@ def build_codebook(s: Session, project_id: int, run_id: int | None = None) -> Co
                             effort="medium", max_tokens=16000, project_id=project_id, run_id=run_id)
     prev = current_codebook(s, project_id)
     row = CodebookRow(project_id=project_id, version=(prev.version + 1) if prev else 1, status="draft",
-                      codes=[{**c.model_dump(), "origin": "model"} for c in res.parsed.codes], prompt_version=version)
+                      codes=link_examples([{**c.model_dump(), "origin": "model"} for c in res.parsed.codes], frags), prompt_version=version)
     s.add(row)
     s.commit()
     return row
@@ -99,6 +109,8 @@ def build_codebook(s: Session, project_id: int, run_id: int | None = None) -> Co
 def approve_codebook(s: Session, project_id: int) -> None:
     cb = current_codebook(s, project_id)
     if cb:
+        frags = fragments(s, project_id, limit=100000)
+        cb.codes = [c if c.get("origin") == "human" else link_examples([c], frags)[0] for c in cb.codes]
         cb.status = "approved"
         s.commit()
 

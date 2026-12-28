@@ -5,7 +5,7 @@ from app.modules.analysis.api import insights, saturation_data, themes
 from app.modules.coding.api import codebook
 from app.modules.ingestion.api import data_quality
 from app.modules.orchestration.api import decisions
-from app.modules.prioritization.api import signals
+from app.modules.prioritization.api import closed_summary, signals
 from app.modules.projects.api import get_context
 from app.modules.quant.api import wave2
 from app.modules.strategy.api import alternatives
@@ -82,6 +82,23 @@ def report_markdown(s: Session, project_id: int) -> str:
         out += ["## Гіпотези команди проти даних", ""]
         for h in sg["hypotheses"]:
             out.append(f"- **{h['id']}** {h['text']} — {HYP.get(h['status'], h['status'])}. {h['explanation']}")
+            for c in (h["numbers"] or {}).get("checks", []):
+                mark = {True: "виконано", False: "не виконано"}.get(c["result"], "замало даних")
+                out.append(f"  - {'підтвердження' if c['side'] == 'support' else 'спростування'}: {c['text']} — {mark}" + (", поріг у межах похибки" if c["shaky"] else ""))
+        out.append("")
+
+    closed = closed_summary(s, project_id)
+    if closed["questions"]:
+        out += ["## Закриті питання анкети", "", f"Анкет у підрахунку: {closed['n']}."
+                + (" Не враховано: " + "; ".join(f"{e['code']} ({e['reason']})" for e in closed["excluded"]) + "." if closed["excluded"] else ""), ""]
+        for q in closed["questions"]:
+            out.append(f"- **{q['id']}** {q['text']} (відповіли {q['n']})")
+            if q.get("mean") is not None:
+                out.append(f"  - середнє {q['mean']:.1f}, медіана {q['median']:g}")
+            out += [f"  - {o['option']}: {o['k']} ({o['share']:.0%}, 95% інтервал {o['low']:.0%}–{o['high']:.0%})" for o in q["options"] if o["k"]]
+        p = closed["psm"]
+        if p and p.get("opp"):
+            out.append(f"- Ціна за Van Westendorp ({p['n']} анкет): прийнятний діапазон {p['pmc'] or 0:.0f}–{p['pme'] or 0:.0f} грн, оптимальна ціна {p['opp']:.0f} грн")
         out.append("")
 
     ins = insights(s, project_id)

@@ -1,0 +1,45 @@
+"""Критерій гіпотези рахує код: вигадане питання, мала група і суперечність не дають вердикту."""
+from app.modules.prioritization.application.closed import Condition, Formula, Group, Metric, check_formula
+from app.modules.prioritization.application.commands import with_numbers
+
+QUESTIONS = {"Q1": {"type": "single", "text": "", "options": ["колір", "ціна"]}, "Q2": {"type": "likert", "text": ""}}
+ROWS = [{"Q1": "колір", "Q2": "5"}] * 7 + [{"Q1": "ціна", "Q2": "1"}] * 3
+
+
+def formula(qid="Q1", options=("колір",), support=0.4, refute=0.25, **f):
+    left = Metric(measure="share", question_id=qid, options=list(options), **f)
+    return Formula(hypothesis_id="H1", support=Group(logic="all", conditions=[Condition(left=left, op=">=", value=support)]),
+                   refute=Group(logic="all", conditions=[Condition(left=left, op="<", value=refute)]))
+
+
+def test_criterion_is_met():
+    r = check_formula(formula(), ROWS, None, QUESTIONS)
+    assert r["verdict"] == "supported" and "7 з 10" in r["checks"][0]["text"]
+
+
+def test_invented_question_or_option_gives_no_verdict():
+    assert check_formula(formula(qid="Q9"), ROWS, None, QUESTIONS)["verdict"] == "unknown"
+    assert check_formula(formula(options=("запах",)), ROWS, None, QUESTIONS)["verdict"] == "unknown"
+
+
+def test_small_subgroup_gives_no_verdict():
+    r = check_formula(formula(qid="Q2", options=("1",), filter_question_id="Q1", filter_options=["ціна"]), ROWS, None, QUESTIONS)
+    assert r["verdict"] == "unknown" and r["checks"][0]["small"]
+
+
+def test_numbers_outweigh_impression():
+    status, why = with_numbers("supported", "Багато цитат.", {"verdict": "contradicted"})
+    assert status == "contradicted" and "інше" in why
+    assert with_numbers("supported", "", {"verdict": "unknown"})[0] == "not_enough"
+    assert with_numbers("supported", "", None)[0] == "supported"
+
+
+def test_codebook_example_must_be_somebody_words():
+    from app.modules.coding.application.commands import link_examples
+
+    frags = [{"code": "F01-Q2", "text": "До обіду вони сповзають, підтягую.", "speaker_role": "respondent"},
+             {"code": "I01-001", "text": "Чи тиснуть вони?", "speaker_role": "interviewer"}]
+    codes = [{"id": "A", "example": "вони сповзають"}, {"id": "B", "example": "постійно з'їжджають"}, {"id": "C", "example": "Чи тиснуть вони?"}]
+    out = {c["id"]: c for c in link_examples(codes, frags)}
+    assert out["A"]["example_source"] == "F01-Q2"
+    assert out["B"]["example"] == "" and out["C"]["example"] == ""

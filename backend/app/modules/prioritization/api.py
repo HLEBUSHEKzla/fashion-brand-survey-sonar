@@ -2,6 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modules.prioritization.application.closed import closed_digest, closed_summary
 from app.modules.prioritization.application.commands import (
     apply_skeptic,
     apply_wave2,
@@ -14,7 +15,7 @@ from app.modules.prioritization.application.commands import (
 )
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 
-__all__ = ["quotes_of", "build_signals", "compare_hypotheses", "find_refutations", "enrich_signals", "apply_skeptic", "apply_wave2",
+__all__ = ["closed_digest", "closed_summary", "quotes_of", "build_signals", "compare_hypotheses", "find_refutations", "enrich_signals", "apply_skeptic", "apply_wave2",
            "record_behavior", "review_signal", "signal_rows", "signals"]
 
 
@@ -53,6 +54,6 @@ def signals(s: Session, project_id: int) -> dict:
     return {
         "signals": [_out(x) for x in rows],
         "hypotheses": [{"id": h.hypothesis_id, "text": h.text, "status": h.status, "signal_keys": h.signal_keys,
-                        "explanation": h.explanation, **quotes_of(rows, h.signal_keys)} for h in hyps],
+                        "explanation": h.explanation, "numbers": h.numbers, **quotes_of(rows, h.signal_keys)} for h in hyps],
         "levels": {"1": "гіпотеза", "2": "сигнал", "3": "підтверджено", "4": "перевірено поведінкою"},
     }

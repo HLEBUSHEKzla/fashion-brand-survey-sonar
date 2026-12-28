@@ -14,6 +14,7 @@ const TASK_LABELS: Record<string, string> = {
   'coding.selfcheck': 'Самоперевірка спірних кодів',
   'analysis.insights': 'Глибинний шар',
   'prioritization.disconfirm': 'Пошук спростувань',
+  'prioritization.formalize': 'Критерії гіпотез у формули',
   'prioritization.confirm': 'Перевірка спростувань',
   'prioritization.enrich': 'Вага сигналів і відповідність ДНК',
   'strategy.skeptic_questions': 'Питання скептика',

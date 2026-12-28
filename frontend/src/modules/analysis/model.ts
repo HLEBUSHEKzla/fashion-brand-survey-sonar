@@ -150,6 +150,8 @@ export interface Hypothesis {
   explanation?: string
   quotesFor: unknown[]
   quotesAgainst: unknown[]
+  checks: Loose[]
+  notCountable?: string
 }
 
 export function normalizeHypotheses(data: unknown): Hypothesis[] {
@@ -161,6 +163,8 @@ export function normalizeHypotheses(data: unknown): Hypothesis[] {
     explanation: str(h, 'explanation', 'note'),
     quotesFor: arr(h, 'for', 'evidence'),
     quotesAgainst: arr(h, 'against', 'counter_evidence'),
+    checks: arr<Loose>(h.numbers, 'checks'),
+    notCountable: str(h.numbers, 'not_countable'),
   }))
 }
 

@@ -30,6 +30,7 @@ _ADDED_COLUMNS = [
     ("themes", "nmf_threshold", "FLOAT"),
     ("signals", "extra", "JSON"),
     ("signals", "review", "JSON"),
+    ("hypothesis_checks", "numbers", "JSON"),
     ("human_decisions", "own_opinion", "TEXT DEFAULT ''"),
     ("human_decisions", "outcome", "TEXT DEFAULT ''"),
     ("ideas", "status", "VARCHAR(12) DEFAULT 'new'"),

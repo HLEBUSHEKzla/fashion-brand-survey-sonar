@@ -23,6 +23,7 @@ from app.modules.methods.api import (
     top_k_frequency,
     wilson_interval,
 )
+from app.modules.prioritization.application.closed import check_hypotheses
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 from app.modules.projects.api import get_context
 from app.modules.survey_plan.api import biased_questions, get_plan, question_index
@@ -394,6 +395,22 @@ class HypothesesOut(BaseModel):
     checks: list[HypothesisOut]
 
 
+def with_numbers(talk: str, explanation: str, numbers: dict | None) -> tuple[str, str]:
+    """Критерій, записаний до даних, важить більше за враження від розповідей. Розбіжність не ховаємо."""
+    verdict = (numbers or {}).get("verdict", "none")
+    if verdict == "none":
+        return talk, explanation
+    if verdict in ("supported", "contradicted"):
+        if talk in ("supported", "contradicted") and talk != verdict:
+            explanation += " Розповіді кажуть інше, ніж цифри: статус поставлено за критерієм, записаним до збору даних, а розбіжність варто з'ясувати."
+        return verdict, explanation
+    if verdict == "conflict":
+        return "not_enough", explanation + " Виконано умови і підтвердження, і спростування: критерій гіпотези треба уточнити."
+    if verdict == "between":
+        return "not_enough" if talk == "supported" else talk, explanation + " За цифрами не виконано ні умову підтвердження, ні умову спростування."
+    return "not_enough" if talk == "supported" else talk, explanation + " Числовий критерій перевірити не вдалося: замало відповідей у потрібній групі."
+
+
 def compare_hypotheses(s: Session, project_id: int, run_id: int | None = None) -> int:
     """Гіпотези команди з'являються тільки тут, після того як аналіз уже зроблено наосліп."""
     plan = get_plan(s, project_id) or {}
@@ -401,6 +418,7 @@ def compare_hypotheses(s: Session, project_id: int, run_id: int | None = None) -
     sigs = list(s.query(SignalRow).filter(SignalRow.project_id == project_id))
     if not hyps or not sigs:
         return 0
+    numbers = check_hypotheses(s, project_id, run_id)
     data = [{"key": x.key, "claim": x.claim, "level": x.level_label, "respondents": x.n_respondents,
              "respondents_against": len({c["respondent"] for c in x.counter_evidence}), "sample": ((x.extra or {}).get("share") or {}).get("n"),
              "quotes": [e["quote"] for e in x.evidence[:4]], "counter_quotes": [c["quote"] for c in x.counter_evidence[:4]],
@@ -425,10 +443,11 @@ def compare_hypotheses(s: Session, project_id: int, run_id: int | None = None) -
             c.explanation += " Код: тих, хто каже протилежне, не менше, ніж прихильників."
         elif c.status == "contradicted" and not c.signal_keys:
             c.status = "not_enough"
+        c.status, c.explanation = with_numbers(c.status, c.explanation, numbers.get(c.hypothesis_id))
     s.execute(delete(HypothesisCheckRow).where(HypothesisCheckRow.project_id == project_id))
     s.add_all(HypothesisCheckRow(project_id=project_id, hypothesis_id=c.hypothesis_id, text=text.get(c.hypothesis_id, ""),
                                  status=c.status if c.status in ("supported", "contradicted", "not_enough") else "not_enough",
-                                 signal_keys=c.signal_keys, explanation=c.explanation)
+                                 signal_keys=c.signal_keys, explanation=c.explanation, numbers=numbers.get(c.hypothesis_id))
               for c in res.parsed.checks if c.hypothesis_id in text)
     s.commit()
     return len(res.parsed.checks)

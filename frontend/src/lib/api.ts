@@ -198,7 +198,7 @@ export interface DecisionIn {
   own_opinion?: string
 }
 
-type Id = number | string
+export type Id = number | string
 const p = (id: Id) => `/api/projects/${encodeURIComponent(String(id))}`
 
 /* ---------- Ендпоінти ---------- */
@@ -313,6 +313,7 @@ export const api = {
 
   patchFragment: (id: Id, fid: Id, body: { text?: string; speaker_role?: string }) =>
     request<Loose>(`${p(id)}/fragments/${encodeURIComponent(String(fid))}`, { method: 'PATCH', json: body }),
+  closedAnswers: (id: Id) => request<Loose>(`${p(id)}/closed-answers`),
   dataQuality: (id: Id) => request<Loose>(`${p(id)}/data-quality`),
   recordBehavior: (id: Id, sid: Id, body: { kind: string; description: string; n: number; passed: boolean }) =>
     request<Loose>(`${p(id)}/signals/${encodeURIComponent(String(sid))}/behavior`, { method: 'POST', json: body }),

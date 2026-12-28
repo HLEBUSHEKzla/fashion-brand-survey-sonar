@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.modules.identity.api import Role, project_access
-from app.modules.prioritization.api import record_behavior, review_signal, signals
+from app.modules.prioritization.api import closed_summary, record_behavior, review_signal, signals
 from app.shared.db import get_session, utcnow
 
 router = APIRouter(prefix="/api/projects/{project_id}", tags=["prioritization"])
@@ -21,6 +21,11 @@ class BehaviorIn(BaseModel):
     description: str
     n: int
     passed: bool
+
+
+@router.get("/closed-answers")
+def get_closed(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    return closed_summary(s, project_id)
 
 
 @router.get("/signals")

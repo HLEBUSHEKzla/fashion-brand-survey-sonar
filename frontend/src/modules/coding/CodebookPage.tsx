@@ -40,6 +40,7 @@ interface Code {
   family?: string
   origin?: string
   count?: number
+  exampleSource?: string
   kappa?: number
   band?: string
   recode?: boolean
@@ -89,6 +90,7 @@ function normalizeCode(c: Loose, i: number): Code {
     example: str(c, 'example', 'examples') ?? (Array.isArray(pick(c, 'examples')) ? textOf(pick(c, 'examples')) : undefined),
     family: familyOf(c, id),
     origin: str(c, 'origin', 'kind', 'source'),
+    exampleSource: str(c, 'example_source') || undefined,
     count: num(c, 'respondents', 'count', 'frequency', 'n', 'uses'),
     kappa: rel && typeof rel === 'object' ? num(rel, 'kappa') : undefined,
     band: rel && typeof rel === 'object' ? str(rel, 'band') : undefined,
@@ -171,7 +173,11 @@ export function CodebookPage() {
                               <div className="mt-1 flex flex-wrap gap-1">
                                 <Badge variant="muted" className="font-mono">{c.id}</Badge>
                                 {c.origin && <Badge variant="muted">{ORIGIN_LABELS[c.origin] ?? c.origin}</Badge>}
-                                {c.count !== undefined && <Badge variant="outline">{c.count} {plural(c.count, 'людина', 'людини', 'людей')}</Badge>}
+                                {c.count !== undefined ? (
+                                  <Badge variant="outline">{c.count} {plural(c.count, 'людина', 'людини', 'людей')}</Badge>
+                                ) : (
+                                  <Badge variant="outline" title="Скільки людей про це сказали, стане видно після етапу «Кодування»">ще не пораховано</Badge>
+                                )}
                                 {c.kappa !== undefined && (
                                   <Badge variant="outline" className={c.recode ? 'border-destructive/40 text-destructive' : ''} title="Каппа Коена між двома кодувальниками">
                                     κ = {c.kappa.toFixed(2)}{c.band ? ` · ${c.band}` : ''}
@@ -209,6 +215,7 @@ export function CodebookPage() {
                               <div>
                                 <dt className="inline font-medium">Приклад: </dt>
                                 <dd className="inline font-serif italic">«{c.example}»</dd>
+                                {c.exampleSource && <dd className="ml-1 inline font-mono text-xs text-muted-foreground">[{c.exampleSource}]</dd>}
                               </div>
                             )}
                           </dl>

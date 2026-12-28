@@ -177,6 +177,15 @@ _METHODS: tuple[Method, ...] = (
         notes="Індивідуальні корисності (HB-MNL) — поза MVP.",
     ),
     Method(
+        method_id="hypothesis_criteria",
+        name="Критерій гіпотези, записаний до даних",
+        purpose="Модель перекладає критерій у формулу, не бачачи відповідей; частку, інтервал і вердикт рахує код.",
+        source_title="Nosek та ін., 2018, The preregistration revolution; Wilson, 1927",
+        source_url="https://doi.org/10.1073/pnas.1708274114",
+        params={"min_group": 5, "logic": "тризначна логіка Кліні: невідоме не стає вердиктом"},
+        notes="Групи до 5 відповідей не порівнюються — проєктне рішення. Поріг усередині інтервалу Вілсона позначається як хиткий.",
+    ),
+    Method(
         method_id="van_westendorp",
         name="Van Westendorp Price Sensitivity Meter",
         purpose="Межі прийнятної ціни з чотирьох кумулятивних кривих (А11).",

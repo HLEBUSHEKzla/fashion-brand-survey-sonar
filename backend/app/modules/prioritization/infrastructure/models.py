@@ -43,3 +43,4 @@ class HypothesisCheckRow(Base):
     status: Mapped[str] = mapped_column(String(20))  # supported | contradicted | not_enough
     signal_keys: Mapped[list] = mapped_column(JSON, default=list)
     explanation: Mapped[str] = mapped_column(Text)
+    numbers: Mapped[dict | None] = mapped_column(JSON)  # перевірка критерію за закритими питаннями

@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { EVIDENCE_HINTS, EVIDENCE_LABELS, EvidenceBadge, normalizeEvidence, type EvidenceLevel } from '@/components/evidence'
 import { FragmentLink } from '@/components/quote'
 import { Link } from 'react-router-dom'
-import { num, pick, str } from '@/lib/utils'
+import { num, pick, str, type Loose } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { normalizeHypotheses, normalizeSignals, normalizeThemes, type Hypothesis } from './model'
 import { QUADRANTS, QuoteList, SignalCard } from './SignalCard'
@@ -294,11 +294,30 @@ const HYP_STATUS: Record<string, { label: string; cls: string }> = {
   not_enough: { label: 'даних недостатньо', cls: 'bg-muted text-muted-foreground' },
 }
 
+function CriteriaChecks({ checks, rest }: { checks: Loose[]; rest?: string }) {
+  return (
+    <div className="mt-2 rounded-lg bg-muted/40 p-3 text-xs">
+      <p className="mb-1 label-caps text-muted-foreground">Критерій у цифрах</p>
+      <ul className="flex flex-col gap-1">
+        {checks.map((c, i) => (
+          <li key={i}>
+            <span className="text-muted-foreground">{c.side === 'support' ? 'підтвердження: ' : 'спростування: '}</span>
+            {str(c, 'text')} —{' '}
+            <strong>{c.result === true ? 'виконано' : c.result === false ? 'не виконано' : 'замало даних'}</strong>
+            {c.shaky === true && <span className="text-muted-foreground"> · поріг у межах похибки, на більшій вибірці може змінитися</span>}
+          </li>
+        ))}
+      </ul>
+      {rest && <p className="mt-1 text-muted-foreground">Цифрами не перевірити: {rest}</p>}
+    </div>
+  )
+}
+
 function HypothesesBlock({ items }: { items: Hypothesis[] }) {
   return (
     <Section
       title="Гіпотези команди проти даних"
-      description="Гіпотези з плану, зіставлені з сигналами вже після розбору «наосліп». Збіг не означає доведення: дивись на рівень доказовості пов’язаних сигналів."
+      description="Гіпотези з плану, зіставлені з даними вже після розбору «наосліп». Де команда записала числовий критерій, модель перекладає його у формулу, не бачачи відповідей, а вердикт рахує код. Збіг не означає доведення: дивись на рівень доказовості пов’язаних сигналів."
       id="hyp-h"
     >
       <ul className="flex flex-col divide-y divide-border border-y border-border">
@@ -317,6 +336,7 @@ function HypothesesBlock({ items }: { items: Hypothesis[] }) {
               </div>
               <p className="text-sm">{h.text}</p>
               {h.explanation && <p className="text-xs text-muted-foreground">{h.explanation}</p>}
+              {h.checks.length > 0 && <CriteriaChecks checks={h.checks} rest={h.notCountable} />}
               {(h.quotesFor.length > 0 || h.quotesAgainst.length > 0) ? (
                 <div className="mt-2 grid gap-4 md:grid-cols-2">
                   <div>

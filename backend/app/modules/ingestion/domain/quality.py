@@ -43,8 +43,18 @@ def find_duplicates(texts: dict[str, str]) -> dict[str, str]:
     return out
 
 
+def attention_expected(question: dict) -> str | None:
+    """Очікувана відповідь на питання уважності: поле expected або слово в лапках у тексті питання."""
+    m = re.search(r"«([^»]+)»", question.get("text", ""))
+    return question.get("expected") or (m.group(1) if m else None)
+
+
 def respondent_flags(texts: list[str], answers: dict, questions: dict[str, dict]) -> list[dict]:
     flags = []
+    for qid, q in questions.items():
+        want = attention_expected(q) if q.get("method") == "attention_check" else None
+        if want and answers.get(qid) and str(answers[qid]).strip().lower() != want.strip().lower():
+            flags.append({"kind": "attention", "note": f"Питання на уважність ({qid}): треба було «{want}», відповідь «{answers[qid]}»."})
     if len(texts) >= 2:
         short = sum(1 for t in texts if len(_WORD.findall(t)) < SHORT_WORDS)
         if short * 2 >= len(texts):

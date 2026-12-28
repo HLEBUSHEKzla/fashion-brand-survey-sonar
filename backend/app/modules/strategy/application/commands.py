@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.modules.llm.api import ModelRole, get_gateway
-from app.modules.prioritization.api import apply_skeptic, quotes_of, signal_rows
+from app.modules.prioritization.api import apply_skeptic, closed_digest, quotes_of, signal_rows
 from app.modules.projects.api import get_context
 from app.modules.strategy.domain.business import business_card
 from app.modules.strategy.infrastructure.models import AlternativeRow
@@ -124,6 +124,7 @@ def build_alternatives(s: Session, project_id: int, run_id: int | None = None, c
     system, _ = load_prompt("strategy", "strategist")
     user = (f"<brand_dna>\n{ctx.brand_dna}\n</brand_dna>\n"
             f"<signals>\n{json.dumps(data, ensure_ascii=False, indent=1)}\n</signals>\n"
+            + (f"<closed_answers>\n{digest}\n</closed_answers>\n" if (digest := closed_digest(s, project_id)) else "")
             + (f"<competitors>\n{json.dumps(competitors, ensure_ascii=False)}\n</competitors>\n" if competitors else "")
             + "Побудуй три альтернативи позиціонування і поверни їх за схемою.")
     res = get_gateway().run(task="strategy.alternatives", system=system, user=user, schema=AlternativesOut,

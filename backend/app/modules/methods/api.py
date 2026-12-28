@@ -1,5 +1,6 @@
 """Публічний фасад модуля methods. Інші модулі імпортують лише звідси."""
 
+from app.modules.methods.domain.calculators import criteria
 from app.modules.methods.domain.calculators.agreement import (
     cohen_kappa,
     krippendorff_alpha_nominal,
@@ -86,6 +87,7 @@ from app.modules.methods.domain.entities import Method, SourceRef
 from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, list_methods
 
 __all__ = [
+    "criteria",
     # реєстр
     "Method",
     "SourceRef",

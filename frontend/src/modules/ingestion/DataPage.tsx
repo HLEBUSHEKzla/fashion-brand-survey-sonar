@@ -1,3 +1,4 @@
+import { ClosedAnswers } from './ClosedAnswers'
 import { PasteInterviewCard, FragmentEdit, DataQuality } from './DataExtras'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RerunHint } from '@/components/BudgetNote'
@@ -110,6 +111,7 @@ export function DataPage() {
       {rerun && <RerunHint projectId={id} stage={rerun.stage} stageLabel={rerun.label} className="mb-6" />}
 
       <DataQuality projectId={id} refreshKey={resp.data} />
+      <ClosedAnswers projectId={id} refreshKey={resp.data} />
 
       <Section
         title="Респонденти"
