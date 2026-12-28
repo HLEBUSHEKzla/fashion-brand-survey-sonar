@@ -10,6 +10,7 @@
 2. `build_signals`: докази з кодування, протидокази з кодування, тем і пошуку спростувань. Дублікати анкет рахуються як одна людина. Відповіді на навідні питання й питання з припущенням не йдуть у рівень. Якщо рівень вищий за гіпотезу, а обидва кодувальники зійшлися на меншій кількості людей, ніж поріг шуму (не менше 3), і людина не підтвердила коди трьох респондентів, рівень знижується до гіпотези. Тут же рахуються інтервал Вілсона, стійкість топу і довіра за мотивами CERQual.
 3. `enrich_signals`: JTBD, попередній Кано, відповідність ДНК, реакції, пріоритет. ДНК бренду з'являється лише на цьому кроці.
 4. `compare_hypotheses`: гіпотези команди порівнюються з уже зафіксованими сигналами. Код не дає статус «підтримано» без сигналу рівня 2 і вище.
+5. `check_hypotheses` (`closed.py`): якщо команда записала числовий критерій, модель перекладає його у формулу, бачачи лише текст гіпотези й питання, але не відповіді. Частки, інтервали й вердикт рахує код. Критерій важить більше за враження від розповідей, розбіжність пишеться в пояснення. Група до 5 відповідей вердикту не дає.
 
 Стійкість топу: `k = min(5, max(1, тем // 2))`, сигнал із топу, який лишається в ньому менш ніж у 80% бутстреп-вибірок, позначається `top_k_fragile` (проєктне рішення).
 
@@ -20,13 +21,14 @@
 ## Сутності
 
 - `signals` (`SignalRow`): `id`, `project_id`, `key`, `theme_key`, `title`, `claim`, `level`, `level_label`, `reasons`, `n_respondents`, `source_types`, `counter_share`, `evidence`, `counter_evidence`, `fragility`, `top_k_fragile`, `nmf_supported`, `skeptic`, `unknowns`, `extra` (частка з інтервалом, перевірка спростувань, чутливість, довіра, пріоритет, JTBD, Кано, ДНК, друга хвиля, поведінка), `review`.
-- `hypothesis_checks` (`HypothesisCheckRow`): `id`, `project_id`, `hypothesis_id`, `text`, `status` (supported, contradicted, not_enough), `signal_keys`, `explanation`.
+- `hypothesis_checks` (`HypothesisCheckRow`): `id`, `project_id`, `hypothesis_id`, `text`, `status` (supported, contradicted, not_enough), `signal_keys`, `explanation`, `numbers` (перевірені умови критерію).
 
 ## Публічний API (`api.py`)
 
 - `find_refutations(s, project_id, run_id=None) -> dict`
 - `build_signals(s, project_id, refutations=None) -> int`
 - `apply_skeptic(s, signal_id, verdict)`, `enrich_signals`, `compare_hypotheses`
+- `closed_summary(s, project_id)`, `closed_digest`: розподіли закритих питань без неуважних і повторних анкет
 - `apply_wave2(s, project_id, findings)`, `record_behavior`, `review_signal`
 - `signal_rows(s, project_id, min_level=1, include_rejected=False)`, `signals(s, project_id)`, `quotes_of(rows, keys, per_signal=3)`
 

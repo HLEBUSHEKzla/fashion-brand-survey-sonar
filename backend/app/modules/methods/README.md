@@ -38,6 +38,7 @@
 | `kano` | А8 | [Berger та ін., 1993](https://www.walden-family.com/public/cqm-journal/2-4-Whole-Issue.pdf) | частка Q+R ≥ 0,20 → перегляд (проєктне рішення) |
 | `opportunity_odi` | А9 | [Strategyn](https://strategyn.com/quantify-your-customers-unmet-needs); Ulwick 2005 | top-two-box × 10; варіант з max (звірити) |
 | `maxdiff_counts` | А10 | [Sawtooth](https://sawtoothsoftware.com/help/discover/analysis/maxdiff/maxdiff-scores) | бал −100..100 |
+| `hypothesis_criteria` | — | [Nosek та ін., 2018](https://doi.org/10.1073/pnas.1708274114) | критерій гіпотези, перевірений кодом, тризначна логіка |
 | `van_westendorp` | А11 | [PSM](https://en.wikipedia.org/wiki/Van_Westendorp%27s_Price_Sensitivity_Meter) | PMC, PME, OPP, IPP |
 | `semantic_differential` | А12 | [Osgood та ін., 1957](https://en.wikipedia.org/wiki/Semantic_differential) | однакові пари й шкала |
 | `hybrid_rrf` | А13 | [Cormack та ін., 2009](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf) | k = 60, після MVP |
