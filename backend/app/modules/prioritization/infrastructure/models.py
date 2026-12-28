@@ -26,6 +26,9 @@ class SignalRow(Base):
     nmf_supported: Mapped[bool] = mapped_column(Boolean, default=False)
     skeptic: Mapped[dict] = mapped_column(JSON, default=dict)           # {verdict, questions, alternatives, summary}
     unknowns: Mapped[str] = mapped_column(Text, default="")
+    # частка з інтервалом, пріоритет, JTBD, попередній Кано, відповідність ДНК, реакції, друга хвиля, поведінка
+    extra: Mapped[dict | None] = mapped_column(JSON, default=dict)
+    review: Mapped[dict | None] = mapped_column(JSON, default=dict)  # рішення людини щодо сигналу
 
 
 class HypothesisCheckRow(Base):
