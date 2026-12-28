@@ -39,6 +39,14 @@ function withLinks(text: string): ReactNode[] {
   return out
 }
 
+/** Модель виділяє підзаголовки зірочками, а пункти починає з дефіса. */
+function formatted(text: string): ReactNode[] {
+  return text
+    .replace(/^- /gm, '• ')
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}>{withLinks(part)}</strong> : <Fragment key={i}>{withLinks(part)}</Fragment>))
+}
+
 function normalizeTurn(t: Loose): Turn {
   const answer = str(t, 'answer', 'response', 'text', 'content') ?? ''
   const insuff = pick(t, 'insufficient_evidence', 'insufficient_data', 'insufficient', 'not_enough_data')
@@ -129,7 +137,7 @@ export function ChatPage() {
                   Даних недостатньо для впевненої відповіді
                 </p>
               )}
-              <div className="whitespace-pre-wrap leading-relaxed">{withLinks(t.answer)}</div>
+              <div className="whitespace-pre-wrap leading-relaxed">{formatted(t.answer)}</div>
               {t.unsupported.length > 0 && (
                 <div className="mt-6">
                   <p className="mb-3 font-bold">Твердження без підтвердження в даних:</p>
