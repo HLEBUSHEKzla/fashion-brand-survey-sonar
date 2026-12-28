@@ -4,21 +4,22 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select
 
 from app.modules.analysis.http.router import router as analysis_router
 from app.modules.coding.http.router import router as coding_router
 from app.modules.competitors.http.router import router as competitors_router
 from app.modules.identity.api import Role, create_user, grant
-from app.modules.identity.http.router import router as auth_router
+from app.modules.identity.http.router import members_router, router as auth_router
 from app.modules.ideas.http.router import router as ideas_router
 from app.modules.ingestion.http.router import router as ingestion_router
 from app.modules.knowledge.http.router import router as knowledge_router
+from app.modules.llm.api import BudgetExceeded, LLMOutputError, LLMUnavailable
 from app.modules.llm.http.router import router as llm_router
+from app.modules.methods.http.router import router as methods_router
 from app.modules.orchestration.http.router import router as orchestration_router
 from app.modules.prioritization.http.router import router as prioritization_router
 from app.modules.projects.api import create_project
@@ -33,6 +34,7 @@ from app.modules.survey_plan.http.router import router as plan_router
 from app.shared.config import ROOT_DIR, get_settings
 from app.models_registry import init_db
 from app.shared.db import SessionLocal
+from app.shared.ratelimit import rate_limit
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sonar")
@@ -56,6 +58,9 @@ def seed_demo_users() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    st = get_settings()
+    if st.jwt_secret == "change-me" and not st.database_url.startswith("sqlite"):
+        raise RuntimeError("Задайте JWT_SECRET: зі стандартним значенням токени може підробити будь-хто")
     init_db()
     seed_demo_users()
     yield
@@ -66,9 +71,26 @@ app = FastAPI(title="Сонар", version="0.1.0", lifespan=lifespan,
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins.split(","), allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
+app.middleware("http")(rate_limit)
+
+
+# Однакові відповіді на помилки моделі для всіх модулів
+@app.exception_handler(BudgetExceeded)
+async def on_budget(_, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=402)
+
+
+@app.exception_handler(LLMOutputError)
+@app.exception_handler(LLMUnavailable)
+async def on_model_error(_, exc):
+    log.warning("Модель: %s", exc)
+    return JSONResponse({"detail": f"Модель не відповіла як слід, спробуйте ще раз. {exc}"}, status_code=502)
+
+
 for r in (auth_router, projects_router, plan_router, ingestion_router, coding_router, analysis_router,
           prioritization_router, strategy_router, quant_router, search_router, knowledge_router, ideas_router,
-          competitors_router, research_router, orchestration_router, reporting_router, llm_router):
+          competitors_router, research_router, orchestration_router, reporting_router, llm_router,
+          methods_router, members_router):
     app.include_router(r)
 
 
@@ -79,10 +101,25 @@ def health():
 
 # Зібраний фронтенд роздається тим самим сервером
 DIST = ROOT_DIR / "frontend" / "dist"
-if DIST.exists():
-    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str):
-        f = DIST / path
-        return FileResponse(f if path and f.is_file() else DIST / "index.html")
+
+def safe_static(root: Path, path: str) -> Path | None:
+    """Файл усередині root або None. Шлях із «..» не може вивести за межі зібраного фронтенду."""
+    base = root.resolve()
+    target = (base / path).resolve()
+    return target if path and target.is_relative_to(base) and target.is_file() else None
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith("api/"):
+        raise HTTPException(404, "Такого методу API немає")
+    file = safe_static(DIST, path)
+    if file:
+        # у файлів збірки хеш в імені, тож їх можна кешувати назавжди
+        cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+        return FileResponse(file, headers={"Cache-Control": cache})
+    if path.startswith("assets/") or not (DIST / "index.html").is_file():
+        raise HTTPException(404, "Файл не знайдено")
+    # index.html не кешується: інакше стара вкладка просить файли попередньої збірки
+    return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})

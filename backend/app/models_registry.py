@@ -19,6 +19,32 @@ from app.shared import events as _events  # noqa: F401
 from app.shared.db import Base, engine  # noqa: E402
 
 
+# Колонки, додані після першого релізу схеми. Поки немає Alembic, додаємо їх при старті.
+_ADDED_COLUMNS = [
+    ("pipeline_runs", "generation", "INTEGER DEFAULT 1"),
+    ("audit_findings", "status", "VARCHAR(12) DEFAULT 'open'"),
+    ("audit_findings", "resolution", "TEXT DEFAULT ''"),
+    ("code_assignments", "review", "VARCHAR(12) DEFAULT ''"),
+    ("code_assignments", "confidence", "FLOAT DEFAULT 1"),
+    ("themes", "nmf_threshold", "FLOAT"),
+    ("signals", "extra", "JSON"),
+    ("signals", "review", "JSON"),
+    ("human_decisions", "own_opinion", "TEXT DEFAULT ''"),
+    ("human_decisions", "outcome", "TEXT DEFAULT ''"),
+    ("ideas", "status", "VARCHAR(12) DEFAULT 'new'"),
+    ("ideas", "test_threshold", "TEXT DEFAULT ''"),
+    ("ideas", "test_result", "TEXT DEFAULT ''"),
+    ("kb_documents", "kind", "VARCHAR(12) DEFAULT 'internal'"),
+]
+
+
 def init_db() -> None:
     """Створює таблиці всіх модулів. Міграції Alembic додаються, коли схема стабілізується."""
+    from sqlalchemy import inspect, text
+
     Base.metadata.create_all(engine)
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, column, ddl in _ADDED_COLUMNS:
+            if column not in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))

@@ -34,8 +34,13 @@ class Settings(BaseSettings):
     # fake — записані відповіді без звернень до API (тести, CI)
     llm_mode: str = "live"
 
+    # запитів за хвилину з однієї адреси: вхід і дії, що викликають модель
+    rate_login: int = 10
+    rate_paid: int = 30
+
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     seed_file: str = str(ROOT_DIR / "backend" / "seed" / "demo_users.json")
+    checkpoint_path: str = str(ROOT_DIR / "checkpoints.db")  # чекпойнти графа LangGraph
 
 
 @lru_cache
