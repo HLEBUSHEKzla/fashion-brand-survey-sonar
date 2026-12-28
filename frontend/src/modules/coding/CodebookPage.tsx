@@ -66,6 +66,7 @@ const FAMILY_LABELS: Record<string, string> = {
 const ORIGIN_LABELS: Record<string, string> = {
   model: 'запропоновано моделлю',
   human: 'додано людиною',
+  found: 'знайдено під час кодування',
   deductive: 'дедуктивний',
   inductive: 'індуктивний',
   seed: 'з кодбука-шаблону',

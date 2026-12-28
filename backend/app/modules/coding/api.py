@@ -13,8 +13,9 @@ from app.modules.coding.application.commands import (
     review_coding,
     save_gold,
 )
+from app.modules.coding.application.widen import widen_codebook
 from app.modules.coding.application.queries import assignments, code_respondent_counts, codebook, codings, gold, new_code_notes
 
-__all__ = ["new_code_notes", "add_code", "delete_code", "add_coding", "review_coding", "save_gold", "gold",
+__all__ = ["widen_codebook", "new_code_notes", "add_code", "delete_code", "add_coding", "review_coding", "save_gold", "gold",
            "build_codebook", "approve_codebook", "edit_code", "code_all", "reliability", "current_codebook",
            "codebook_xml", "codebook", "codings", "assignments", "code_respondent_counts"]

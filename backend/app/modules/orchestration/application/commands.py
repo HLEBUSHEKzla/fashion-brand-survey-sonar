@@ -14,7 +14,7 @@ from sqlalchemy import JSON, DateTime, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.modules.analysis.api import build_insights, build_themes
-from app.modules.coding.api import approve_codebook, build_codebook, code_all, reliability
+from app.modules.coding.api import approve_codebook, build_codebook, code_all, reliability, widen_codebook
 from app.modules.competitors.api import listing as competitor_listing
 from app.modules.ingestion.api import corpus_documents, fragments, respondents
 from app.modules.llm.api import BudgetExceeded, documents_block, get_gateway
@@ -108,7 +108,7 @@ STAGES: list[Stage] = [
     Stage("audit", "Етап 0: аудит плану", lambda s, p, r: {"findings": run_audit(s, p, r)}),
     Stage("ingest", "Дані й знеособлення", _ingest_check, gate="data"),
     Stage("codebook", "Чернетка кодбука", lambda s, p, r: {"codes": len(build_codebook(s, p, r).codes)}, gate="codebook"),
-    Stage("coding", "Кодування і перевірка цитат", lambda s, p, r: code_all(s, p, r)),
+    Stage("coding", "Кодування і перевірка цитат", lambda s, p, r: {**code_all(s, p, r), "widened": widen_codebook(s, p, r)}),
     Stage("reliability", "Надійність кодування", lambda s, p, r: reliability(s, p, r)),
     Stage("themes", "Теми, спростування, сигнали", _themes_and_signals),
     Stage("insights", "Глибинний шар", lambda s, p, r: build_insights(s, p, r)),

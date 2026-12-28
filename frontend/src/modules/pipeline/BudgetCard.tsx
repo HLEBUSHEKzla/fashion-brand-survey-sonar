@@ -11,6 +11,8 @@ const TASK_LABELS: Record<string, string> = {
   'coding.code': 'Кодування фрагментів',
   'coding.codebook': 'Чернетка кодбука',
   'coding.reliability': 'Надійність кодування',
+  'coding.merge': 'Нові думки, зведені в коди',
+  'coding.collect': 'Пошук за новими кодами',
   'coding.selfcheck': 'Самоперевірка спірних кодів',
   'analysis.insights': 'Глибинний шар',
   'prioritization.disconfirm': 'Пошук спростувань',

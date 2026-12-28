@@ -310,7 +310,7 @@ def offline_llm() -> FakeLLM:
         "analysis.themes": _themes, "prioritization.hypotheses": _hypotheses, "strategy.skeptic": _skeptic,
         "strategy.counterarguments": _skeptic, "strategy.alternatives": _alternatives, "quant.questionnaire": _questionnaire,
         "search.chat": _chat, "knowledge.check": _kb_check, "ideas.assess": _idea, "competitors.profile": _competitor,
-        "research.web": _research, "prioritization.disconfirm": _disconfirm, "prioritization.confirm": _confirm, "prioritization.formalize": lambda messages, system: {"items": []}, "prioritization.enrich": _enrich,
+        "research.web": _research, "prioritization.disconfirm": _disconfirm, "prioritization.confirm": _confirm, "coding.merge": lambda messages, system: {"codes": []}, "prioritization.formalize": lambda messages, system: {"items": []}, "prioritization.enrich": _enrich,
         "strategy.skeptic_questions": _questions, "strategy.skeptic_answers": _answers, "analysis.insights": _insights,
         "quant.pilot": _pilot, "coding.selfcheck": _selfcheck, "search.verify": _verify,
     }, usage=Usage(0, 0))
