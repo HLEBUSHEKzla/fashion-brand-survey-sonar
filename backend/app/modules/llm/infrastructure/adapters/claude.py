@@ -2,7 +2,7 @@
 import anthropic
 from pydantic import BaseModel
 
-from app.modules.llm.domain.entities import LLMOutputError, LLMResult, LLMUnavailable, Usage
+from app.modules.llm.domain.entities import LLMResult, LLMUnavailable, Usage
 
 # Якщо модель відмовить через класифікатор безпеки, запит виконає резервна модель
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -28,17 +28,11 @@ class ClaudeAdapter:
         if tools:
             kwargs["tools"] = tools
         if schema is not None:
-            try:
-                resp = self._client.beta.messages.parse(output_format=schema, **kwargs)
-            except ValueError as exc:  # обрізаний JSON
-                raise LLMOutputError(f"{task}: не вдалося розібрати JSON: {exc}") from exc
-            except anthropic.APIError as exc:
-                raise LLMUnavailable(f"Claude API: {type(exc).__name__}") from exc
-        else:
-            try:
-                resp = self._client.beta.messages.create(**kwargs)
-            except anthropic.APIError as exc:
-                raise LLMUnavailable(f"Claude API: {type(exc).__name__}") from exc
+            kwargs["output_config"]["format"] = {"type": "json_schema", "schema": anthropic.transform_schema(schema)}
+        try:
+            resp = self._client.beta.messages.create(**kwargs)
+        except anthropic.APIError as exc:
+            raise LLMUnavailable(f"Claude API: {type(exc).__name__}") from exc
 
         u = resp.usage
         usage = Usage(
@@ -48,5 +42,10 @@ class ClaudeAdapter:
             cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
         )
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
-        parsed = getattr(resp, "parsed_output", None) if schema is not None else None
+        parsed = None
+        if schema is not None and resp.stop_reason == "end_turn":
+            try:
+                parsed = schema.model_validate_json(text)
+            except ValueError:
+                parsed = None  # шлюз запише витрати і повторить один раз
         return LLMResult(parsed=parsed, text=text, usage=usage, model=resp.model, stop_reason=resp.stop_reason or "")

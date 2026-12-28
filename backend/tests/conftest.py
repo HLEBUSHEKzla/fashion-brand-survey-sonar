@@ -19,9 +19,12 @@ os.environ["RATE_PAID"] = "1000"
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+from app.models_registry import init_db  # noqa: E402
 from app.modules.identity.api import Role, create_user, grant  # noqa: E402
 from app.modules.projects.api import create_project  # noqa: E402
 from app.shared.db import SessionLocal  # noqa: E402
+
+init_db()  # щоб кожен файл тестів працював і окремо
 
 # conftest може імпортуватись двічі (як conftest і як tests.conftest), тому пароль тримаємо в оточенні
 PASSWORD = os.environ.setdefault("SONAR_TEST_PASSWORD", secrets.token_urlsafe(12))

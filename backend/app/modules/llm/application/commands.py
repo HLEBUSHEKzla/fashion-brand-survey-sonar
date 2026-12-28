@@ -114,11 +114,14 @@ class LLMGateway:
                 self._record(None, task=task, model=model, effort=effort, project_id=project_id, run_id=run_id, status="parse_error")
                 continue
             ok = result.stop_reason in ("end_turn", "stop_sequence") and (schema is None or result.parsed is not None)
+            invalid = result.stop_reason == "end_turn"  # відповідь повна, але схемі не відповідає
             self._record(result, task=task, model=model, effort=effort, project_id=project_id, run_id=run_id,
-                         status="ok" if ok else result.stop_reason)
+                         status="ok" if ok else "parse_error" if invalid else result.stop_reason)
             if ok:
                 return result
             last_error = f"stop_reason={result.stop_reason}"
             if result.stop_reason == "refusal":
                 break
+            if result.stop_reason == "max_tokens":
+                max_tokens = min(max_tokens * 2, 64000)  # повтор з тією самою межею обірвався б так само
         raise LLMOutputError(f"{task}: модель не дала коректної відповіді ({last_error})")

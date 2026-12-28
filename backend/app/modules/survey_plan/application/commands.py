@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -8,6 +9,9 @@ from app.modules.llm.api import get_gateway
 from app.modules.survey_plan.domain.services import Finding, structural_findings
 from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
 from app.shared.prompts import load_prompt
+
+
+AUDIT_BATCH = 12
 
 
 class WordingIssue(BaseModel):
@@ -74,15 +78,20 @@ def run_audit(s: Session, project_id: int, run_id: int | None = None) -> int:
     findings: list[Finding] = structural_findings(plan)
 
     system, version = load_prompt("survey_plan", "auditor")
-    questions = [{k: q.get(k) for k in ("id", "text", "type", "options", "block")} for q in plan.get("questions", [])]
-    user = (
-        f"<plan>\n{json.dumps(questions, ensure_ascii=False, indent=1)}\n</plan>\n"
-        "Перевір кожне питання за QAS-99 і поверни знайдені дефекти за схемою."
-    )
-    res = get_gateway().run(task="survey_plan.audit", system=system, user=user, schema=AuditOut,
-                            effort="medium", max_tokens=12000, project_id=project_id, run_id=run_id)
+    questions = [{k: q.get(k) for k in ("id", "text", "type", "options", "scale", "unit", "block") if q.get(k)} for q in plan.get("questions", [])]
+
+    def check(start: int) -> list[WordingIssue]:
+        # велика анкета не вміщується в одну відповідь моделі, тому частинами; попереднє питання — для контексту
+        before = f"<previous_question>\n{questions[start - 1]['text']}\n</previous_question>\n" if start else ""
+        user = (f"{before}<plan>\n{json.dumps(questions[start:start + AUDIT_BATCH], ensure_ascii=False, indent=1)}\n</plan>\n"
+                "Перевір кожне питання за QAS-99 і поверни знайдені дефекти за схемою.")
+        return get_gateway().run(task="survey_plan.audit", system=system, user=user, schema=AuditOut,
+                                 effort="medium", max_tokens=12000, project_id=project_id, run_id=run_id).parsed.issues
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        issues = [i for part in pool.map(check, range(0, len(questions), AUDIT_BATCH)) for i in part]
     known = {q["id"]: q["text"] for q in plan.get("questions", [])}
-    for i in res.parsed.issues:
+    for i in issues:
         # цитата має реально бути в питанні, інакше знахідка відкидається
         if i.question_id in known and i.quote.strip(" «»\"") in known[i.question_id]:
             findings.append(Finding("wording", i.severity if i.severity in ("high", "medium", "low") else "low",
