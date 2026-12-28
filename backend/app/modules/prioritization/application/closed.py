@@ -203,7 +203,8 @@ def formalize(s: Session, project_id: int, run_id: int | None = None) -> dict[st
     if not questions or not plan.get("hypotheses"):
         return {}
     system, _ = load_prompt("prioritization", "formalize")
-    user = (f"<questions>\n{json.dumps(questions, ensure_ascii=False, indent=1)}\n</questions>\n"
+    user = (f"<goals>\n{json.dumps(plan.get('goals', []), ensure_ascii=False, indent=1)}\n</goals>\n"
+            f"<questions>\n{json.dumps(questions, ensure_ascii=False, indent=1)}\n</questions>\n"
             f"<hypotheses>\n{json.dumps(plan['hypotheses'], ensure_ascii=False, indent=1)}\n</hypotheses>\nПереклади критерії за схемою.")
     res = get_gateway().run(task="prioritization.formalize", system=system, user=user, schema=FormalizeOut, effort="medium",
                             max_tokens=16000, project_id=project_id, run_id=run_id)

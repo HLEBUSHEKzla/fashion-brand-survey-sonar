@@ -407,7 +407,9 @@ def with_numbers(talk: str, explanation: str, numbers: dict | None) -> tuple[str
         return "not_enough", explanation + " Виконано умови і підтвердження, і спростування: критерій гіпотези треба уточнити."
     if verdict == "between":
         return "not_enough" if talk == "supported" else talk, explanation + " За цифрами не виконано ні умову підтвердження, ні умову спростування."
-    return "not_enough" if talk == "supported" else talk, explanation + " Числовий критерій перевірити не вдалося: замало відповідей у потрібній групі."
+    few = any(c.get("small") for c in (numbers or {}).get("checks", []))
+    why = "замало відповідей у потрібній групі" if few else "цифри покривають лише частину критерію, решта залежить від розповідей"
+    return "not_enough" if talk == "supported" else talk, f"{explanation} За цифрами вердикту немає: {why}."
 
 
 def compare_hypotheses(s: Session, project_id: int, run_id: int | None = None) -> int:

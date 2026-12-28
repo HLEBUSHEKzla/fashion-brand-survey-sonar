@@ -58,3 +58,24 @@ def test_groups_are_compared_only_by_planned_question(monkeypatch):
     same = [{"Q1": "так" if i % 2 else "ні", "Q2": "колір" if i % 4 < 2 else "ціна", "Q3": "3"} for i in range(16)]
     monkeypatch.setattr(c, "_forms", lambda s, pid: (same, [], questions))
     assert c.group_contrasts(None, 1, "Q1")["differences"] == []
+
+
+def test_reason_for_no_verdict_is_honest():
+    few = with_numbers("not_enough", "", {"verdict": "unknown", "checks": [{"small": True}]})[1]
+    partly = with_numbers("not_enough", "", {"verdict": "unknown", "checks": [{"small": False}]})[1]
+    assert "замало відповідей" in few and "замало" not in partly and "частину критерію" in partly
+
+
+def test_criteria_are_translated_with_goals_at_hand(monkeypatch):
+    """Групу «домашні візерунки» команда розписує в цілях, а не в самій гіпотезі."""
+    from types import SimpleNamespace
+
+    from app.modules.prioritization.application import closed as c
+
+    seen = {}
+    plan = {"goals": [{"id": "G1", "text": "горошок, клітинка"}], "hypotheses": [{"id": "H1", "text": "домашні візерунки"}],
+            "questions": [{"id": "Q1", "type": "multi", "text": "які", "options": ["горошок", "клітинка"]}]}
+    monkeypatch.setattr(c, "get_plan", lambda s, pid: plan)
+    monkeypatch.setattr(c, "get_gateway", lambda: SimpleNamespace(run=lambda **kw: seen.update(kw) or SimpleNamespace(parsed=c.FormalizeOut(items=[]))))
+    c.formalize(None, 1)
+    assert "горошок, клітинка" in seen["user"].split("<questions>")[0]
