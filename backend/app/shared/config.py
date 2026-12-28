@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # fake — записані відповіді без звернень до API (тести, CI)
     llm_mode: str = "live"
 
+    # трасування в LangSmith: лише токени, ціна і статуси, без текстів
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "sonar"
+
     # запитів за хвилину з однієї адреси: вхід і дії, що викликають модель
     rate_login: int = 10
     rate_paid: int = 30

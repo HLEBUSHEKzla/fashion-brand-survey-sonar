@@ -11,6 +11,7 @@ from app.modules.llm.application.ports import LLMPort
 from app.modules.llm.domain.entities import BudgetExceeded, LLMOutputError, LLMResult, ModelRole
 from app.modules.llm.infrastructure.models import LLMCallRow
 from app.modules.llm.infrastructure.repositories import LLMCallRepository
+from app.modules.llm.infrastructure.tracing import configure, llm_trace
 from app.shared.config import Settings
 from app.shared.db import SessionLocal
 
@@ -38,6 +39,7 @@ class LLMGateway:
     def __init__(self, port: LLMPort, settings: Settings):
         self.port = port
         self.settings = settings
+        self.traced = configure(settings)
 
     def _model(self, role: ModelRole) -> str:
         return self.settings.model_skeptic if role == ModelRole.SKEPTIC else self.settings.model_main
@@ -105,10 +107,13 @@ class LLMGateway:
         last_error = ""
         for attempt in range(2):
             try:
-                result = self.port.complete(
-                    model=model, system=system_blocks, messages=messages, schema=schema,
-                    effort=effort, max_tokens=max_tokens, task=task, tools=tools,
-                )
+                with llm_trace(self.traced, task=task, model=model, effort=effort, project_id=project_id, run_id=run_id) as report:
+                    result = self.port.complete(
+                        model=model, system=system_blocks, messages=messages, schema=schema,
+                        effort=effort, max_tokens=max_tokens, task=task, tools=tools,
+                    )
+                    report(input_tokens=result.usage.input_tokens, output_tokens=result.usage.output_tokens,
+                           cost_usd=round(result.usage.cost_usd(model), 5), stop_reason=result.stop_reason)
             except LLMOutputError as exc:
                 last_error = str(exc)
                 self._record(None, task=task, model=model, effort=effort, project_id=project_id, run_id=run_id, status="parse_error")

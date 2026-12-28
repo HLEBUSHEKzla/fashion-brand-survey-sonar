@@ -13,6 +13,7 @@ os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 os.environ["SEED_FILE"] = str(_tmp / "no_seed.json")
 os.environ["CHECKPOINT_PATH"] = str(_tmp / "checkpoints.db")
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["RATE_LOGIN"] = "1000"
 os.environ["RATE_PAID"] = "1000"
 
