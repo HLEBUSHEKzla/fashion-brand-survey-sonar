@@ -149,3 +149,26 @@ def test_refutation_needs_second_reader(monkeypatch):
     found = {"S1": [{"fragment": "F1", "quote": "Нормально сидять"}, {"fragment": "F2", "quote": "Нормально"}], "S2": []}
     out = c.confirm_refutations(found, {"S1": "сповзають", "S2": "тиснуть"}, {"F1": frag, "F2": frag}, 1, None)
     assert [r["fragment"] for r in out["S1"]] == ["F1"] and out["S2"] == []
+
+
+def test_idea_uses_direct_words(client, own, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.modules.ideas.application import commands as c
+
+    frags = {"T07-013": {"respondent": "T07", "text": "Я вплітаю гумку зверху, бо інакше на стрибках вони їдуть."}}
+    seen = {}
+
+    def run(**kw):
+        seen.update(kw)
+        return SimpleNamespace(parsed=c.AssessmentOut(
+            said_for=[{"fragment_id": "T07-013", "quote": "Я вплітаю гумку зверху"}, {"fragment_id": "T07-013", "quote": "куплю десять пар"},
+                      {"fragment_id": "X-1", "quote": "Я вплітаю гумку зверху"}],
+            supporting_signals=["S99"], contradicting_signals=[], data_says="", dna_fit="", competitor_note="", pre_mortem=[], cheapest_test="", unknowns=""))
+
+    monkeypatch.setattr(c, "corpus_context", lambda s, pid: ("корпус", frags))
+    monkeypatch.setattr(c, "get_gateway", lambda: SimpleNamespace(run=run))
+    idea = client.post(own["url"] + "/ideas", headers=own["h"], json={"title": "Гетри", "description": "з гумкою"}).json()["id"]
+    a = client.post(f"{own['url']}/ideas/{idea}/assess", headers=own["h"]).json()["assessment"]
+    assert seen["cached_context"] == "корпус"
+    assert [q["respondent"] for q in a["said_for"]] == ["T07"] and a["supporting_signals"] == []

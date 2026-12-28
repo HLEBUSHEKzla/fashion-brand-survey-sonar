@@ -9,8 +9,10 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.modules.competitors.api import listing as competitors
 from app.modules.knowledge.api import context_text
 from app.modules.llm.api import get_gateway
+from app.modules.methods.api import is_verbatim
 from app.modules.prioritization.api import quotes_of, signal_rows
 from app.modules.projects.api import get_context
+from app.modules.search.api import corpus_context
 from app.shared.db import Base, utcnow
 from app.shared.prompts import load_prompt
 
@@ -30,7 +32,14 @@ class IdeaRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Said(BaseModel):
+    fragment_id: str
+    quote: str = Field(description="дослівна цитата з фрагмента")
+
+
 class AssessmentOut(BaseModel):
+    said_for: list[Said] = Field(default=[], description="що люди самі кажуть на користь ідеї чи її головного припущення")
+    said_against: list[Said] = Field(default=[], description="що люди самі кажуть проти")
     supporting_signals: list[str]
     contradicting_signals: list[str]
     data_says: str = Field(description="що кажуть дані, з рівнем доказовості")
@@ -59,6 +68,8 @@ def assess(s: Session, project_id: int, idea_id: int) -> dict:
              "skeptic": (x.skeptic or {}).get("verdict")} for x in rows]
     comps = [{"name": c["name"], "tier": c["tier_label"], "positioning": c["profile"].get("positioning", c["notes"])}
              for c in competitors(s, project_id)]
+    # тема могла не дорости до сигналу, а хтось один уже робить таку річ сам, тому потрібні й самі відповіді
+    corpus, by_code = corpus_context(s, project_id)
     system, _ = load_prompt("ideas", "assessor")
     user = (f"<brand_dna>\n{ctx.brand_dna[:4000]}\n</brand_dna>\n"
             f"<signals>\n{json.dumps(sigs, ensure_ascii=False, indent=1)}\n</signals>\n"
@@ -67,13 +78,16 @@ def assess(s: Session, project_id: int, idea_id: int) -> dict:
             f"<idea title=\"{idea.title}\">\n{idea.description}\n</idea>\n"
             "Оціни ідею за схемою.")
     res = get_gateway().run(task="ideas.assess", system=system, user=user, schema=AssessmentOut, effort="low",
-                            max_tokens=8000, project_id=project_id)
+                            max_tokens=12000, cached_context=corpus if by_code else None, project_id=project_id)
     valid = {x["key"] for x in sigs}
     a = res.parsed.model_dump()
     a["supporting_signals"] = [k for k in a["supporting_signals"] if k in valid]
     a["contradicting_signals"] = [k for k in a["contradicting_signals"] if k in valid]
     # походження оцінки: цитати респондентів, а не лише ключі сигналів
     a["quotes"] = {"for": quotes_of(rows, a["supporting_signals"])["for"], "against": quotes_of(rows, a["contradicting_signals"])["for"]}
+    for side in ("said_for", "said_against"):
+        a[side] = [{"fragment": q["fragment_id"], "respondent": by_code[q["fragment_id"]]["respondent"], "quote": q["quote"]} for q in a[side]
+                   if q["fragment_id"] in by_code and is_verbatim(q["quote"], by_code[q["fragment_id"]]["text"], case_sensitive=False)]
     idea.assessment = a
     s.commit()
     return out(idea)
