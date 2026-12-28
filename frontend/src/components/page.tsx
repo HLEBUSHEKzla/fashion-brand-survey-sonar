@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTitle } from '@/lib/title'
 import { lowerFirst } from '@/lib/utils'
 
 /** Заголовок-думка: слово між *зірочками* стає курсивом у кольорі акценту. */
@@ -22,6 +23,7 @@ export function PageHeader({
   method?: ReactNode
   actions?: ReactNode
 }) {
+  useTitle(label)
   return (
     <header className="mb-16 flex flex-col gap-6">
       <div>

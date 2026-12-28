@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useUnsaved } from '@/lib/useUnsaved'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
@@ -83,8 +84,8 @@ function toRaw(p: Plan): Loose {
     hypotheses: p.hypotheses.filter((h) => h.text.trim()),
     sample_plan: {
       ...p.sample.rest,
-      target_segments: p.sample.target_segments.filter(Boolean),
-      recruitment_channels: p.sample.recruitment_channels.filter(Boolean),
+      target_segments: clean(p.sample.target_segments),
+      recruitment_channels: clean(p.sample.recruitment_channels),
       planned_forms: n(p.sample.planned_forms),
       planned_interviews: n(p.sample.planned_interviews),
       age_restriction: p.sample.age_restriction || undefined,
@@ -92,7 +93,7 @@ function toRaw(p: Plan): Loose {
     },
     questions: p.questions
       .filter((q) => q.text.trim())
-      .map((q) => ({ ...q.rest, id: q.id, text: q.text, type: q.type, options: q.type === 'open' ? undefined : q.options.filter(Boolean), goal_ids: q.goal_ids, block: q.block })),
+      .map((q) => ({ ...q.rest, id: q.id, text: q.text, type: q.type, options: q.type === 'open' ? undefined : clean(q.options), goal_ids: q.goal_ids, block: q.block })),
   }
 }
 
@@ -102,7 +103,9 @@ function nextId(prefix: string, ids: string[]) {
   return `${prefix}${i}`
 }
 
-const lines = (s: string) => s.split('\n').map((x) => x.trim())
+/** Під час набору рядки не чіпаємо: обрізання пробілів тут не дає ввести два слова. Чистимо в toRaw. */
+const lines = (s: string) => s.split('\n')
+const clean = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean)
 
 /** Повноцінний редактор плану без JSON. JSON лишається в згорнутому блоці «для досвідчених». */
 export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: string; plan: unknown; canEdit: boolean; onSaved: (msg: string) => void }) {
@@ -110,9 +113,22 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
-  useEffect(() => {
+  const [stale, setStale] = useState(false)
+  const base = useRef(JSON.stringify(plan))
+  useUnsaved(dirty)
+  const takeServer = () => {
     setP(fromRaw(plan))
     setDirty(false)
+    setStale(false)
+  }
+  // План міг змінитися з інших вкладок (заміна тексту питання, відновлення версії). Незбережені правки не затираємо мовчки.
+  useEffect(() => {
+    const next = JSON.stringify(plan)
+    if (next === base.current) return
+    base.current = next
+    if (dirty) setStale(true)
+    else takeServer()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan])
   const upd = (f: (x: Plan) => Plan) => {
     setP((x) => f(structuredClone(x)))
@@ -124,6 +140,7 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
     try {
       await api.savePlan(projectId, toRaw(p))
       setDirty(false)
+      setStale(false)
       onSaved('План збережено як нову версію. Запусти аудит повторно, щоб перевірити зміни.')
     } catch (e) {
       setError((e as Error).message)
@@ -145,7 +162,20 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
             <legend className="mb-1 text-sm font-medium">Цілі дослідження</legend>
             {p.goals.map((g, i) => (
               <div key={i} className="flex items-start gap-2">
-                <Input aria-label={`Код цілі ${i + 1}`} value={g.id} disabled={dis} className="w-20 font-mono" onChange={(e) => upd((x) => ((x.goals[i].id = e.target.value), x))} />
+                <Input aria-label={`Код цілі ${i + 1}`} value={g.id} disabled={dis} className="w-20 font-mono" onChange={(e) =>
+                    upd((x) => {
+                      // Код цілі — це посилання: разом із ним оновлюємо гіпотези й питання.
+                      const old = x.goals[i].id
+                      const id = e.target.value
+                      const shared = x.goals.some((y, j) => j !== i && y.id === old)
+                      x.goals[i].id = id
+                      if (!shared) {
+                        x.hypotheses.forEach((h) => h.goal_id === old && (h.goal_id = id))
+                        x.questions.forEach((q) => (q.goal_ids = q.goal_ids.map((y) => (y === old ? id : y))))
+                      }
+                      return x
+                    })
+                  } />
                 <Textarea aria-label={`Текст цілі ${g.id}`} value={g.text} disabled={dis} className="min-h-[40px] flex-1" onChange={(e) => upd((x) => ((x.goals[i].text = e.target.value), x))} />
                 {canEdit && (
                   <Button variant="ghost" size="icon" aria-label={`Видалити ціль ${g.id}`} onClick={() => upd((x) => (x.goals.splice(i, 1), x))}>
@@ -293,6 +323,14 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
           </Button>
           {dirty ? <span className="text-sm text-muted-foreground">Є незбережені зміни.</span> : <span className="text-sm text-muted-foreground">Змін немає.</span>}
           <InlineError message={error} />
+          {stale && (
+            <p role="alert" className="w-full text-sm">
+              План тим часом змінився на іншій вкладці. Збереження перезапише ті зміни.{' '}
+              <button type="button" className="cursor-pointer font-bold underline" onClick={takeServer}>
+                Взяти нову версію, мої правки відкинути
+              </button>
+            </p>
+          )}
         </div>
       )}
     </div>

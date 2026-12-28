@@ -55,11 +55,11 @@ export function BudgetCard({ refreshKey }: { refreshKey?: unknown }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle as="h2">
           Бюджет моделі
         </CardTitle>
         <CardDescription>
-          Витрати на Claude API за всіма задачами.
+          Витрати на Claude API в усіх проєктах разом.
           {d?.mode === 'fake' && ' Зараз офлайн-режим: виклики не тарифікуються.'}
           {d?.mode === 'live' && ' Режим: Claude API.'}
         </CardDescription>

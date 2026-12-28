@@ -26,13 +26,19 @@ export function SignalsPage() {
     .sort((a, b) => Number(b.level ?? 0) - Number(a.level ?? 0) || (b.respondents ?? 0) - (a.respondents ?? 0))
   const hypotheses = normalizeHypotheses(sig.data)
   const loc = useLocation()
-  useEffect(() => {
-    if (!loc.hash || !signals.length) return
-    const el = document.getElementById(decodeURIComponent(loc.hash.slice(1)))
-    el?.scrollIntoView({ block: 'start' })
-  }, [loc.hash, signals.length])
+  const [tab, setTab] = useState('signals')
   const [levels, setLevels] = useState<Set<EvidenceLevel>>(new Set())
   const [onlyFragile, setOnlyFragile] = useState(false)
+  // Посилання на сигнал працює з будь-якої вкладки і з увімкненим фільтром: спершу показуємо картку, потім прокручуємо.
+  useEffect(() => {
+    if (!loc.hash.startsWith('#signal-') || !signals.length) return
+    setTab('signals')
+    setLevels(new Set())
+    setOnlyFragile(false)
+    const t = setTimeout(() => document.getElementById(decodeURIComponent(loc.hash.slice(1)))?.scrollIntoView({ block: 'start' }), 50)
+    return () => clearTimeout(t)
+    // loc.key: повторний клік по тому самому посиланню теж має спрацювати
+  }, [loc.hash, loc.key, signals.length])
   const shown = signals.filter((s) => (levels.size === 0 || levels.has(normalizeEvidence(s.level))) && (!onlyFragile || s.fragile))
   const counts = Object.fromEntries(LEVELS.map((l) => [l, signals.filter((s) => normalizeEvidence(s.level) === l).length])) as Record<EvidenceLevel, number>
 
@@ -59,7 +65,7 @@ export function SignalsPage() {
           </>
         }
       />
-      <Tabs defaultValue="signals">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Розділи аналізу" className="flex-wrap">
           <TabsTrigger value="signals">Сигнали</TabsTrigger>
           <TabsTrigger value="matrix">Важливо × підходить бренду</TabsTrigger>
@@ -263,9 +269,9 @@ function QuadrantMatrix({ signals }: { signals: ReturnType<typeof normalizeSigna
                 <ul className="flex flex-col gap-1 text-sm">
                   {items.map((x) => (
                     <li key={x.id}>
-                      <a href={`#signal-${x.id}`} className="text-primary hover:underline">
+                      <Link to={`#signal-${x.id}`} className="text-primary hover:underline">
                         <span className="font-mono text-xs">{x.id}</span> {x.title}
-                      </a>
+                      </Link>
                       {x.share?.value !== undefined && <span className="text-xs text-muted-foreground"> · {Math.round(x.share.value * 100)}% вибірки</span>}
                     </li>
                   ))}
@@ -304,7 +310,7 @@ function HypothesesBlock({ items }: { items: Hypothesis[] }) {
                 <span className="font-mono text-xs text-muted-foreground">{h.id}</span>
                 <Badge className={`border-transparent ${st.cls}`}>{st.label}</Badge>
                 {h.signalKeys.map((k) => (
-                  <Link key={k} to={`#signal-${k}`} onClick={() => document.getElementById(`signal-${k}`)?.scrollIntoView()} className="font-mono text-xs text-primary hover:underline">
+                  <Link key={k} to={`#signal-${k}`} className="font-mono text-xs text-primary hover:underline">
                     {k}
                   </Link>
                 ))}

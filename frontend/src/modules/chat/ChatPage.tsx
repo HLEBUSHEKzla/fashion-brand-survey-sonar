@@ -62,6 +62,8 @@ export function ChatPage() {
   const [turns, setTurns] = useState<Turn[]>([])
   const [q, setQ] = useState('')
   const [pending, setPending] = useState(false)
+  const [asking, setAsking] = useState('')
+  const busy = useRef(false)
   const [error, setError] = useState<string>()
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -81,17 +83,23 @@ export function ChatPage() {
   async function ask(e?: FormEvent) {
     e?.preventDefault()
     const question = q.trim()
-    if (!question) return
+    // Enter спрацьовує і тоді, коли кнопка вимкнена: без цієї перевірки кожне натискання — ще один платний запит.
+    if (!question || busy.current) return
+    busy.current = true
+    setAsking(question)
+    setQ('')
     setPending(true)
     setError(undefined)
     try {
       const res = await api.ask(id, question)
       const t = normalizeTurn({ question, ...res })
       setTurns((x) => [...x, { ...t, question }])
-      setQ('')
     } catch (err) {
       setError((err as Error).message)
+      setQ((cur) => cur || question)
     } finally {
+      busy.current = false
+      setAsking('')
       setPending(false)
     }
   }
@@ -109,9 +117,9 @@ export function ChatPage() {
           </>
         }
       />
-      <div className="flex flex-col gap-6" aria-live="polite">
+      <div className="flex flex-col gap-6" role="log" aria-live={hist.loading ? 'off' : 'polite'}>
         {hist.loading && !hist.data && <Spinner />}
-        {turns.length === 0 && !hist.loading && <p className="text-sm text-muted-foreground">Спитай, наприклад: «Що казали про шви на п’ятці?»</p>}
+        {turns.length === 0 && !hist.loading && !pending && <p className="text-sm text-muted-foreground">Спитай, наприклад: «Що казали про шви на п’ятці?»</p>}
         {turns.map((t, i) => (
           <Fragment key={i}>
             <div className="max-w-3xl border-t-2 border-primary pt-6 font-serif text-2xl italic">{t.question}</div>
@@ -147,14 +155,19 @@ export function ChatPage() {
                 {t.respondentsAgainst !== undefined && <Badge variant="outline">проти: {t.respondentsAgainst} респонд.</Badge>}
                 {t.faithfulness !== undefined && (
                   <Badge variant="muted" title="Частка тверджень відповіді, підтверджених знайденими фрагментами (RAGAS)">
-                    faithfulness {(t.faithfulness * (t.faithfulness <= 1 ? 100 : 1)).toFixed(0)}%
+                    підтверджено даними {(t.faithfulness * (t.faithfulness <= 1 ? 100 : 1)).toFixed(0)}%
                   </Badge>
                 )}
               </div>
             </article>
           </Fragment>
         ))}
-        {pending && <Spinner label="Шукаємо у фрагментах…" />}
+        {pending && (
+          <div className="max-w-3xl border-t-2 border-primary pt-6">
+            <p className="font-serif text-2xl italic">{asking}</p>
+            <Spinner label="Шукаємо у фрагментах…" />
+          </div>
+        )}
         <div ref={endRef} />
       </div>
       <form onSubmit={ask} className="sticky bottom-0 mt-8 flex flex-col gap-2 border-t border-border bg-background py-4">
@@ -167,7 +180,7 @@ export function ChatPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void ask()
               }

@@ -7,6 +7,7 @@ import { api, type Project } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useAuth } from '@/lib/auth'
 import { list } from '@/lib/utils'
+import { useTitle } from '@/lib/title'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -22,23 +23,22 @@ export const ROLE_LABELS: Record<string, string> = { owner: 'власник', an
 
 export function ProjectsPage() {
   const { user, logout } = useAuth()
+  useTitle('Проєкти')
   const nav = useNavigate()
   const projects = useApi(() => api.projects(), [])
   const items = list<Project>(projects.data, 'projects')
   const [demoBusy, setDemoBusy] = useState<string>()
-  const [demoMsg, setDemoMsg] = useState<string>()
-  const [demoErr, setDemoErr] = useState<string>()
+  const [demoNote, setDemoNote] = useState<{ id: string; text: string; error?: boolean }>()
 
   async function loadDemo(p: Project) {
     setDemoBusy(String(p.id))
-    setDemoErr(undefined)
-    setDemoMsg(undefined)
+    setDemoNote(undefined)
     try {
       await api.loadDemo(p.id)
-      setDemoMsg(`Демо-набір завантажено в «${p.name}». Відкрий проєкт і запусти конвеєр.`)
+      setDemoNote({ id: String(p.id), text: 'Демо-набір завантажено. Відкрий проєкт і запусти конвеєр.' })
       await projects.reload()
     } catch (e) {
-      setDemoErr((e as Error).message)
+      setDemoNote({ id: String(p.id), text: (e as Error).message, error: true })
     } finally {
       setDemoBusy(undefined)
     }
@@ -58,7 +58,7 @@ export function ProjectsPage() {
           </div>
         </div>
       </header>
-      <main id="main" className="page-fade max-w-7xl px-6 py-16 lg:px-16">
+      <main id="main" tabIndex={-1} className="page-fade outline-none max-w-7xl px-6 py-16 lg:px-16">
         <div className="mb-16 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="label-caps mb-4 text-primary">Проєкти</p>
@@ -72,11 +72,6 @@ export function ProjectsPage() {
           <CreateProjectDialog onCreated={(p) => nav(`/projects/${p.id}?start=1`)} />
         </div>
 
-        <div aria-live="polite" className="mb-4 space-y-2">
-          {demoMsg && <p className="rounded-md bg-accent-soft px-6 py-4">{demoMsg}</p>}
-          <InlineError message={demoErr} />
-        </div>
-
         <DataState
           loading={projects.loading}
           error={projects.error}
@@ -88,7 +83,7 @@ export function ProjectsPage() {
           <ul className="grid gap-8 xl:grid-cols-2">
             {items.map((p) => (
               <li key={String(p.id)}>
-                <ProjectCard p={p} onChanged={projects.reload} demoBusy={demoBusy === String(p.id)} onDemo={() => loadDemo(p)} />
+                <ProjectCard p={p} onChanged={projects.reload} demoBusy={demoBusy === String(p.id)} onDemo={() => loadDemo(p)} note={demoNote?.id === String(p.id) ? demoNote : undefined} />
               </li>
             ))}
           </ul>
@@ -158,14 +153,15 @@ function nextStep(st: ReturnType<typeof normalizePipeline>, respondents: number 
   if (st.gate) return `Далі: рішення команди — «${st.gate.title}».`
   if (status === 'running' || st.running) return 'Конвеєр зараз працює.'
   if (status === 'failed') return 'Етап завершився з помилкою — подивись «Огляд».'
+  if (status === 'stopped') return 'Команда зупинила конвеєр. Щоб іти далі, перезапусти потрібний етап в «Огляді».'
   if (status === 'done') return 'Конвеєр завершено: звіт і друга хвиля готові до перегляду.'
   const firstPending = st.stages.find((s) => s.status === 'pending')
   return firstPending ? `Далі: запуск етапу «${firstPending.label}».` : 'Відкрий «Огляд», щоб продовжити.'
 }
 
-function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged: () => void; demoBusy: boolean; onDemo: () => void }) {
-  const pipe = useApi(() => api.pipeline(p.id), [p.id])
-  const resp = useApi(() => api.respondents(p.id), [p.id])
+function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onChanged: () => void; demoBusy: boolean; onDemo: () => Promise<void>; note?: { text: string; error?: boolean } }) {
+  const pipe = useApi(() => api.pipeline(p.id), [p.id, note])
+  const resp = useApi(() => api.respondents(p.id), [p.id, note])
   const st = normalizePipeline(pipe.data)
   const nResp = resp.loading || resp.error ? undefined : list(resp.data, 'respondents').length
   const done = st.stages.filter((s) => s.status === 'done').length
@@ -206,6 +202,11 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged
             <p className="text-muted-foreground">{nextStep(st, nResp)}</p>
           </>
         )}
+        {note && (
+          <p role={note.error ? 'alert' : 'status'} className={note.error ? 'text-destructive' : 'font-bold'}>
+            {note.text}
+          </p>
+        )}
       </CardContent>
       <CardFooter className="flex-wrap">
         <Button asChild>
@@ -214,7 +215,7 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged
           </Link>
         </Button>
         {canEdit && (
-          <Button variant="outline" onClick={() => (nResp === 0 ? onDemo() : setDemoAsk(true))} disabled={demoBusy || nResp === undefined}>
+          <Button variant="outline" onClick={() => (nResp === 0 ? void onDemo() : setDemoAsk(true))} disabled={demoBusy || nResp === undefined}>
             {demoBusy ? 'Завантажуємо…' : 'Демо-набір'}
           </Button>
         )}
@@ -234,6 +235,7 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo }: { p: Project; onChanged
           title="Перейменувати проєкт"
           confirmLabel="Зберегти"
           onConfirm={async () => {
+            if (!newName.trim()) throw new Error('Вкажи назву')
             await api.patchProject(p.id, { name: newName.trim() })
             onChanged()
           }}

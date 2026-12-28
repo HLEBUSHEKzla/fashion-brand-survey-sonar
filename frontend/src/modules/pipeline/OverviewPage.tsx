@@ -13,7 +13,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PageHeader, Section } from '@/components/page'
 import { ErrorState, InlineError, Spinner } from '@/components/states'
-import { OfflineBanner } from '@/components/OfflineBanner'
 import { normalizePipeline, STATUS_LABELS, PIPELINE_STATUS, gateKind, describeResult, GATE_META, type Stage, type StageStatus, type GateOption } from './model'
 import { DecisionForm } from './DecisionForm'
 import { StartSteps } from './StartSteps'
@@ -33,12 +32,15 @@ const TONE: Record<StageStatus, string> = {
 export function OverviewPage() {
   const { id, project, canEdit } = useProject()
   const pipe = useApi(() => api.pipeline(id), [id])
+  const resp = useApi(() => api.respondents(id), [id])
+  const noData = !!resp.data && list(resp.data, 'respondents').length === 0
   const state = normalizePipeline(pipe.data)
   const [polling, setPolling] = useState(false)
   const [runError, setRunError] = useState<string>()
   const [starting, setStarting] = useState(false)
   const [tick, setTick] = useState(0)
   const [notice, setNotice] = useState<string>()
+  const [canContinue, setCanContinue] = useState(false)
   const [resetStage, setResetStage] = useState<Stage | null>(null)
   const [confirmRun, setConfirmRun] = useState(false)
   const ticks = useRef(0)
@@ -85,6 +87,7 @@ export function OverviewPage() {
     setStarting(true)
     setRunError(undefined)
     setNotice(undefined)
+    setCanContinue(false)
     try {
       await api.runPipeline(id)
       setPolling(true)
@@ -99,6 +102,7 @@ export function OverviewPage() {
   const done = state.stages.filter((s) => s.status === 'done').length
   const busy = state.running || polling
   const topStatus = (state.status ?? '').toLowerCase()
+  const finished = topStatus === 'done' || topStatus === 'stopped'
 
   return (
     <>
@@ -115,23 +119,39 @@ export function OverviewPage() {
         actions={
           canEdit && (
             <div className="flex flex-col items-start gap-3">
-              <Button onClick={() => setConfirmRun(true)} disabled={starting || busy || topStatus === 'done'} title={topStatus === 'done' ? 'Конвеєр завершено. Щоб перерахувати, перезапусти потрібний етап.' : undefined}>
-                {busy ? 'Виконується…' : 'Запустити / продовжити'}
-              </Button>
-              <BudgetNote />
+              {state.gate && !busy ? (
+                <Button asChild>
+                  <a href="#gate-title">До рішення</a>
+                </Button>
+              ) : (
+                <Button onClick={() => setConfirmRun(true)} disabled={starting || busy || finished || noData || !pipe.data}>
+                  {busy ? 'Виконується…' : done > 0 ? 'Продовжити' : 'Запустити'}
+                </Button>
+              )}
+              {finished ? (
+                <p className="text-sm text-muted-foreground">
+                  {topStatus === 'stopped' ? 'Команда зупинила конвеєр.' : 'Конвеєр завершено.'} Щоб перерахувати, перезапусти потрібний етап у списку нижче.
+                </p>
+              ) : noData ? (
+                <p className="text-sm text-muted-foreground">Спершу додай дані: без них аналіз не почнеться.</p>
+              ) : (
+                !state.gate && <BudgetNote />
+              )}
             </div>
           )
         }
       />
 
-      <OfflineBanner className="mb-6" refreshKey={tick} />
 
       <div aria-live="polite">
         <InlineError message={runError} />
         {notice && (
-          <p role="status" className="mb-6 rounded-md bg-accent-soft px-6 py-4">
-            {notice}
-          </p>
+          <div role="status" className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-md bg-accent-soft px-6 py-4">
+            <p>{notice}</p>
+            {canContinue && !busy && (
+              <Button onClick={() => setConfirmRun(true)}>Продовжити</Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -149,8 +169,9 @@ export function OverviewPage() {
           question={state.gate.question}
           options={state.gate.options}
           canEdit={canEdit}
-          onDone={() => {
-            setNotice('Рішення записано в журнал. Натисни «Запустити / продовжити», щоб іти далі.')
+          onDone={(choice) => {
+            setCanContinue(choice !== 'stop')
+            setNotice(choice === 'stop' ? 'Рішення записано в журнал. Конвеєр зупинено.' : choice === 'rebuild' ? 'Рішення записано. Далі кодбук буде побудовано заново.' : 'Рішення записано в журнал. Можна йти далі.')
             void pipe.reload()
           }}
         />
@@ -198,7 +219,8 @@ export function OverviewPage() {
           stage={resetStage}
           onClose={() => setResetStage(null)}
           onDone={() => {
-            setNotice(`Етап «${resetStage.label}» і наступні скинуто. Натисни «Запустити / продовжити».`)
+            setNotice(`Етап «${resetStage.label}» і наступні скинуто. Можна запускати.`)
+            setCanContinue(true)
             setResetStage(null)
             void pipe.reload()
           }}
@@ -316,7 +338,7 @@ function ResetDialog({ projectId, stage, onClose, onDone }: { projectId: string;
   )
 }
 
-function GateBanner({ projectId, gate, title, question, options, canEdit, onDone }: { projectId: string; gate: string; title: string; question?: string; options: GateOption[]; canEdit: boolean; onDone: () => void }) {
+function GateBanner({ projectId, gate, title, question, options, canEdit, onDone }: { projectId: string; gate: string; title: string; question?: string; options: GateOption[]; canEdit: boolean; onDone: (choice: string) => void }) {
   const kind = gateKind(gate)
   const alts = useApi(() => api.alternatives(projectId), [projectId, gate], { enabled: kind === 'alternative' })
   let opts = options
@@ -333,7 +355,7 @@ function GateBanner({ projectId, gate, title, question, options, canEdit, onDone
   return (
     <Card className="dark plate mb-16 border-transparent" role="region" aria-labelledby="gate-title">
       <CardHeader>
-        <CardTitle as="h2" id="gate-title">
+        <CardTitle as="h2" id="gate-title" className="scroll-mt-32">
           Потрібне рішення людини: {title}
         </CardTitle>
         {question && <CardDescription className="text-foreground">{question}</CardDescription>}

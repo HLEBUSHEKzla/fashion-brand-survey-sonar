@@ -69,6 +69,7 @@ export function Wave2Page() {
   const results = rawResults && typeof rawResults === 'object' && Object.keys(rawResults).length > 0 ? rawResults : undefined
   const synthetic = fresh?.synthetic ?? Boolean(pick(results, 'synthetic', 'is_synthetic', 'demo'))
   const [copied, setCopied] = useState(false)
+  const [copyErr, setCopyErr] = useState<string>()
   const [editing, setEditing] = useState(false)
   const kano = arr<Loose>(q, 'kano')
   const items = arr<Loose>(q, 'maxdiff_items')
@@ -81,9 +82,10 @@ export function Wave2Page() {
     try {
       await navigator.clipboard.writeText(questionnaireText(q))
       setCopied(true)
+      setCopyErr(undefined)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      /* ignore */
+      setCopyErr('Браузер не дав скопіювати текст. Дозволь доступ до буфера обміну і спробуй ще раз.')
     }
   }
 
@@ -111,6 +113,7 @@ export function Wave2Page() {
       <span aria-live="polite" className="sr-only">
         {copied ? 'Текст анкети скопійовано' : ''}
       </span>
+      <InlineError message={copyErr} />
       <DataState loading={w.loading} error={w.error} empty={!hasQ} onRetry={w.reload} emptyHint="Анкета генерується на останньому етапі конвеєра — після вибору альтернативи.">
         <QuestionnaireActions projectId={id} canEdit={canEdit} onEdit={() => setEditing(true)} onPiloted={w.reload} />
         {editing && <QuestionnaireEditor projectId={id} q={q} onClose={() => setEditing(false)} onSaved={w.reload} />}

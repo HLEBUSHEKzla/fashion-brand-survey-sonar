@@ -213,11 +213,12 @@ export function normalizePipeline(raw: unknown): PipelineState {
 
   const statusStr = str(o, 'status', 'state')
   const top = (statusStr ?? '').toLowerCase()
+  const stopped = top === 'done' && stages.some((s) => s.status === 'pending')
   const running = top
     ? top === 'running' || top === 'queued'
     : Boolean(pick(o, 'running', 'is_running')) || stages.some((s) => s.status === 'running')
 
-  return { stages, running, gate, status: statusStr, message: str(o, 'error', 'message', 'detail') }
+  return { stages, running, gate, status: stopped ? 'stopped' : statusStr, message: str(o, 'error', 'message', 'detail') }
 }
 
 export const PIPELINE_STATUS: Record<string, string> = {
@@ -225,6 +226,7 @@ export const PIPELINE_STATUS: Record<string, string> = {
   running: 'виконується',
   waiting: 'чекає рішення людини',
   paused: 'зупинено людиною',
+  stopped: 'зупинено рішенням команди',
   failed: 'помилка',
   done: 'завершено',
 }

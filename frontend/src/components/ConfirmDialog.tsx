@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
@@ -38,7 +38,10 @@ export function ConfirmDialog({
   const [error, setError] = useState<string>()
   const blocked = (typeToConfirm !== undefined && typed.trim() !== typeToConfirm) || (askReason !== undefined && reason.trim().length < 3)
 
-  async function go() {
+  async function go(e: FormEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (pending || blocked) return
     setPending(true)
     setError(undefined)
     try {
@@ -58,6 +61,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription asChild><div>{description}</div></DialogDescription>}
         </DialogHeader>
+        <form onSubmit={go} className="grid gap-6">
         {children}
         {askReason !== undefined && (
           <div className="flex flex-col gap-1.5">
@@ -78,10 +82,11 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={onClose}>
             Скасувати
           </Button>
-          <Button variant={destructive ? 'destructive' : 'default'} onClick={go} disabled={pending || blocked}>
+          <Button variant={destructive ? 'destructive' : 'default'} type="submit" disabled={pending || blocked}>
             {pending ? 'Виконуємо…' : confirmLabel}
           </Button>
         </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )
