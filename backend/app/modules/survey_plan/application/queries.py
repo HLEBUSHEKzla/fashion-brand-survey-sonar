@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.methods.api import item_cvi, s_cvi_ave
-from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow
+from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
 
 _SEV = {"high": 0, "medium": 1, "low": 2}
 
@@ -14,10 +14,39 @@ def audit(s: Session, project_id: int) -> dict:
     rows.sort(key=lambda r: (_SEV.get(r.severity, 3), r.question_id or r.goal_id or ""))
     findings = [
         {"id": r.id, "kind": r.kind, "severity": r.severity, "question_id": r.question_id, "goal_id": r.goal_id,
-         "problem_code": r.problem_code, "problem": r.problem, "quote": r.quote, "suggestion": r.suggestion, "source": r.source}
+         "problem_code": r.problem_code, "problem": r.problem, "quote": r.quote, "suggestion": r.suggestion, "source": r.source,
+         "status": r.status or "open", "resolution": r.resolution or ""}
         for r in rows
     ]
-    return {"findings": findings, "cvi": cvi(s, project_id)}
+    plan_row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == project_id))
+    plan = plan_row.plan if plan_row else {}
+    questions = plan.get("questions", [])
+    coverage = [{"goal_id": g["id"], "text": g["text"],
+                 "questions": [q["id"] for q in questions if g["id"] in (q.get("goal_ids") or [])]} for g in plan.get("goals", [])]
+    return {"findings": findings, "cvi": cvi(s, project_id), "coverage": coverage,
+            "orphan_questions": [q["id"] for q in questions if not q.get("goal_ids")]}
+
+
+# Дефекти, через які відповідь відображає формулювання питання, а не думку людини
+BIAS_CODES = {"ASSUMPTION_LEADING": "навідне питання", "ASSUMPTION_PRESUPPOSITION": "питання з припущенням"}
+
+
+def biased_questions(s: Session, project_id: int) -> dict[str, str]:
+    """id питання → чому відповіді на нього не можна рахувати доказом. Відхилені людиною знахідки не враховуються."""
+    rows = s.scalars(select(AuditFindingRow).where(AuditFindingRow.project_id == project_id))
+    return {r.question_id: BIAS_CODES[r.problem_code] for r in rows
+            if r.question_id and r.problem_code in BIAS_CODES and r.status != "rejected"}
+
+
+def plan_versions(s: Session, project_id: int) -> list[dict]:
+    rows = s.scalars(select(PlanVersionRow).where(PlanVersionRow.project_id == project_id).order_by(PlanVersionRow.version.desc()))
+    return [{"version": r.version, "author": r.author, "note": r.note, "created_at": r.created_at.isoformat(),
+             "questions": len(r.plan.get("questions", []))} for r in rows]
+
+
+def plan_version(s: Session, project_id: int, version: int) -> dict | None:
+    row = s.scalar(select(PlanVersionRow).where(PlanVersionRow.project_id == project_id, PlanVersionRow.version == version))
+    return row.plan if row else None
 
 
 def cvi(s: Session, project_id: int) -> dict:

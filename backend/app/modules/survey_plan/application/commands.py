@@ -1,12 +1,12 @@
 import json
 
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.llm.api import get_gateway
 from app.modules.survey_plan.domain.services import Finding, structural_findings
-from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, SurveyPlanRow
+from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
 from app.shared.prompts import load_prompt
 
 
@@ -24,13 +24,42 @@ class AuditOut(BaseModel):
     insufficient_evidence: str | None = None
 
 
-def save_plan(s: Session, project_id: int, plan: dict) -> None:
+def save_plan(s: Session, project_id: int, plan: dict, author: str = "", note: str = "") -> None:
     row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == project_id))
     if row:
         row.plan = plan
     else:
         s.add(SurveyPlanRow(project_id=project_id, plan=plan))
+    last = s.scalar(select(func.max(PlanVersionRow.version)).where(PlanVersionRow.project_id == project_id)) or 0
+    s.add(PlanVersionRow(project_id=project_id, version=last + 1, plan=plan, author=author, note=note))
     s.commit()
+
+
+def resolve_finding(s: Session, project_id: int, finding_id: int, status: str, reason: str, new_text: str | None, author: str) -> None:
+    f = s.get(AuditFindingRow, finding_id)
+    if f is None or f.project_id != project_id:
+        raise KeyError(finding_id)
+    if status not in ("open", "accepted", "rejected"):
+        raise ValueError("Статус: open, accepted або rejected")
+    if status == "rejected" and len(reason.strip()) < 5:
+        raise ValueError("Поясніть, чому відхиляєте зауваження")
+    if new_text and new_text.strip():
+        if not f.question_id:
+            raise ValueError("Це зауваження не стосується окремого питання")
+        plan = json.loads(json.dumps(get_plan(s, project_id)))
+        for q in plan["questions"]:
+            if q["id"] == f.question_id:
+                q["text"] = new_text.strip()
+        save_plan(s, project_id, plan, author, f"правка {f.question_id} за аудитом")
+    f.status, f.resolution = status, (new_text or reason or "").strip()
+    s.commit()
+
+
+def restore_version(s: Session, project_id: int, version: int, author: str) -> None:
+    row = s.scalar(select(PlanVersionRow).where(PlanVersionRow.project_id == project_id, PlanVersionRow.version == version))
+    if row is None:
+        raise KeyError(version)
+    save_plan(s, project_id, row.plan, author, f"відновлено версію {version}")
 
 
 def get_plan(s: Session, project_id: int) -> dict | None:
@@ -60,8 +89,14 @@ def run_audit(s: Session, project_id: int, run_id: int | None = None) -> int:
                                     i.problem, question_id=i.question_id, problem_code=i.problem_code,
                                     quote=i.quote, suggestion=i.suggestion, source="model"))
 
+    # відхилене людиною зауваження після повторного аудиту лишається відхиленим
+    old = {(r.question_id, r.goal_id, r.problem_code, r.quote): r.resolution
+           for r in s.scalars(select(AuditFindingRow).where(AuditFindingRow.project_id == project_id)) if r.status == "rejected"}
     s.execute(delete(AuditFindingRow).where(AuditFindingRow.project_id == project_id))
-    s.add_all(AuditFindingRow(project_id=project_id, **f.__dict__) for f in findings)
+    for f in findings:
+        key = (f.question_id, f.goal_id, f.problem_code, f.quote)
+        s.add(AuditFindingRow(project_id=project_id, status="rejected" if key in old else "open",
+                              resolution=old.get(key, ""), **f.__dict__))
     s.commit()
     return len(findings)
 

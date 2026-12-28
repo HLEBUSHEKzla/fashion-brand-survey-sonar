@@ -31,6 +31,20 @@ class AuditFindingRow(Base):
     quote: Mapped[str] = mapped_column(Text, default="")
     suggestion: Mapped[str] = mapped_column(Text, default="")
     source: Mapped[str] = mapped_column(String(10), default="code")  # code | model
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | accepted | rejected
+    resolution: Mapped[str] = mapped_column(Text, default="")
+
+
+class PlanVersionRow(Base):
+    __tablename__ = "plan_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    plan: Mapped[dict] = mapped_column(JSON)
+    author: Mapped[str] = mapped_column(String(120), default="")
+    note: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class CviRatingRow(Base):
