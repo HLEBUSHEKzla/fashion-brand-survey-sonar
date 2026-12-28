@@ -32,6 +32,7 @@ from app.shared.prompts import load_prompt
 LEVEL_LABELS = {1: "гіпотеза", 2: "сигнал", 3: "підтверджено", 4: "перевірено поведінкою"}
 COMPONENTS = {"method": "методичні обмеження", "coherence": "узгодженість", "adequacy": "достатність даних", "relevance": "релевантність"}
 OWN_STORY_WORDS = 8  # коротша відповідь на навідне питання — згода, а не розповідь; проєктне рішення
+CONFIRM_BATCH = 40
 TOP_STABLE = 0.8  # проєктне рішення: у топі щонайменше у 80% повторних вибірок
 KANO = ("must_be", "one_dimensional", "attractive", "indifferent", "unknown")
 FIT = ("core", "compatible", "conflict", "unknown")
@@ -53,6 +54,15 @@ class DisconfirmOut(BaseModel):
     items: list[ThemeRefutations]
 
 
+class RefutationCheck(BaseModel):
+    index: int
+    contradicts: bool
+
+
+class ConfirmOut(BaseModel):
+    checks: list[RefutationCheck]
+
+
 def find_refutations(s: Session, project_id: int, run_id: int | None = None) -> dict[str, list[dict]]:
     """Інша модель перечитує весь корпус з єдиною метою: знайти протилежний досвід (negative case analysis)."""
     themes = theme_rows(s, project_id)
@@ -70,6 +80,28 @@ def find_refutations(s: Session, project_id: int, run_id: int | None = None) -> 
                           "source_type": by_code[r.fragment_id]["source_type"], "origin": "disconfirm"}
                          for r in item.refutations
                          if r.fragment_id in by_code and is_verbatim(r.quote, by_code[r.fragment_id]["text"], case_sensitive=False)]
+    return confirm_refutations(out, {t.key: t.claim for t in themes}, by_code, project_id, run_id)
+
+
+def confirm_refutations(found: dict[str, list[dict]], claims: dict[str, str], by_code: dict[str, dict],
+                        project_id: int, run_id: int | None) -> dict[str, list[dict]]:
+    """Цитата «проти» рахується, лише коли її підтвердила друга модель: на малій вибірці одна хибна знижує рівень."""
+    flat = [(key, r) for key, items in found.items() for r in items if key in claims]
+    if not flat:
+        return found
+    cases = [{"index": i, "claim": claims[key], "question": by_code[r["fragment"]]["context"],
+              "answer": by_code[r["fragment"]]["text"], "quote": r["quote"]} for i, (key, r) in enumerate(flat)]
+    system, _ = load_prompt("prioritization", "confirm")
+    keep: set[int] = set()
+    for start in range(0, len(cases), CONFIRM_BATCH):
+        res = get_gateway().run(task="prioritization.confirm", system=system, schema=ConfirmOut, effort="low", max_tokens=6000,
+                                user=f"<cases>\n{json.dumps(cases[start:start + CONFIRM_BATCH], ensure_ascii=False, indent=1)}\n</cases>\n"
+                                     "Перевір кожен випадок.", project_id=project_id, run_id=run_id)
+        keep |= {c.index for c in res.parsed.checks if c.contradicts}
+    out: dict[str, list[dict]] = {key: [] for key in found}
+    for i, (key, r) in enumerate(flat):
+        if i in keep:
+            out[key].append(r)
     return out
 
 

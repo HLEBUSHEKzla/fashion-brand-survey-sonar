@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Складає перевірочні корпуси C0–C6 із речень, написаних вручну, і одночасно будує truth.json.
+"""Складає перевірочні корпуси C0–C8 із речень, написаних вручну, і одночасно будує truth.json.
 
 Запуск: PYTHONUTF8=1 .venv/Scripts/python.exe benchmarks/make_corpora.py [C0 C1 ...]
 Лише стандартна бібліотека, фіксований seed: повторний запуск дає ті самі файли.
@@ -19,6 +19,7 @@ from pathlib import Path
 from corpora_bank import AGREE, BANK, EVADE, FILLERS, SHORTS, TAILS, THEMES
 from corpora_bank2 import BANK2, THEMES2
 from corpora_bank3 import HARD
+from corpora_bank4 import COMBO, FILL_COMBO, HARD_BIG
 from corpora_spec import SPECS
 
 BANK = {**BANK, **BANK2}
@@ -38,6 +39,35 @@ def units(code, stance, spec):
         text += HARD.get(code, {}).get(stance, "")
     rows = [ln.strip() for ln in text.splitlines() if ln.strip()]
     return [tuple(r.split("|", 1)) for r in rows]
+
+
+def combine(grammar, n, rng):
+    """n різних речень «вступ + суть + деталь»; пара «вступ + суть» не повторюється, поки є нові."""
+    a, b, c = grammar["a"], grammar["b"], grammar["c"]
+    pairs = [(x, y) for x in a for y in b]
+    rng.shuffle(pairs)
+    used = {}
+    out = []
+    while len(out) < n and pairs:
+        x, y = min(pairs, key=lambda q: used.get(q[0], 0) + used.get(q[1], 0))
+        pairs.remove((x, y))
+        used[x], used[y] = used.get(x, 0) + 1, used.get(y, 0) + 1
+        z = min(c, key=lambda q: (used.get(q, 0), rng.random()))
+        used[z] = used.get(z, 0) + 1
+        out.append((rng.choice(grammar["slots"]), f"{x} {y}{z}" if not z or z[0] == "," else f"{x} {y} {z}"))
+    return out
+
+
+def big_pool(code, stance, spec, need, rng):
+    """Банк теми для C7–C8: ручні речення плюс комбінації, щоб вистачило з запасом."""
+    pool = units(code, stance, spec)
+    if stance == "none":
+        pool += [tuple(x.split("|", 1)) for x in HARD_BIG.get(code, "").split("\n") if x.strip()]
+    sets = COMBO.get((code, stance), [])
+    total = sum(x["weight"] for x in sets)
+    for x in sets:
+        pool += combine(x, round(max(0, need * 1.25 - len(pool) * 0.5) * x["weight"] / total) + 2, rng)
+    return pool
 
 
 def words(text):
@@ -96,7 +126,7 @@ def place(spec, rng):
         jobs += [(code, "none", n_none), (code, "against", n_against), (code, "for", n_for)]
     jobs.sort(key=lambda j: {"none": 0, "against": 1, "for": 2}[j[1]])
     for code, stance, n in jobs:
-        pool = units(code, stance, spec)
+        pool = big_pool(code, stance, spec, n, rng) if spec.get("big") else units(code, stance, spec)
         rng.shuffle(pool)
         assert len(pool) >= n, (spec["id"], code, stance, len(pool), n)
         if spec.get("off"):             # частина згадок опиняється у відповіді «не на те» питання
@@ -164,6 +194,8 @@ def build(spec):
 
     fill = {s: [x.strip() for x in FILLERS[s].splitlines() if x.strip()] for s in SLOTS}
     for s in SLOTS:
+        if spec.get("big"):
+            fill[s] += [t for _, t in combine(FILL_COMBO[s], spec["n"] // 2, rng)]
         rng.shuffle(fill[s])
     tails = TAILS[:]
     rng.shuffle(tails)
@@ -194,6 +226,9 @@ def build(spec):
     n_agree = round(len(others) * spec.get("agree", 0.65))
     chosen = rng.sample([r for r in others if r != self_id], n_agree)
     for r in others:
+        if not agree:                   # великі корпуси: короткі «так, згодна» природно повторюються
+            agree = [x for x in AGREE if words(x) < 5]
+            rng.shuffle(agree)
         final[r]["L"] = agree.pop() if r in chosen or r == self_id else rng.choice(EVADE)
     for r, a in zip(dup["ids"], dup["lead"]):
         final[r]["L"] = a

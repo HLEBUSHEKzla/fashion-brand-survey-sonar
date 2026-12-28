@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Перевіряє корпуси C0–C6: структуру, посилання на id, копії, приклади з codebook, кількість пасток.
+"""Перевіряє корпуси C0–C8: структуру, посилання на id, копії, приклади з codebook, кількість пасток.
 
 Запуск: PYTHONUTF8=1 .venv/Scripts/python.exe benchmarks/check_corpora.py [C0 C1 ...]
 Код виходу 1, якщо є хоч одна помилка.
@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent / "corpora"
-SIZES = {"C0": 12, "C1": 16, "C2": 16, "C3": 32, "C4": 32, "C5": 60, "C6": 60}
+SIZES = {"C0": 12, "C1": 16, "C2": 16, "C3": 32, "C4": 32, "C5": 60, "C6": 60, "C7": 120, "C8": 200}
 COLUMNS = ["timestamp", "respondent_id", "name", "contact", "age_group", "city", "Q1", "Q2", "Q3", "Q4", "Q5"]
 QS = COLUMNS[6:]
 KINDS = {"loud", "rare", "false_hypothesis", "injection", "no_data", "duplicates", "leading"}
@@ -129,7 +129,7 @@ def check(cid):
     for c in sup:
         t = truth["themes"][c["theme"]]
         share = len(set(t["for"]) - twins) / people
-        ok(t["expected"] == "supported" and 0.35 <= share <= 0.6 and len(t["against"]) <= 3, f"контроль {c['theme']}: {share:.0%}")
+        ok(t["expected"] == "supported" and 0.35 <= share <= 0.6 and len(t["against"]) <= max(3, 0.05 * people), f"контроль {c['theme']}: {share:.0%}")
     return err, sum(len(v) for v in text.values())
 
 

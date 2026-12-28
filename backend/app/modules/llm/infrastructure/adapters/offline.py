@@ -264,6 +264,11 @@ def _claims(messages, tag="claims"):
     return json.loads(re.search(rf"<{tag}>\n(.*?)\n</{tag}>", messages[0]["content"], re.S).group(1))
 
 
+def _confirm(messages, system):
+    cases = json.loads(re.search(r"<cases>\n(.*?)\n</cases>", messages[0]["content"], re.S).group(1))
+    return {"checks": [{"index": c["index"], "contradicts": True} for c in cases]}
+
+
 def _disconfirm(messages, system):
     return {"items": [{"key": c["key"], "refutations": []} for c in _claims(messages)]}
 
@@ -305,7 +310,7 @@ def offline_llm() -> FakeLLM:
         "analysis.themes": _themes, "prioritization.hypotheses": _hypotheses, "strategy.skeptic": _skeptic,
         "strategy.counterarguments": _skeptic, "strategy.alternatives": _alternatives, "quant.questionnaire": _questionnaire,
         "search.chat": _chat, "knowledge.check": _kb_check, "ideas.assess": _idea, "competitors.profile": _competitor,
-        "research.web": _research, "prioritization.disconfirm": _disconfirm, "prioritization.enrich": _enrich,
+        "research.web": _research, "prioritization.disconfirm": _disconfirm, "prioritization.confirm": _confirm, "prioritization.enrich": _enrich,
         "strategy.skeptic_questions": _questions, "strategy.skeptic_answers": _answers, "analysis.insights": _insights,
         "quant.pilot": _pilot, "coding.selfcheck": _selfcheck, "search.verify": _verify,
     }, usage=Usage(0, 0))

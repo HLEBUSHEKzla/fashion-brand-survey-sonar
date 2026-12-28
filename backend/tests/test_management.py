@@ -133,3 +133,19 @@ def test_resume_after_budget_pause_starts_new_counter(client, own, monkeypatch):
     assert commands.start(own["id"])
     with SessionLocal() as s:
         assert commands.get_run(s, own["id"]).generation == before + 1
+
+
+def test_refutation_needs_second_reader(monkeypatch):
+    """Цитату «проти», яку друга модель не підтвердила, не враховуємо."""
+    from types import SimpleNamespace
+
+    from app.modules.prioritization.application import commands as c
+
+    def run(**kw):
+        return SimpleNamespace(parsed=c.ConfirmOut(checks=[c.RefutationCheck(index=0, contradicts=True), c.RefutationCheck(index=1, contradicts=False)]))
+
+    monkeypatch.setattr(c, "get_gateway", lambda: SimpleNamespace(run=run))
+    frag = {"context": "Як сидять?", "text": "Нормально сидять"}
+    found = {"S1": [{"fragment": "F1", "quote": "Нормально сидять"}, {"fragment": "F2", "quote": "Нормально"}], "S2": []}
+    out = c.confirm_refutations(found, {"S1": "сповзають", "S2": "тиснуть"}, {"F1": frag, "F2": frag}, 1, None)
+    assert [r["fragment"] for r in out["S1"]] == ["F1"] and out["S2"] == []
