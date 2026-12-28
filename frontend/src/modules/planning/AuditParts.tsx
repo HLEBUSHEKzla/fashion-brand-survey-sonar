@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Check, History, Pencil, RotateCcw, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { arr, formatDate, list, pick, str, textOf, type Loose } from '@/lib/utils'
@@ -34,7 +33,7 @@ export function FindingActions({ projectId, finding, questionText, onDone }: { p
       <div className="ml-auto flex flex-wrap gap-1">
         {status !== 'accepted' && (
           <Button size="sm" variant="outline" onClick={() => setMode('accept')}>
-            <Check aria-hidden /> Прийняти
+            Прийняти
           </Button>
         )}
         {questionText !== undefined && (
@@ -46,12 +45,12 @@ export function FindingActions({ projectId, finding, questionText, onDone }: { p
               setMode('replace')
             }}
           >
-            <Pencil aria-hidden /> Замінити текст питання
+            Замінити текст питання
           </Button>
         )}
         {status !== 'rejected' && (
           <Button size="sm" variant="ghost" onClick={() => setMode('reject')}>
-            <X aria-hidden /> Відхилити
+            Відхилити
           </Button>
         )}
       </div>
@@ -71,7 +70,7 @@ export function FindingActions({ projectId, finding, questionText, onDone }: { p
       {mode === 'reject' && (
         <ConfirmDialog
           title="Відхилити знахідку?"
-          description="Аудит може помилятися. Запишіть, чому питання лишається як є — це піде в журнал."
+          description="Аудит може помилятися. Запиши, чому питання лишається як є — це піде в журнал."
           confirmLabel="Відхилити"
           askReason="Причина"
           onConfirm={async (reason) => {
@@ -112,7 +111,7 @@ export function CoverageMatrix({ audit, questions }: { audit: unknown; questions
     ? coverage.map((c) => ({ goal: str(c, 'goal_id') ?? '', text: str(c, 'text') ?? '', qs: arr<unknown>(c, 'questions').map(textOf) }))
     : Array.from(new Set(questions.flatMap((q) => q.goals))).map((g) => ({ goal: g, text: '', qs: questions.filter((q) => q.goals.includes(g)).map((q) => q.id) }))
   const orph = coverage.length ? orphans : questions.filter((q) => q.goals.length === 0).map((q) => q.id)
-  if (!rows.length) return <EmptyState title="Покриття ще не пораховано" hint="Додайте цілі й прив’яжіть до них питання на вкладці «План»." />
+  if (!rows.length) return <EmptyState title="Покриття ще не пораховано" hint="Додай цілі й прив’яжи до них питання на вкладці «План»." />
   return (
     <Section title="Матриця покриття цілей" description="Скільки питань працює на кожну ціль. Ціль без питань — дані по ній не з’являться; одне питання на ціль — крихко." id="coverage-h">
       <Table caption="Покриття цілей питаннями">
@@ -170,7 +169,6 @@ export function PlanVersions({ projectId, canEdit, onRestored }: { projectId: st
               return (
                 <li key={ver} className="rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <History className="size-4 text-muted-foreground" aria-hidden />
                     <span className="font-medium">Версія {ver}</span>
                     {i === 0 && <Badge variant="accent">поточна</Badge>}
                     <span className="text-muted-foreground">{[str(x, 'author'), formatDate(str(x, 'created_at'))].filter(Boolean).join(' · ')}</span>
@@ -184,7 +182,7 @@ export function PlanVersions({ projectId, canEdit, onRestored }: { projectId: st
                       )}
                       {canEdit && i > 0 && (
                         <Button size="sm" variant="outline" onClick={() => setRestoring(ver)}>
-                          <RotateCcw aria-hidden /> Відновити
+                          Відновити
                         </Button>
                       )}
                     </div>

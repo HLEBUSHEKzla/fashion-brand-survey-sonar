@@ -1,4 +1,3 @@
-import { ShieldCheck, ShieldAlert, ShieldX, Feather } from 'lucide-react'
 import { Badge } from './ui/badge'
 import { cn } from '@/lib/utils'
 
@@ -33,12 +32,13 @@ export function normalizeEvidence(raw: unknown): EvidenceLevel {
   return 'unknown'
 }
 
+// Чим вищий рівень, тим щільніша позначка: пунктир → рамка → заливка. Кольором не кодуємо: акцент на екрані один.
 const styles: Record<EvidenceLevel, string> = {
-  hypothesis: 'bg-[var(--ev-hypothesis-bg)] text-[var(--ev-hypothesis-fg)] border-[var(--ev-hypothesis-fg)]/25',
-  signal: 'bg-[var(--ev-signal-bg)] text-[var(--ev-signal-fg)] border-[var(--ev-signal-fg)]/25',
-  confirmed: 'bg-[var(--ev-confirmed-bg)] text-[var(--ev-confirmed-fg)] border-[var(--ev-confirmed-fg)]/25',
-  behavior: 'bg-[var(--ev-behavior-bg)] text-[var(--ev-behavior-fg)] border-[var(--ev-behavior-fg)]/25',
-  unknown: 'bg-muted text-muted-foreground border-border',
+  hypothesis: 'border-dashed border-input text-muted-foreground',
+  signal: 'border-foreground text-foreground',
+  confirmed: 'border-foreground bg-foreground text-background',
+  behavior: 'border-foreground bg-foreground text-background',
+  unknown: 'border-border text-muted-foreground',
 }
 
 const dots: Record<EvidenceLevel, number> = { unknown: 0, hypothesis: 1, signal: 2, confirmed: 3, behavior: 4 }
@@ -54,7 +54,7 @@ export function EvidenceBadge({ level, className }: { level: unknown; className?
     >
       <span aria-hidden className="flex gap-0.5">
         {[1, 2, 3, 4].map((i) => (
-          <span key={i} className={cn('inline-block size-1.5 rounded-full', i <= dots[l] ? 'bg-current' : 'bg-current opacity-25')} />
+          <span key={i} className={cn('inline-block size-1.5 rounded-sm', i <= dots[l] ? 'bg-current' : 'bg-current opacity-25')} />
         ))}
       </span>
       {EVIDENCE_LABELS[l]}
@@ -73,19 +73,18 @@ export function normalizeVerdict(raw: unknown): Verdict {
   return 'unknown'
 }
 
-const verdictMeta: Record<Verdict, { label: string; cls: string; Icon: typeof ShieldCheck }> = {
-  holds: { label: 'Тримається', cls: 'text-[var(--ev-behavior-fg)] bg-[var(--ev-behavior-bg)]', Icon: ShieldCheck },
-  weakens: { label: 'Слабшає', cls: 'text-[var(--ev-signal-fg)] bg-[var(--ev-signal-bg)]', Icon: ShieldAlert },
-  fails: { label: 'Не тримається', cls: 'text-destructive bg-destructive/10', Icon: ShieldX },
-  unknown: { label: 'Скептик ще не перевіряв', cls: 'text-muted-foreground bg-muted', Icon: Feather },
+const verdictMeta: Record<Verdict, { label: string; cls: string }> = {
+  holds: { label: 'Тримається', cls: 'border-foreground' },
+  weakens: { label: 'Слабшає', cls: 'border-dashed border-foreground' },
+  fails: { label: 'Не тримається', cls: 'border-destructive text-destructive' },
+  unknown: { label: 'Скептик ще не перевіряв', cls: 'border-border text-muted-foreground' },
 }
 
 export function VerdictBadge({ verdict }: { verdict: unknown }) {
   const v = normalizeVerdict(verdict)
-  const { label, cls, Icon } = verdictMeta[v]
+  const { label, cls } = verdictMeta[v]
   return (
-    <Badge variant="outline" className={cn('border-transparent', cls)} aria-label={`Вердикт скептика: ${label}`}>
-      <Icon className="size-3.5" aria-hidden />
+    <Badge variant="outline" className={cls} aria-label={`Вердикт скептика: ${label}`}>
       {label}
     </Badge>
   )
@@ -93,7 +92,7 @@ export function VerdictBadge({ verdict }: { verdict: unknown }) {
 
 export function FragileBadge() {
   return (
-    <Badge variant="outline" className="border-destructive/40 text-destructive" title="Аналіз «без одного»: топ змінюється без одного респондента">
+    <Badge variant="outline" className="border-destructive text-destructive" title="Аналіз «без одного»: топ змінюється без одного респондента">
       Крихкий висновок
     </Badge>
   )

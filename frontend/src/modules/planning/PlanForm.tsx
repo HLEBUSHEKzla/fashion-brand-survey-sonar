@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
 import { Section } from '@/components/page'
@@ -124,7 +124,7 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
     try {
       await api.savePlan(projectId, toRaw(p))
       setDirty(false)
-      onSaved('План збережено як нову версію. Запустіть аудит повторно, щоб перевірити зміни.')
+      onSaved('План збережено як нову версію. Запусти аудит повторно, щоб перевірити зміни.')
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -156,7 +156,7 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
             ))}
             {canEdit && (
               <Button variant="outline" size="sm" className="w-fit" onClick={() => upd((x) => (x.goals.push({ id: nextId('G', goalIds), text: '' }), x))}>
-                <Plus aria-hidden /> Додати ціль
+                Додати ціль
               </Button>
             )}
           </fieldset>
@@ -188,7 +188,7 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
           ))}
           {canEdit && (
             <Button variant="outline" size="sm" className="w-fit" onClick={() => upd((x) => (x.hypotheses.push({ id: nextId('H', x.hypotheses.map((h) => h.id)), goal_id: goalIds[0] ?? '', text: '' }), x))}>
-              <Plus aria-hidden /> Додати гіпотезу
+              Додати гіпотезу
             </Button>
           )}
         </div>
@@ -217,7 +217,7 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
         </div>
       </Section>
 
-      <Section title={`Питання (${p.questions.length})`} description="Порядок тут — порядок в анкеті й гайді. Кожне питання прив’яжіть хоча б до однієї цілі: аудит покаже «осиротілі» питання." id="plan-q-h">
+      <Section title={`Питання (${p.questions.length})`} description="Порядок тут — порядок в анкеті й гайді. Кожне питання прив’яжи хоча б до однієї цілі: аудит покаже «осиротілі» питання." id="plan-q-h">
         <ol className="flex flex-col gap-3">
           {p.questions.map((q, i) => (
             <li key={i}>
@@ -248,14 +248,14 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
                   </div>
                   <Textarea aria-label={`Текст питання ${q.id}`} value={q.text} disabled={dis} className="min-h-[50px]" onChange={(e) => upd((x) => ((x.questions[i].text = e.target.value), x))} />
                   {q.type !== 'open' && (
-                    <Field label="Варіанти відповіді" htmlFor={`opt-${i}`} hint="Один варіант на рядок. Додайте «інше» і «важко сказати», якщо доречно.">
+                    <Field label="Варіанти відповіді" htmlFor={`opt-${i}`} hint="Один варіант на рядок. Додай «інше» і «важко сказати», якщо доречно.">
                       <Textarea id={`opt-${i}`} value={q.options.join('\n')} disabled={dis} className="min-h-[60px]" onChange={(e) => upd((x) => ((x.questions[i].options = lines(e.target.value)), x))} />
                     </Field>
                   )}
                   <fieldset className="flex flex-wrap items-center gap-3 text-sm">
                     <legend className="sr-only">Цілі питання {q.id}</legend>
                     <span className="text-muted-foreground">Цілі:</span>
-                    {goalIds.length === 0 && <span className="text-muted-foreground">спершу додайте цілі</span>}
+                    {goalIds.length === 0 && <span className="text-muted-foreground">спершу додай цілі</span>}
                     {goalIds.map((g) => (
                       <Label key={g} className="flex items-center gap-1.5 font-normal">
                         <input
@@ -281,13 +281,13 @@ export function PlanForm({ projectId, plan, canEdit, onSaved }: { projectId: str
             className="mt-3"
             onClick={() => upd((x) => (x.questions.push({ id: nextId('Q', x.questions.map((q) => q.id)), text: '', type: 'open', options: [], goal_ids: [], block: 'form', rest: {} }), x))}
           >
-            <Plus aria-hidden /> Додати питання
+            Додати питання
           </Button>
         )}
       </Section>
 
       {canEdit && (
-        <div className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center gap-3 border-t border-border bg-background/95 px-2 py-3 backdrop-blur">
+        <div className="sticky bottom-0 z-10 -mx-2 flex flex-wrap items-center gap-3 border-t border-border bg-background px-2 py-3">
           <Button onClick={save} disabled={pending || !dirty}>
             {pending ? 'Зберігаємо…' : 'Зберегти план'}
           </Button>

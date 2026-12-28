@@ -24,7 +24,7 @@ function Block({ title, items, tone }: { title: string; items: string[]; tone?: 
   if (!items.length) return null
   return (
     <div>
-      <h4 className={`mb-1 text-xs font-semibold uppercase tracking-wide ${tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{title}</h4>
+      <h4 className={`mb-1 label-caps ${tone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>{title}</h4>
       <ul className="list-disc space-y-0.5 pl-5 text-sm">
         {items.map((x, i) => (
           <li key={i}>{x}</li>
@@ -55,7 +55,8 @@ export function AlternativesPage() {
   return (
     <>
       <PageHeader
-        title="Альтернативи"
+        label="Альтернативи"
+        title="три шляхи. *обираєш* ти"
         description="Три різні стратегії позиціонування — не одна «правильна» відповідь. Кожна каже, що закриває і від чого свідомо відмовляється."
         method={
           <>
@@ -64,8 +65,8 @@ export function AlternativesPage() {
           </>
         }
       />
-      <DataState loading={alts.loading} error={alts.error} empty={items.length === 0} onRetry={alts.reload} emptyHint="Альтернативи з’являються після прийняття сигналів — запустіть конвеєр.">
-        <div className="mb-12 grid gap-4 lg:grid-cols-3">
+      <DataState loading={alts.loading} error={alts.error} empty={items.length === 0} onRetry={alts.reload} emptyHint="Альтернативи з’являються після прийняття сигналів — запусти конвеєр.">
+        <div className="mb-12 grid gap-8 2xl:grid-cols-3">
           {items.map((a, i) => {
             const k = keyOf(a, i)
             const skeptic = pick<Loose | string>(a, 'skeptic', 'skeptic_review', 'critique')
@@ -79,7 +80,7 @@ export function AlternativesPage() {
             const hyps = arr<unknown>(a, 'hypotheses_used').map(textOf)
             const isChosen = chosen === k || chosen === 'all'
             return (
-              <Card key={k} className={`flex flex-col ${isChosen ? 'border-primary/60' : ''}`}>
+              <Card key={k} className={`flex flex-col ${isChosen ? 'border-primary' : ''}`}>
                 <CardHeader className="gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">Варіант {k}</Badge>
@@ -87,7 +88,7 @@ export function AlternativesPage() {
                     {pick(a, 'evidence_level', 'level') !== undefined && <EvidenceBadge level={pick(a, 'evidence_level', 'level')} />}
                     {typeof skeptic === 'object' && skeptic && pick(skeptic, 'verdict') !== undefined && <VerdictBadge verdict={pick(skeptic, 'verdict')} />}
                   </div>
-                  <h2 className="font-serif text-xl font-semibold leading-snug">{str(a, 'title', 'name', 'label') ?? `Альтернатива ${k}`}</h2>
+                  <h2 className="font-serif text-2xl italic">{str(a, 'title', 'name', 'label') ?? `Альтернатива ${k}`}</h2>
                   {str(a, 'summary', 'description', 'positioning') && <p className="text-sm text-muted-foreground">{str(a, 'summary', 'description', 'positioning')}</p>}
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col gap-4">
@@ -101,7 +102,7 @@ export function AlternativesPage() {
                   <Block title="Що перевірити в другій хвилі" items={strings(pick(a, 'to_validate', 'refuting_data', 'would_refute'))} />
                   {(signalKeys.length > 0 || hyps.length > 0) && (
                     <div className="text-sm">
-                      <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">На чому тримається</h4>
+                      <h4 className="mb-1 label-caps text-muted-foreground">На чому тримається</h4>
                       {signalKeys.length > 0 ? (
                         <p>
                           Сигнали:{' '}
@@ -122,7 +123,7 @@ export function AlternativesPage() {
                   )}
                   {support.length > 0 ? (
                     <div className="flex flex-col gap-3">
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Потреби й докази під ними</h4>
+                      <h4 className="label-caps text-muted-foreground">Потреби й докази під ними</h4>
                       {support.map((sp, j) => {
                         const fr = arr(sp, 'for')
                         const ag = arr(sp, 'against')
@@ -154,7 +155,7 @@ export function AlternativesPage() {
                   ) : (
                     evidence.length > 0 && (
                       <div className="flex flex-col gap-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Докази</h4>
+                        <h4 className="label-caps text-muted-foreground">Докази</h4>
                         <QuoteList quotes={evidence} tone="for" limit={3} />
                       </div>
                     )
@@ -165,7 +166,7 @@ export function AlternativesPage() {
             )
           })}
         </div>
-        <Section title="Вибір альтернативи" description="Запишіть рішення й обґрунтування. Після другої хвилі його можна звірити з результатом у журналі рішень." id="alt-choice-h">
+        <Section title="Вибір альтернативи" description="Запиши рішення й обґрунтування. Після другої хвилі його можна звірити з результатом у журналі рішень." id="alt-choice-h">
           <Card>
             <CardContent className="p-5">
               {lastChoice && (
@@ -193,7 +194,7 @@ export function AlternativesPage() {
                 <p className="text-sm text-muted-foreground">Рішення може ухвалити аналітик або власник проєкту.</p>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  Конвеєр зараз не чекає вибору альтернативи. Записати вибір можна, коли він зупиниться на цій точці рішення (екран «Огляд»); щоб переглянути вибір, перезапустіть етап «Альтернативи».
+                  Конвеєр зараз не чекає вибору альтернативи. Записати вибір можна, коли він зупиниться на цій точці рішення (екран «Огляд»); щоб переглянути вибір, перезапусти етап «Альтернативи».
                 </p>
               )}
             </CardContent>

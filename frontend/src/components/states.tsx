@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, Inbox, Loader2, RotateCw } from 'lucide-react'
 import { Button } from './ui/button'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -7,7 +6,6 @@ import { cn } from '@/lib/utils'
 export function Spinner({ label = 'Завантаження…', className }: { label?: string; className?: string }) {
   return (
     <div role="status" aria-live="polite" className={cn('flex items-center gap-2 py-8 text-sm text-muted-foreground', className)}>
-      <Loader2 className="size-4 animate-spin" aria-hidden />
       <span>{label}</span>
     </div>
   )
@@ -15,7 +13,7 @@ export function Spinner({ label = 'Завантаження…', className }: { 
 
 export function EmptyState({
   title = 'Ще немає даних',
-  hint = 'Запустіть конвеєр на екрані «Огляд» або завантажте демо-набір.',
+  hint = 'Запусти конвеєр на екрані «Огляд» або завантаж демо-набір.',
   children,
 }: {
   title?: string
@@ -23,10 +21,9 @@ export function EmptyState({
   children?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-12 text-center">
-      <Inbox className="size-6 text-muted-foreground" aria-hidden />
-      <p className="font-medium">{title}</p>
-      {hint && <p className="max-w-md text-sm text-muted-foreground">{hint}</p>}
+    <div className="flex flex-col items-start gap-3 rounded-lg border-2 border-dashed border-input p-6 lg:px-12 lg:py-10">
+      <p className="font-serif text-2xl italic">{title}</p>
+      {hint && <p className="max-w-2xl text-muted-foreground">{hint}</p>}
       {children && <div className="mt-2">{children}</div>}
     </div>
   )
@@ -36,18 +33,17 @@ export function ErrorState({ error, onRetry }: { error: Error | undefined; onRet
   if (!error) return null
   const status = error instanceof ApiError ? error.status : undefined
   if (status === 404) {
-    return <EmptyState title="Ще немає даних" hint="Цей етап ще не виконано — запустіть конвеєр на екрані «Огляд»." />
+    return <EmptyState title="Ще немає даних" hint="Цей етап ще не виконано — запусти конвеєр на екрані «Огляд»." />
   }
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
-      <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+    <div role="alert" className="flex flex-wrap items-start gap-4 border-t-2 border-destructive pt-6">
       <div className="flex-1">
-        <p className="font-medium">Не вдалося завантажити дані</p>
+        <p className="font-serif text-xl italic">Не вдалося завантажити дані</p>
         <p className="text-muted-foreground">{error.message}</p>
       </div>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          <RotateCw aria-hidden /> Повторити
+          Повторити
         </Button>
       )}
     </div>

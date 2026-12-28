@@ -1,7 +1,6 @@
 import { useState, type MouseEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Download, Printer, RotateCw, Table2 } from 'lucide-react'
 import { api, downloadAuthed, tokens } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -59,20 +58,21 @@ export function ReportPage() {
   return (
     <>
       <PageHeader
-        title="Звіт"
+        label="Звіт"
+        title="усе разом, з *доказами*"
         description="Звіт у Markdown: карта потреб, сигнали з рівнями доказовості, альтернативи, анкета другої хвилі і журнал рішень."
         method={<p>Твердження без ланцюжка «цитата → код → тема → сигнал» до звіту не потрапляє. Звіт фіксує версію методик, за якими його пораховано.</p>}
         actions={
           <>
             <Button variant="outline" onClick={() => rep.reload()} disabled={rep.loading}>
-              <RotateCw aria-hidden /> Оновити
+              Оновити
             </Button>
             <Button variant="outline" onClick={() => window.print()} disabled={!md.trim()}>
-              <Printer aria-hidden /> Друк / PDF
+              Друк / PDF
             </Button>
             <Button asChild>
               <a href={url} onClick={download}>
-                <Download aria-hidden /> report.md
+                report.md
               </a>
             </Button>
           </>
@@ -81,18 +81,18 @@ export function ReportPage() {
       <InlineError message={err} />
       <Card className="mb-6 print:hidden">
         <CardContent className="flex flex-col gap-3 p-5">
-          <h2 className="font-semibold">Таблиці CSV</h2>
+          <h2 className="font-serif text-2xl italic">Таблиці CSV</h2>
           <p className="text-sm text-muted-foreground">Відкриваються в Google Таблицях або Excel (Файл → Імпорт). Кодування UTF-8.</p>
           <div className="flex flex-wrap gap-2">
             {CSV_TABLES.map(([t, label]) => (
               <Button key={t} variant="outline" size="sm" onClick={() => exportCsv(t)} disabled={csvBusy === t}>
-                <Table2 aria-hidden /> {csvBusy === t ? 'Готуємо…' : label}
+                {csvBusy === t ? 'Готуємо…' : label}
               </Button>
             ))}
           </div>
         </CardContent>
       </Card>
-      <DataState loading={rep.loading} error={rep.error} empty={!md.trim()} onRetry={rep.reload} emptyHint="Звіт формується з результатів конвеєра — запустіть його на екрані «Огляд».">
+      <DataState loading={rep.loading} error={rep.error} empty={!md.trim()} onRetry={rep.reload} emptyHint="Звіт формується з результатів конвеєра — запусти його на екрані «Огляд».">
         <Card className="print:border-0 print:shadow-none">
           <CardContent className="p-6 sm:p-10 print:p-0">
             <article className="prose-sonar" id="report-print">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, CircleDashed, ExternalLink, Search } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { list, pick, str, type Loose } from '@/lib/utils'
@@ -18,7 +18,8 @@ export function MethodsPage() {
   return (
     <>
       <PageHeader
-        title="Методики"
+        label="Методики"
+        title="чим ми це *рахуємо*"
         description="Реєстр методик, якими користується Сонар: джерело, призначення, параметри й пороги. Аналіз не виходить за межі цього списку."
         method={
           <>
@@ -29,8 +30,7 @@ export function MethodsPage() {
         actions={str(m.data, 'version') && <Badge variant="outline">версія реєстру {str(m.data, 'version')}</Badge>}
       />
       <div className="relative mb-6 max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input aria-label="Пошук методики" className="pl-9" placeholder="Назва, призначення або джерело" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input aria-label="Пошук методики" className="" placeholder="Назва, призначення або джерело" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <DataState loading={m.loading} error={m.error} empty={shown.length === 0} onRetry={m.reload} emptyTitle="Методик не знайдено" emptyHint="Реєстр порожній або фільтр нічого не знайшов.">
         <div className="grid gap-4 md:grid-cols-2">
@@ -44,13 +44,13 @@ export function MethodsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="muted" className="font-mono">{str(x, 'id')}</Badge>
                     {pick(x, 'verified') === true ? (
-                      <Badge variant="outline"><CheckCircle2 className="size-3.5" aria-hidden /> джерело звірено</Badge>
+                      <Badge variant="outline">джерело звірено</Badge>
                     ) : (
-                      <Badge variant="outline" className="text-muted-foreground"><CircleDashed className="size-3.5" aria-hidden /> джерело не звірено</Badge>
+                      <Badge variant="outline" className="text-muted-foreground">джерело не звірено</Badge>
                     )}
                     {str(x, 'version') && <span className="text-xs text-muted-foreground">v{str(x, 'version')}</span>}
                   </div>
-                  <h2 className="font-serif text-lg font-semibold leading-snug">{str(x, 'name')}</h2>
+                  <h2 className="font-serif text-xl italic">{str(x, 'name')}</h2>
                   {str(x, 'purpose') && <p className="text-sm text-muted-foreground">{str(x, 'purpose')}</p>}
                   {(str(x, 'source_title') || url) && (
                     <p className="text-sm">
@@ -67,13 +67,13 @@ export function MethodsPage() {
                   )}
                   {params && typeof params === 'object' && Object.keys(params).length > 0 && (
                     <div>
-                      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Параметри</h3>
+                      <h3 className="mb-1 label-caps text-muted-foreground">Параметри</h3>
                       <AutoView data={params} />
                     </div>
                   )}
                   {thresholds && typeof thresholds === 'object' && Object.keys(thresholds).length > 0 && (
                     <div>
-                      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Пороги</h3>
+                      <h3 className="mb-1 label-caps text-muted-foreground">Пороги</h3>
                       <AutoView data={thresholds} />
                     </div>
                   )}

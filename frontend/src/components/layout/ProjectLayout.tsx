@@ -1,10 +1,7 @@
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useParams, Link, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import {
-  LayoutDashboard, ClipboardCheck, Database, BookOpen, Radar, Split, ListChecks, MessagesSquare,
-  Library, Lightbulb, Swords, Globe, ScrollText, FileText, Menu, X, LogOut, ChevronLeft, Layers, FlaskConical, Settings,
-} from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useAuth } from '@/lib/auth'
@@ -19,7 +16,6 @@ import { OfflineBanner } from '@/components/OfflineBanner'
 interface NavItem {
   to: string
   label: string
-  icon: typeof LayoutDashboard
   end?: boolean
 }
 
@@ -27,46 +23,49 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Підготовка',
     items: [
-      { to: '', label: 'Огляд', icon: LayoutDashboard, end: true },
-      { to: 'plan', label: 'План і аудит', icon: ClipboardCheck },
-      { to: 'data', label: 'Дані', icon: Database },
+      { to: '', label: 'Огляд', end: true },
+      { to: 'plan', label: 'План і аудит' },
+      { to: 'data', label: 'Дані' },
     ],
   },
   {
     title: 'Аналіз',
     items: [
-      { to: 'codebook', label: 'Кодбук', icon: BookOpen },
-      { to: 'insights', label: 'Глибинний шар', icon: Layers },
-      { to: 'signals', label: 'Сигнали', icon: Radar },
-      { to: 'alternatives', label: 'Альтернативи', icon: Split },
-      { to: 'wave2', label: 'Друга хвиля', icon: ListChecks },
+      { to: 'codebook', label: 'Кодбук' },
+      { to: 'insights', label: 'Глибинний шар' },
+      { to: 'signals', label: 'Сигнали' },
+      { to: 'alternatives', label: 'Альтернативи' },
+      { to: 'wave2', label: 'Друга хвиля' },
     ],
   },
   {
     title: 'Контекст',
     items: [
-      { to: 'chat', label: 'Чат', icon: MessagesSquare },
-      { to: 'knowledge', label: 'База знань', icon: Library },
-      { to: 'ideas', label: 'Банк ідей', icon: Lightbulb },
-      { to: 'competitors', label: 'Конкуренти', icon: Swords },
-      { to: 'research', label: 'Інтернет', icon: Globe },
+      { to: 'chat', label: 'Чат' },
+      { to: 'knowledge', label: 'База знань' },
+      { to: 'ideas', label: 'Банк ідей' },
+      { to: 'competitors', label: 'Конкуренти' },
+      { to: 'research', label: 'Інтернет' },
     ],
   },
   {
     title: 'Рішення',
     items: [
-      { to: 'decisions', label: 'Журнал рішень', icon: ScrollText },
-      { to: 'report', label: 'Звіт', icon: FileText },
+      { to: 'decisions', label: 'Журнал рішень' },
+      { to: 'report', label: 'Звіт' },
     ],
   },
   {
     title: 'Система',
     items: [
-      { to: 'methods', label: 'Методики', icon: FlaskConical },
-      { to: 'settings', label: 'Налаштування', icon: Settings },
+      { to: 'methods', label: 'Методики' },
+      { to: 'settings', label: 'Налаштування' },
     ],
   },
 ]
+
+/** Наскрізна нумерація розділів курсивом замість іконок. */
+const NAV_NUMBER = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((it, i) => [it.to, i + 1]))
 
 const ROLE_LABELS: Record<string, string> = { owner: 'власник', analyst: 'аналітик', viewer: 'глядач' }
 
@@ -88,14 +87,14 @@ export function ProjectLayout() {
   )
 
   const nav = (
-    <nav aria-label="Розділи проєкту" className="flex flex-col gap-5">
+    <nav aria-label="Розділи проєкту" className="flex flex-col gap-8">
       {NAV_GROUPS.map((g) => (
         <div key={g.title} role="group" aria-labelledby={`nav-${g.title}`}>
-          <p id={`nav-${g.title}`} className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+          <p id={`nav-${g.title}`} className="label-caps mb-3 text-muted-foreground">
             {g.title}
           </p>
-          <div className="flex flex-col gap-0.5">
-            {g.items.map(({ to, label, icon: Icon, end }) => (
+          <div className="flex flex-col">
+            {g.items.map(({ to, label, end }) => (
               <NavLink
                 key={to}
                 to={to ? `/projects/${projectId}/${to}` : `/projects/${projectId}`}
@@ -103,12 +102,14 @@ export function ProjectLayout() {
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring',
-                    isActive ? 'bg-accent-soft font-medium text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    'flex items-baseline gap-3 py-1 focus-visible:outline-2 focus-visible:outline-ring',
+                    isActive ? 'font-bold text-foreground [&_.nav-num]:text-primary' : 'text-muted-foreground hover:text-foreground',
                   )
                 }
               >
-                <Icon className="size-4 shrink-0" aria-hidden />
+                <span className="nav-num w-6 shrink-0 font-serif text-xl italic" aria-hidden>
+                  {NAV_NUMBER[to]}
+                </span>
                 {label}
               </NavLink>
             ))}
@@ -122,14 +123,14 @@ export function ProjectLayout() {
     <ProjectContext.Provider value={ctx}>
       <div className="flex min-h-screen">
         {/* Бічна панель (десктоп) */}
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card/50 lg:flex">
-          <div className="px-5 py-5">
+        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-border lg:flex">
+          <div className="px-8 py-6">
             <Link to="/projects" aria-label="Сонар — до списку проєктів">
               <Logo />
             </Link>
           </div>
-          <div className="flex-1 overflow-y-auto px-3 pb-4">{nav}</div>
-          <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex-1 overflow-y-auto px-8 pb-8">{nav}</div>
+          <div className="border-t border-border px-8 py-4 text-muted-foreground">
             <p className="truncate" title={user?.email}>
               {user?.name || user?.email}
             </p>
@@ -139,8 +140,8 @@ export function ProjectLayout() {
         {/* Мобільне меню */}
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Меню розділів">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-            <div className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-y-auto bg-card p-4 shadow-xl">
+            <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} />
+            <div className="absolute inset-y-0 left-0 flex w-80 flex-col overflow-y-auto bg-background p-6">
               <div className="mb-4 flex items-center justify-between">
                 <Logo />
                 <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Закрити меню">
@@ -153,34 +154,36 @@ export function ProjectLayout() {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
-            <div className="flex items-center gap-3 px-4 py-3 sm:px-8">
+          <header className="sticky top-0 z-30 border-b border-border bg-background">
+            <div className="flex items-center gap-4 px-6 py-3 lg:px-16">
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Відкрити меню розділів">
                 <Menu aria-hidden />
               </Button>
-              <Link to="/projects" className="hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:flex">
-                <ChevronLeft className="size-4" aria-hidden /> Проєкти
+              <Link to="/projects" className="hidden text-muted-foreground hover:text-foreground sm:block">
+                Проєкти
               </Link>
               <span className="hidden text-muted-foreground sm:inline" aria-hidden>
                 /
               </span>
               <p className="min-w-0 flex-1 truncate font-medium">{project.data?.name ?? (project.loading ? '…' : `Проєкт ${projectId}`)}</p>
-              {project.data?.role && <Badge variant="muted">{ROLE_LABELS[String(project.data.role)] ?? String(project.data.role)}</Badge>}
+              {project.data?.role && <Badge variant="muted" className="max-sm:hidden">{ROLE_LABELS[String(project.data.role)] ?? String(project.data.role)}</Badge>}
               <ThemeToggle />
               <Button variant="ghost" size="sm" onClick={logout}>
-                <LogOut aria-hidden /> <span className="hidden sm:inline">Вийти</span>
+                Вийти
               </Button>
             </div>
-            <OfflineBanner compact className="border-x-0 border-b-0" />
+            <OfflineBanner compact />
           </header>
-          <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8">
+          <main id="main" className="w-full max-w-7xl flex-1 px-6 py-10 lg:px-16 lg:py-16">
             {project.error && !project.data && (
-              <p role="alert" className="mb-6 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm">
+              <p role="alert" className="mb-6 text-destructive">
                 Не вдалося завантажити проєкт: {project.error.message}
               </p>
             )}
             <ErrorBoundary scope="route" key={loc.pathname}>
-              <Outlet />
+              <div className="page-fade">
+                <Outlet />
+              </div>
             </ErrorBoundary>
           </main>
         </div>

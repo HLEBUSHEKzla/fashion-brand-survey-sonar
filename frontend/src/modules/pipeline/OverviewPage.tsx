@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Circle, CircleDashed, Hand, Loader2, Play, XCircle, MinusCircle, ArrowRight, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -21,21 +21,12 @@ import { BudgetCard } from './BudgetCard'
 import { normalizeSignals } from '../analysis/model'
 import { SignalCard } from '../analysis/SignalCard'
 
-const ICONS: Record<StageStatus, typeof Circle> = {
-  pending: Circle,
-  running: Loader2,
-  done: CheckCircle2,
-  failed: XCircle,
-  waiting: Hand,
-  skipped: MinusCircle,
-}
-
 const TONE: Record<StageStatus, string> = {
   pending: 'text-muted-foreground',
   running: 'text-primary',
-  done: 'text-[var(--ev-behavior-fg)]',
+  done: 'text-foreground',
   failed: 'text-destructive',
-  waiting: 'text-[var(--ev-signal-fg)]',
+  waiting: 'text-primary font-bold',
   skipped: 'text-muted-foreground',
 }
 
@@ -112,7 +103,8 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader
-        title="Огляд"
+        label="Огляд"
+        title="де ти *зараз*"
         description={project?.description || 'Стан конвеєра, точки рішення людини і бюджет моделі.'}
         method={
           <>
@@ -122,9 +114,8 @@ export function OverviewPage() {
         }
         actions={
           canEdit && (
-            <div className="flex flex-col items-end gap-1">
-              <Button onClick={() => setConfirmRun(true)} disabled={starting || busy || topStatus === 'done'} title={topStatus === 'done' ? 'Конвеєр завершено. Щоб перерахувати, перезапустіть потрібний етап.' : undefined}>
-                {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />}
+            <div className="flex flex-col items-start gap-3">
+              <Button onClick={() => setConfirmRun(true)} disabled={starting || busy || topStatus === 'done'} title={topStatus === 'done' ? 'Конвеєр завершено. Щоб перерахувати, перезапусти потрібний етап.' : undefined}>
                 {busy ? 'Виконується…' : 'Запустити / продовжити'}
               </Button>
               <BudgetNote />
@@ -138,7 +129,7 @@ export function OverviewPage() {
       <div aria-live="polite">
         <InlineError message={runError} />
         {notice && (
-          <p role="status" className="mb-6 rounded-md bg-accent-soft px-4 py-2 text-sm text-primary">
+          <p role="status" className="mb-6 rounded-md bg-accent-soft px-6 py-4">
             {notice}
           </p>
         )}
@@ -159,13 +150,13 @@ export function OverviewPage() {
           options={state.gate.options}
           canEdit={canEdit}
           onDone={() => {
-            setNotice('Рішення записано в журнал. Натисніть «Запустити / продовжити», щоб іти далі.')
+            setNotice('Рішення записано в журнал. Натисни «Запустити / продовжити», щоб іти далі.')
             void pipe.reload()
           }}
         />
       )}
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-8 gap-12 2xl:grid-cols-[minmax(0,1fr)_420px]">
         <Section
           title="Конвеєр"
           description={
@@ -181,9 +172,9 @@ export function OverviewPage() {
           ) : pipe.error && !pipe.data ? (
             <ErrorState error={pipe.error} onRetry={pipe.reload} />
           ) : (
-            <ol className="relative flex flex-col" aria-label="Етапи конвеєра">
+            <ol className="flex flex-col border-b border-border" aria-label="Етапи конвеєра">
               {state.stages.map((s, i) => (
-                <StageRow key={s.key} s={s} last={i === state.stages.length - 1} canReset={canEdit && !busy && s.status !== 'pending'} onReset={() => setResetStage(s)} />
+                <StageRow key={s.key} s={s} number={i + 1} canReset={canEdit && !busy && s.status !== 'pending'} onReset={() => setResetStage(s)} />
               ))}
             </ol>
           )}
@@ -193,7 +184,7 @@ export function OverviewPage() {
             </p>
           )}
         </Section>
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           <BudgetCard refreshKey={tick} />
         </div>
       </div>
@@ -207,7 +198,7 @@ export function OverviewPage() {
           stage={resetStage}
           onClose={() => setResetStage(null)}
           onDone={() => {
-            setNotice(`Етап «${resetStage.label}» і наступні скинуто. Натисніть «Запустити / продовжити».`)
+            setNotice(`Етап «${resetStage.label}» і наступні скинуто. Натисни «Запустити / продовжити».`)
             setResetStage(null)
             void pipe.reload()
           }}
@@ -217,21 +208,21 @@ export function OverviewPage() {
   )
 }
 
-function StageRow({ s, last, canReset, onReset }: { s: Stage; last: boolean; canReset: boolean; onReset: () => void }) {
-  const Icon = ICONS[s.status]
+function StageRow({ s, number, canReset, onReset }: { s: Stage; number: number; canReset: boolean; onReset: () => void }) {
   const summary = describeResult(s.result)
   const gateMeta = s.gate ? GATE_META[gateKind(s.gate) ?? ''] : undefined
   return (
-    <li className="relative flex gap-4 pb-6">
-      {!last && <span aria-hidden className="absolute left-[11px] top-7 h-[calc(100%-1.5rem)] w-px bg-border" />}
-      <Icon className={cn('relative mt-0.5 size-6 shrink-0 bg-background', TONE[s.status], s.status === 'running' && 'animate-spin')} aria-hidden />
+    <li className="flex gap-6 border-t border-border py-4">
+      <span className={cn('w-8 shrink-0 font-serif text-2xl italic', TONE[s.status])} aria-hidden>
+        {number}
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-medium">{s.label}</span>
           <span className={cn('text-sm', TONE[s.status])}>{STATUS_LABELS[s.status]}</span>
           {gateMeta && (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Hand className="size-3" aria-hidden /> далі рішення: {gateMeta.title.toLowerCase()}
+              далі рішення: {gateMeta.title.toLowerCase()}
             </span>
           )}
         </div>
@@ -240,12 +231,12 @@ function StageRow({ s, last, canReset, onReset }: { s: Stage; last: boolean; can
         {s.detail && <p className="mt-0.5 text-sm text-muted-foreground">{s.detail}</p>}
         {s.error && (
           <p className="mt-0.5 flex items-center gap-1 text-sm text-destructive">
-            <AlertTriangle className="size-3.5" aria-hidden /> {s.error}
+            {s.error}
           </p>
         )}
       </div>
       {canReset && (
-        <Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" onClick={onReset} aria-label={`Перезапустити з етапу «${s.label}»`} title="Перезапустити з цього етапу">
+        <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground" onClick={onReset} aria-label={`Перезапустити з етапу «${s.label}»`} title="Перезапустити з цього етапу">
           <RotateCcw aria-hidden />
         </Button>
       )}
@@ -317,7 +308,7 @@ function ResetDialog({ projectId, stage, onClose, onDone }: { projectId: string;
             Скасувати
           </Button>
           <Button onClick={confirm} disabled={pending}>
-            <RotateCcw aria-hidden /> {pending ? 'Скидаємо…' : 'Перезапустити'}
+            {pending ? 'Скидаємо…' : 'Перезапустити'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -340,16 +331,15 @@ function GateBanner({ projectId, gate, title, question, options, canEdit, onDone
   }
   const linkTo = kind === 'codebook' ? 'codebook' : kind === 'signals' ? 'signals' : kind === 'alternative' ? 'alternatives' : kind === 'data' ? 'data' : kind === 'plan' ? 'plan' : undefined
   return (
-    <Card className="mb-10 border-[var(--ev-signal-fg)]/40 bg-[var(--ev-signal-bg)]/40" role="region" aria-labelledby="gate-title">
+    <Card className="dark plate mb-16 border-transparent" role="region" aria-labelledby="gate-title">
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2 text-lg" id="gate-title">
-          <Hand className="size-5 text-[var(--ev-signal-fg)]" aria-hidden />
+        <CardTitle as="h2" id="gate-title">
           Потрібне рішення людини: {title}
         </CardTitle>
-        {question && <CardDescription className="text-foreground/80">{question}</CardDescription>}
+        {question && <CardDescription className="text-foreground">{question}</CardDescription>}
         {linkTo && (
           <Link to={`/projects/${projectId}/${linkTo}`} className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline">
-            Переглянути матеріали <ArrowRight className="size-3.5" aria-hidden />
+            Переглянути матеріали
           </Link>
         )}
       </CardHeader>
@@ -378,7 +368,7 @@ function TopSignals({ projectId, refreshKey }: { projectId: string; refreshKey: 
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to={`/projects/${projectId}/signals`}>
-            Усі сигнали <ArrowRight aria-hidden />
+            Усі сигнали
           </Link>
         </Button>
       }
@@ -387,10 +377,10 @@ function TopSignals({ projectId, refreshKey }: { projectId: string; refreshKey: 
         <Spinner />
       ) : items.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CircleDashed className="size-4" aria-hidden /> Ще немає сигналів — запустіть конвеєр.
+          Ще немає сигналів — запусти конвеєр.
         </p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-8 xl:grid-cols-3">
           {items.map((s) => (
             <SignalCard key={s.id} s={s} compact />
           ))}

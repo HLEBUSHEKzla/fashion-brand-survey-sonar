@@ -29,7 +29,7 @@ export function SignalsPage() {
   useEffect(() => {
     if (!loc.hash || !signals.length) return
     const el = document.getElementById(decodeURIComponent(loc.hash.slice(1)))
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el?.scrollIntoView({ block: 'start' })
   }, [loc.hash, signals.length])
   const [levels, setLevels] = useState<Set<EvidenceLevel>>(new Set())
   const [onlyFragile, setOnlyFragile] = useState(false)
@@ -48,7 +48,8 @@ export function SignalsPage() {
   return (
     <>
       <PageHeader
-        title="Сигнали"
+        label="Сигнали"
+        title="що справді *повторюється*"
         description="Що помічено, у кого і скільки, докази за і проти, рівень доказовості, стійкість і вердикт скептика. Що з цим робити — вирішує команда."
         method={
           <>
@@ -79,8 +80,8 @@ export function SignalsPage() {
                 onClick={() => toggle(l)}
                 title={EVIDENCE_HINTS[l]}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
-                  levels.has(l) ? 'border-primary bg-accent-soft text-primary' : 'border-border hover:bg-muted',
+                  'rounded-md border-2 px-4 py-1 font-bold focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
+                  levels.has(l) ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted',
                 )}
               >
                 {EVIDENCE_LABELS[l]} <span className="tabular-nums text-muted-foreground">{counts[l]}</span>
@@ -91,8 +92,8 @@ export function SignalsPage() {
               aria-pressed={onlyFragile}
               onClick={() => setOnlyFragile((v) => !v)}
               className={cn(
-                'rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
-                onlyFragile ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border hover:bg-muted',
+                'rounded-md border-2 px-4 py-1 font-bold focus-visible:outline-2 focus-visible:outline-ring cursor-pointer',
+                onlyFragile ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted',
               )}
             >
               Лише крихкі
@@ -101,8 +102,8 @@ export function SignalsPage() {
               Показано {shown.length} з {signals.length}
             </span>
           </fieldset>
-          <DataState loading={sig.loading} error={sig.error} empty={shown.length === 0} onRetry={sig.reload} emptyTitle={signals.length ? 'Немає сигналів за цим фільтром' : 'Ще немає сигналів'} emptyHint={signals.length ? 'Змініть фільтр.' : 'Сигнали з’являються після етапів «Теми» і «Сигнали» — запустіть конвеєр.'}>
-            <div className="flex flex-col gap-4">
+          <DataState loading={sig.loading} error={sig.error} empty={shown.length === 0} onRetry={sig.reload} emptyTitle={signals.length ? 'Немає сигналів за цим фільтром' : 'Ще немає сигналів'} emptyHint={signals.length ? 'Зміни фільтр.' : 'Сигнали з’являються після етапів «Теми» і «Сигнали» — запусти конвеєр.'}>
+            <div className="flex flex-col gap-8">
               {shown.map((s) => (
                 <div key={s.id} id={`signal-${s.id}`} className="scroll-mt-24">
                   <SignalCard s={s} onChanged={sig.reload} />
@@ -134,7 +135,7 @@ function ThemesTab({ projectId }: { projectId: string }) {
   const t = useApi(() => api.themes(projectId), [projectId])
   const themes = normalizeThemes(t.data)
   return (
-    <DataState loading={t.loading} error={t.error} empty={themes.length === 0} onRetry={t.reload} emptyHint="Теми з’являються після етапу «Теми» — запустіть конвеєр.">
+    <DataState loading={t.loading} error={t.error} empty={themes.length === 0} onRetry={t.reload} emptyHint="Теми з’являються після етапу «Теми» — запусти конвеєр.">
       <p className="mb-4 max-w-3xl text-sm text-muted-foreground">{str(t.data, 'note') ?? 'Claude групує коди в теми; незалежна тематична модель на TF-IDF їх перевіряє. Для кожної теми окремо шукаються суперечливі випадки.'}</p>
       <div className="grid gap-4 md:grid-cols-2">
         {themes.map((th) => (
@@ -150,7 +151,7 @@ function ThemesTab({ projectId }: { projectId: string }) {
                   </Badge>
                 )}
               </div>
-              <h3 className="font-serif text-lg font-semibold">{th.name}</h3>
+              <h3 className="font-serif text-xl italic">{th.name}</h3>
               {th.description && <p className="text-sm text-muted-foreground">{th.description}</p>}
               {th.codes.length > 0 && (
                 <div className="flex flex-wrap gap-1">
@@ -162,11 +163,11 @@ function ThemesTab({ projectId }: { projectId: string }) {
                 </div>
               )}
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">За — {th.evidence.length} цит.</p>
+                <p className="mb-1 label-caps text-muted-foreground">За — {th.evidence.length} цит.</p>
                 {th.evidence.length ? <QuoteList quotes={th.evidence} tone="for" limit={3} /> : <p className="text-sm text-destructive">Дослівних цитат немає.</p>}
               </div>
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Проти — {th.counter.length || th.counterIds.length} цит.</p>
+                <p className="mb-1 label-caps text-muted-foreground">Проти — {th.counter.length || th.counterIds.length} цит.</p>
                 {th.counter.length ? (
                   <QuoteList quotes={th.counter} tone="against" limit={2} />
                 ) : th.counterIds.length ? (
@@ -209,11 +210,11 @@ function SaturationTab({ projectId }: { projectId: string }) {
         id="sat-h"
       >
         {str(d, 'summary') && <p className="mb-4 text-sm">{str(d, 'summary')}</p>}
-        <ol className="flex flex-col gap-1.5" aria-label="Середня кількість нових кодів за порядковим номером розмови">
+        <ol className="flex flex-col gap-4" aria-label="Середня кількість нових кодів за порядковим номером розмови">
           {per.map((n, i) => (
-            <li key={i} className="grid grid-cols-[6rem_1fr_3rem] items-center gap-3 text-sm">
+            <li key={i} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
               <span className="text-xs text-muted-foreground">розмова {i + 1}</span>
-              <span className="h-3 rounded-sm bg-primary/40" style={{ width: `${(n / max) * 100}%`, minWidth: n ? 4 : 0 }} aria-hidden />
+              <span className="h-6 rounded-sm bg-primary" style={{ width: `${(n / max) * 100}%`, minWidth: n ? 4 : 0 }} aria-hidden />
               <span className="tabular-nums">{n.toFixed(1)}</span>
             </li>
           ))}
@@ -251,12 +252,12 @@ function QuadrantMatrix({ signals }: { signals: ReturnType<typeof normalizeSigna
       description="Вертикаль — наскільки часто тема болить людям у цій вибірці; горизонталь — чи збігається з ДНК бренду. Це спосіб розкласти сигнали, а не вирішення, що робити."
       id="quadrant-h"
     >
-      <div className="grid gap-3 md:grid-cols-2" role="list">
+      <div className="grid gap-8 md:grid-cols-2" role="list">
         {order.map((q) => {
           const items = signals.filter((x) => x.quadrant === q)
           return (
-            <div key={q} role="listitem" className="rounded-lg border border-border p-4">
-              <h3 className="font-medium">{QUADRANTS[q].label}</h3>
+            <div key={q} role="listitem" className="border-t-2 border-foreground pt-6">
+              <h3 className="font-serif text-xl italic">{QUADRANTS[q].label}</h3>
               <p className="mb-2 text-xs text-muted-foreground">{QUADRANTS[q].hint}</p>
               {items.length ? (
                 <ul className="flex flex-col gap-1 text-sm">
@@ -283,7 +284,7 @@ function QuadrantMatrix({ signals }: { signals: ReturnType<typeof normalizeSigna
 
 const HYP_STATUS: Record<string, { label: string; cls: string }> = {
   supported: { label: 'дані підтримують', cls: 'bg-[var(--ev-behavior-bg)] text-[var(--ev-behavior-fg)]' },
-  contradicted: { label: 'дані суперечать', cls: 'bg-destructive/10 text-destructive' },
+  contradicted: { label: 'дані суперечать', cls: 'border-destructive bg-transparent text-destructive' },
   not_enough: { label: 'даних недостатньо', cls: 'bg-muted text-muted-foreground' },
 }
 
@@ -291,10 +292,10 @@ function HypothesesBlock({ items }: { items: Hypothesis[] }) {
   return (
     <Section
       title="Гіпотези команди проти даних"
-      description="Гіпотези з плану, зіставлені з сигналами вже після розбору «наосліп». Збіг не означає доведення: дивіться на рівень доказовості пов’язаних сигналів."
+      description="Гіпотези з плану, зіставлені з сигналами вже після розбору «наосліп». Збіг не означає доведення: дивись на рівень доказовості пов’язаних сигналів."
       id="hyp-h"
     >
-      <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
+      <ul className="flex flex-col divide-y divide-border border-y border-border">
         {items.map((h) => {
           const st = HYP_STATUS[h.status] ?? { label: h.status || 'не перевірено', cls: 'bg-muted text-muted-foreground' }
           return (
@@ -303,7 +304,7 @@ function HypothesesBlock({ items }: { items: Hypothesis[] }) {
                 <span className="font-mono text-xs text-muted-foreground">{h.id}</span>
                 <Badge className={`border-transparent ${st.cls}`}>{st.label}</Badge>
                 {h.signalKeys.map((k) => (
-                  <Link key={k} to={`#signal-${k}`} onClick={() => document.getElementById(`signal-${k}`)?.scrollIntoView({ behavior: 'smooth' })} className="font-mono text-xs text-primary hover:underline">
+                  <Link key={k} to={`#signal-${k}`} onClick={() => document.getElementById(`signal-${k}`)?.scrollIntoView()} className="font-mono text-xs text-primary hover:underline">
                     {k}
                   </Link>
                 ))}
@@ -313,11 +314,11 @@ function HypothesesBlock({ items }: { items: Hypothesis[] }) {
               {(h.quotesFor.length > 0 || h.quotesAgainst.length > 0) ? (
                 <div className="mt-2 grid gap-4 md:grid-cols-2">
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">За — {h.quotesFor.length}</p>
+                    <p className="mb-1 label-caps text-muted-foreground">За — {h.quotesFor.length}</p>
                     {h.quotesFor.length ? <QuoteList quotes={h.quotesFor} tone="for" limit={2} /> : <p className="text-sm text-muted-foreground">Немає.</p>}
                   </div>
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Проти — {h.quotesAgainst.length}</p>
+                    <p className="mb-1 label-caps text-muted-foreground">Проти — {h.quotesAgainst.length}</p>
                     {h.quotesAgainst.length ? <QuoteList quotes={h.quotesAgainst} tone="against" limit={2} /> : <p className="text-sm text-muted-foreground">Не знайдено.</p>}
                   </div>
                 </div>

@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Circle } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
@@ -34,7 +33,7 @@ export function StartSteps({ pipelineStarted, force, onRun }: { pipelineStarted:
   if (!force && dataOk && pipelineStarted) return null
   const current = steps.findIndex((s) => !s.done)
   return (
-    <Card className="mb-10" role="region" aria-labelledby="start-h">
+    <Card className="mb-16" role="region" aria-labelledby="start-h">
       <CardHeader>
         <CardTitle as="h2" id="start-h">
           Покроковий старт
@@ -42,12 +41,15 @@ export function StartSteps({ pipelineStarted, force, onRun }: { pipelineStarted:
         <CardDescription>Чотири кроки від порожнього проєкту до першого розбору. Кроки можна проходити в будь-якому порядку; для швидкої спроби є демо-набір на екрані «Проєкти».</CardDescription>
       </CardHeader>
       <CardContent>
-        <ol className="grid gap-3 md:grid-cols-4">
+        <ol className="grid gap-8 md:grid-cols-2 2xl:grid-cols-4">
           {steps.map((s, i) => (
-            <li key={s.title} className={`flex flex-col gap-2 rounded-lg border p-4 ${i === current ? 'border-primary' : 'border-border'}`} aria-current={i === current ? 'step' : undefined}>
-              <p className="flex items-center gap-2 text-sm font-medium">
-                {s.done ? <CheckCircle2 className="size-4 text-[var(--ev-behavior-fg)]" aria-hidden /> : <Circle className="size-4 text-muted-foreground" aria-hidden />}
-                {i + 1}. {s.title}
+            <li key={s.title} className={`flex flex-col gap-3 border-t-2 pt-6 ${i === current ? 'border-primary' : 'border-border'}`} aria-current={i === current ? 'step' : undefined}>
+              <p className="font-serif text-xl italic">
+                <span className="block" aria-hidden>
+                  {i + 1}
+                </span>
+                {s.title}
+                {s.done && <span className="block font-sans text-base font-normal not-italic text-muted-foreground">зроблено</span>}
                 <span className="sr-only">{s.done ? ' — виконано' : ' — не виконано'}</span>
               </p>
               <p className="flex-1 text-xs text-muted-foreground">{s.hint}</p>

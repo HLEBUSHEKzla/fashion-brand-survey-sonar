@@ -1,16 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { LogIn } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineError } from '@/components/states'
 import { Logo } from '@/components/Logo'
-import { ThemeToggle } from '@/components/ThemeToggle'
+import { useGround } from '@/lib/theme'
 
 export function LoginPage() {
+  useGround('ink')
   const { user, login } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
@@ -37,40 +36,30 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="flex justify-end p-4">
-        <ThemeToggle />
+    <main id="main" className="page-fade flex min-h-screen flex-col gap-16 p-6 lg:p-16">
+      <div>
+        <Logo />
+        <h1 className="display-1 mt-10 max-w-4xl">
+          почуй свою <em>аудиторію</em>
+        </h1>
+        <p className="mt-6 max-w-xl text-lg text-muted-foreground">Сигнали з доказами. Рішення — за тобою і командою.</p>
       </div>
-      <main id="main" className="flex flex-1 items-center justify-center px-4 pb-24">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 text-center">
-            <Logo className="text-2xl" />
-            <p className="mt-3 text-sm text-muted-foreground">Дослідження аудиторії бренду: сигнали з доказами, рішення — за командою.</p>
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle as="h1" className="text-lg">
-                Вхід
-              </CardTitle>
-              <CardDescription>Обліковий запис видає власник проєкту.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-                <Field label="Email" htmlFor="email">
-                  <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-                </Field>
-                <Field label="Пароль" htmlFor="password">
-                  <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-                </Field>
-                <InlineError message={error} />
-                <Button type="submit" disabled={pending || !email || !password}>
-                  <LogIn aria-hidden /> {pending ? 'Входимо…' : 'Увійти'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
+      <div className="mt-auto w-full max-w-md">
+        <h2 className="mb-2 font-serif text-2xl italic">Вхід</h2>
+        <p className="mb-6 text-muted-foreground">Обліковий запис видає власник проєкту.</p>
+        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+          <Field label="Email" htmlFor="email">
+            <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          </Field>
+          <Field label="Пароль" htmlFor="password">
+            <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <InlineError message={error} />
+          <Button type="submit" disabled={pending || !email || !password}>
+            {pending ? 'Входимо…' : 'Увійти'}
+          </Button>
+        </form>
+      </div>
+    </main>
   )
 }

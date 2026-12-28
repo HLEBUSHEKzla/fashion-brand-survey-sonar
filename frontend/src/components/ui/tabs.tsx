@@ -7,7 +7,7 @@ export const Tabs = TabsPrimitive.Root
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
-      className={cn('inline-flex h-10 items-center gap-1 rounded-md bg-muted p-1 text-muted-foreground', className)}
+      className={cn('flex flex-wrap items-center gap-x-8 gap-y-3 text-muted-foreground', className)}
       {...props}
     />
   )
@@ -16,7 +16,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm cursor-pointer',
+        'border-b-2 border-transparent py-2 text-left font-bold focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 data-[state=active]:border-foreground data-[state=active]:text-foreground cursor-pointer',
         className,
       )}
       {...props}
@@ -24,5 +24,5 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   )
 }
 export function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn('mt-4 focus-visible:outline-2 focus-visible:outline-ring', className)} {...props} />
+  return <TabsPrimitive.Content className={cn('mt-10 focus-visible:outline-2 focus-visible:outline-ring', className)} {...props} />
 }

@@ -25,11 +25,11 @@ export function SaturationChart({ points, threshold }: { points: SatPoint[]; thr
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={pad.l} x2={W - pad.r} y1={pad.t + ih * (1 - f)} y2={pad.t + ih * (1 - f)} className="stroke-border" strokeWidth={1} />
-            <text x={pad.l - 6} y={pad.t + ih * (1 - f) + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
+            <text x={pad.l - 6} y={pad.t + ih * (1 - f) + 4} textAnchor="end" className="fill-muted-foreground text-[12px]">
               {Number.isInteger(maxCodes * f) ? maxCodes * f : ''}
             </text>
             {hasInfo && (
-              <text x={W - pad.r + 6} y={pad.t + ih * (1 - f) + 4} className="fill-muted-foreground text-[10px]">
+              <text x={W - pad.r + 6} y={pad.t + ih * (1 - f) + 4} className="fill-muted-foreground text-[12px]">
                 {(maxInfo * f * 100).toFixed(0)}%
               </text>
             )}
@@ -37,8 +37,8 @@ export function SaturationChart({ points, threshold }: { points: SatPoint[]; thr
         ))}
         {points.map((p, i) => (
           <g key={i}>
-            <rect x={x(i) - bw / 2} y={yCodes(p.newCodes ?? 0)} width={bw} height={pad.t + ih - yCodes(p.newCodes ?? 0)} rx={2} className="fill-primary/25" />
-            <text x={x(i)} y={H - pad.b + 16} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+            <rect x={x(i) - bw / 2} y={yCodes(p.newCodes ?? 0)} width={bw} height={pad.t + ih - yCodes(p.newCodes ?? 0)} rx={6} className="fill-primary/40" />
+            <text x={x(i)} y={H - pad.b + 16} textAnchor="middle" className="fill-muted-foreground text-[12px]">
               {p.label}
             </text>
           </g>
@@ -48,7 +48,7 @@ export function SaturationChart({ points, threshold }: { points: SatPoint[]; thr
         {threshold !== undefined && hasInfo && (
           <g>
             <line x1={pad.l} x2={W - pad.r} y1={yInfo(threshold)} y2={yInfo(threshold)} className="stroke-destructive" strokeDasharray="4 4" strokeWidth={1.5} />
-            <text x={pad.l + 4} y={yInfo(threshold) - 4} className="fill-destructive text-[10px]">
+            <text x={pad.l + 4} y={yInfo(threshold) - 4} className="fill-destructive text-[12px]">
               поріг {(threshold * 100).toFixed(0)}%
             </text>
           </g>

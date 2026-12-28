@@ -1,9 +1,9 @@
 import { BudgetNote } from '@/components/BudgetNote'
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertTriangle, Send } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
+import { useGround } from '@/lib/theme'
 import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
 import { PageHeader } from '@/components/page'
 import { InlineError, Spinner } from '@/components/states'
@@ -56,6 +56,7 @@ function normalizeTurn(t: Loose): Turn {
 }
 
 export function ChatPage() {
+  useGround('cobalt')
   const { id } = useProject()
   const hist = useApi(() => api.chatHistory(id), [id])
   const [turns, setTurns] = useState<Turn[]>([])
@@ -74,7 +75,7 @@ export function ChatPage() {
   }, [hist.data])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    endRef.current?.scrollIntoView({ block: 'end' })
   }, [turns.length, pending])
 
   async function ask(e?: FormEvent) {
@@ -98,7 +99,8 @@ export function ChatPage() {
   return (
     <>
       <PageHeader
-        title="Чат з дослідженням"
+        label="Чат"
+        title="спитай у *людей*"
         description="Питання до знеособленого корпусу. Відповідь посилається на конкретні фрагменти; якщо даних бракує, система прямо так і каже."
         method={
           <>
@@ -109,20 +111,20 @@ export function ChatPage() {
       />
       <div className="flex flex-col gap-6" aria-live="polite">
         {hist.loading && !hist.data && <Spinner />}
-        {turns.length === 0 && !hist.loading && <p className="text-sm text-muted-foreground">Спитайте, наприклад: «Що казали про шви на п’ятці?»</p>}
+        {turns.length === 0 && !hist.loading && <p className="text-sm text-muted-foreground">Спитай, наприклад: «Що казали про шви на п’ятці?»</p>}
         {turns.map((t, i) => (
           <Fragment key={i}>
-            <div className="ml-auto max-w-[80%] rounded-lg bg-accent-soft px-4 py-3 text-sm">{t.question}</div>
-            <article className="max-w-[90%] rounded-lg border border-border bg-card px-5 py-4" aria-label={`Відповідь на: ${t.question}`}>
+            <div className="max-w-3xl border-t-2 border-primary pt-6 font-serif text-2xl italic">{t.question}</div>
+            <article className="mb-8 max-w-3xl" aria-label={`Відповідь на: ${t.question}`}>
               {t.insufficient && (
-                <p className="mb-3 flex items-center gap-2 rounded-md bg-[var(--ev-signal-bg)] px-3 py-2 text-sm font-medium text-[var(--ev-signal-fg)]">
-                  <AlertTriangle className="size-4" aria-hidden /> Даних недостатньо для впевненої відповіді
+                <p className="mb-4 font-bold">
+                  Даних недостатньо для впевненої відповіді
                 </p>
               )}
               <div className="whitespace-pre-wrap leading-relaxed">{withLinks(t.answer)}</div>
               {t.unsupported.length > 0 && (
-                <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                  <p className="mb-1 font-medium text-destructive">Твердження без підтвердження в даних:</p>
+                <div className="mt-6">
+                  <p className="mb-3 font-bold">Твердження без підтвердження в даних:</p>
                   <ul className="list-disc pl-5">
                     {t.unsupported.map((u, j) => (
                       <li key={j}>{u}</li>
@@ -132,8 +134,8 @@ export function ChatPage() {
               )}
               {t.citations.length > 0 && (
                 <details className="mt-3">
-                  <summary className="cursor-pointer text-sm font-medium text-primary">Джерела: {t.citations.length}</summary>
-                  <div className="mt-2 flex flex-col gap-2">
+                  <summary className="w-fit cursor-pointer font-bold underline decoration-2 underline-offset-8">Джерела: {t.citations.length}</summary>
+                  <div className="mt-6 flex flex-col gap-6">
                     {t.citations.map((c, j) => (
                       <Quote key={j} q={c} tone="neutral" />
                     ))}
@@ -159,7 +161,7 @@ export function ChatPage() {
         <label htmlFor="chat-q" className="sr-only">
           Питання до дослідження
         </label>
-        <div className="flex gap-2">
+        <div className="flex items-end gap-4">
           <Textarea
             id="chat-q"
             value={q}
@@ -170,11 +172,11 @@ export function ChatPage() {
                 void ask()
               }
             }}
-            placeholder="Ваше питання… (Enter — надіслати, Shift+Enter — новий рядок)"
-            className="min-h-[52px]"
+            placeholder="Твоє питання… (Enter — надіслати, Shift+Enter — новий рядок)"
+            className="min-h-16"
           />
-          <Button type="submit" disabled={pending || !q.trim()} aria-label="Надіслати питання" className="h-auto">
-            <Send aria-hidden />
+          <Button type="submit" disabled={pending || !q.trim()} aria-label="Надіслати питання" >
+            Спитати
           </Button>
         </div>
         <BudgetNote className="mt-1" />

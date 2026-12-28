@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Pencil, Plus, Scale, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { BudgetNote } from '@/components/BudgetNote'
 import { Select } from '@/components/ui/select'
@@ -44,7 +44,8 @@ export function IdeasPage() {
   return (
     <>
       <PageHeader
-        title="Банк ідей"
+        label="Банк ідей"
+        title="ідеї, які варто *перевірити*"
         description="Нові пропозиції команди, оцінені на основі сигналів дослідження. Оцінка — діапазон з доказами, а не вердикт."
         method={
           <>
@@ -56,7 +57,7 @@ export function IdeasPage() {
       {canEdit && <AddIdea projectId={id} onAdded={ideas.reload} />}
       <InlineError message={err} />
       <Section title="Ідеї" id="ideas-h">
-        <DataState loading={ideas.loading} error={ideas.error} empty={items.length === 0} onRetry={ideas.reload} emptyTitle="Ідей ще немає" emptyHint="Додайте першу ідею вище.">
+        <DataState loading={ideas.loading} error={ideas.error} empty={items.length === 0} onRetry={ideas.reload} emptyTitle="Ідей ще немає" emptyHint="Додай першу ідею вище.">
           <div className="flex flex-col gap-4">
             {items.map((it, i) => {
               const iid = str(it, 'id') ?? String(i)
@@ -75,12 +76,12 @@ export function IdeasPage() {
                         <div className="flex flex-wrap items-start gap-1">
                           <span className="flex flex-col items-end">
                             <Button variant="outline" size="sm" onClick={() => run(iid)} disabled={busy === iid}>
-                              <Scale aria-hidden /> {busy === iid ? 'Оцінюємо…' : a ? 'Оцінити повторно' : 'Оцінити'}
+                              {busy === iid ? 'Оцінюємо…' : a ? 'Оцінити повторно' : 'Оцінити'}
                             </Button>
                             <BudgetNote className="mt-0.5" />
                           </span>
                           <Button variant="ghost" size="sm" onClick={() => setEditing(it)}>
-                            <Pencil aria-hidden /> Правка і статус
+                            Правка і статус
                           </Button>
                           <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive" onClick={() => setDeleting(it)} aria-label={`Видалити ідею ${str(it, 'title')}`}>
                             <Trash2 aria-hidden />
@@ -150,7 +151,7 @@ function EditIdea({ projectId, it, onClose, onSaved }: { projectId: string; it: 
   return (
     <ConfirmDialog
       title="Ідея: правка і статус тесту"
-      description="Поріг успіху запишіть до запуску тесту, результат — після. Так видно, чи тест справді щось перевірив."
+      description="Поріг успіху запиши до запуску тесту, результат — після. Так видно, чи тест справді щось перевірив."
       confirmLabel="Зберегти"
       onConfirm={async () => {
         await api.patchIdea(projectId, str(it, 'id') ?? '', { title: title.trim(), description: description.trim(), status, test_threshold: threshold.trim(), test_result: result.trim() })
@@ -200,8 +201,8 @@ function AddIdea({ projectId, onAdded }: { projectId: string; onAdded: () => voi
   return (
     <Card className="mb-10">
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <Plus className="size-4" aria-hidden /> Нова ідея
+        <CardTitle as="h2">
+          Нова ідея
         </CardTitle>
       </CardHeader>
       <CardContent>

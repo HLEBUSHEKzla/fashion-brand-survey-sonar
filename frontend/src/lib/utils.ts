@@ -86,3 +86,8 @@ export function pct(v: number | undefined, digits = 0): string {
   const x = v <= 1 ? v * 100 : v
   return `${x.toFixed(digits)}%`
 }
+
+/** Заголовки H1 і H2 набираються з малої літери; абревіатури, латиниця і власні назви лишаються. */
+export function lowerFirst(s: string): string {
+  return /^[А-ЯІЇЄҐ][а-яіїєґ’\s]/.test(s) && !/^(Кано|Сонар)/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
+}

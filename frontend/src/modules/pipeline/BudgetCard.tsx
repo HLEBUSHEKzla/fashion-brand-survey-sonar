@@ -1,4 +1,3 @@
-import { Wallet } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { formatUsd } from '@/lib/utils'
@@ -45,8 +44,8 @@ export function BudgetCard({ refreshKey }: { refreshKey?: unknown }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Wallet className="size-4" aria-hidden /> Бюджет моделі
+        <CardTitle>
+          Бюджет моделі
         </CardTitle>
         <CardDescription>
           Витрати на Claude API за всіма задачами.
@@ -60,8 +59,8 @@ export function BudgetCard({ refreshKey }: { refreshKey?: unknown }) {
         {d && (
           <div className="flex flex-col gap-4">
             <div>
-              <p className="font-serif text-3xl font-semibold tabular-nums">
-                {formatUsd(d.spent_usd)} <span className="text-base font-normal text-muted-foreground">з {formatUsd(d.limit_usd)}</span>
+              <p className="font-serif text-3xl italic">
+                {formatUsd(d.spent_usd)} <span className="font-sans text-base font-normal not-italic text-muted-foreground">з {formatUsd(d.limit_usd)}</span>
               </p>
               <Progress className="mt-3" value={share * 100} label="Частка витраченого бюджету" tone={d.alert ? 'destructive' : 'primary'} />
               <p className="mt-2 text-xs text-muted-foreground">

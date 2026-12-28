@@ -9,9 +9,9 @@ export function Progress({ value, label, className, tone = 'primary' }: { value:
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v)}
-      className={cn('h-2 w-full overflow-hidden rounded-full bg-muted', className)}
+      className={cn('h-4 w-full overflow-hidden rounded-sm bg-muted', className)}
     >
-      <div className={cn('h-full rounded-full transition-all', tone === 'destructive' ? 'bg-destructive' : 'bg-primary')} style={{ width: `${v}%` }} />
+      <div className={cn('h-full rounded-sm', tone === 'destructive' ? 'bg-destructive' : 'bg-primary')} style={{ width: `${v}%` }} />
     </div>
   )
 }
