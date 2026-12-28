@@ -111,7 +111,7 @@ function Contrasts({ projectId, refreshKey }: { projectId: Id; refreshKey?: unkn
           <ul className="mt-2 flex flex-col divide-y divide-border border-y border-border">
             {rows.map((d, i) => (
               <li key={i} className="py-2 text-sm">
-                <span className="font-mono text-xs text-muted-foreground">{str(d, 'question')}</span> «{str(d, 'option')}»: <strong>{num(d, 'k')} з {num(d, 'n')}</strong> у групі «
+                <span className="text-muted-foreground">{str(d, 'question')} {str(d, 'text')}</span> «{str(d, 'option')}»: <strong>{num(d, 'k')} з {num(d, 'n')}</strong> у групі «
                 {str(d, 'group')}», {num(d, 'rest_k')} з {num(d, 'rest_n')} серед решти
                 <span className="text-xs text-muted-foreground"> · q = {num(d, 'q')?.toFixed(3)}</span>
               </li>

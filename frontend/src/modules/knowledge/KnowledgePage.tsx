@@ -8,7 +8,7 @@ import { Plus, ShieldQuestion } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useProject } from '@/lib/project'
-import { arr, formatDate, list, pick, str, textOf, type Loose } from '@/lib/utils'
+import { arr, formatDate, list, pick, str, textOf, type Loose, plural } from '@/lib/utils'
 import { PageHeader, Section } from '@/components/page'
 import { DataState, InlineError } from '@/components/states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -97,7 +97,7 @@ export function KnowledgePage() {
                             str(d, 'created_at', 'date') && formatDate(str(d, 'created_at', 'date')),
                             str(d, 'version') && `версія ${str(d, 'version')}`,
                             str(d, 'checked_at') && `перевірено ${formatDate(str(d, 'checked_at'))}`,
-                            arr(d, 'claims').length && `${arr(d, 'claims').length} тверджень`,
+                            arr(d, 'claims').length && `${arr(d, 'claims').length} ${plural(arr(d, 'claims').length, 'твердження', 'твердження', 'тверджень')}`,
                           ]
                             .filter(Boolean)
                             .join(' · ')}

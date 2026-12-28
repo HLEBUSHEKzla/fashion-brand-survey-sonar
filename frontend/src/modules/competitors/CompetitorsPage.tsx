@@ -226,7 +226,7 @@ function PositioningMap({ projectId, refreshKey }: { projectId: string; refreshK
           <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto w-full max-w-2xl" role="img" aria-label={`Карта позиціонування: ${points.map((p) => `${str(p, 'name')} (${num(p, 'x')}; ${num(p, 'y')})`).join(', ')}`}>
             <line x1={pad} x2={W - pad} y1={H / 2} y2={H / 2} className="stroke-border" />
             <line y1={pad} y2={H - pad} x1={W / 2} x2={W / 2} className="stroke-border" />
-            <text x={pad} y={H / 2 - 6} className="fill-muted-foreground text-[12px]">{xl}</text>
+            <text x={pad} y={H / 2 + 16} className="fill-muted-foreground text-[12px]">{xl}</text>
             <text x={W - pad} y={H / 2 + 16} textAnchor="end" className="fill-muted-foreground text-[12px]">{xr}</text>
             <text x={W / 2 + 6} y={H - pad + 16} className="fill-muted-foreground text-[12px]">{yb}</text>
             <text x={W / 2 + 6} y={pad - 10} className="fill-muted-foreground text-[12px]">{yt}</text>
