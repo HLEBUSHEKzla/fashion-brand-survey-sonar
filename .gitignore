@@ -12,3 +12,6 @@ uploads/
 backend/seed/demo_users.json
 test_data_private/
 checkpoints.db*
+
+# Копії бази перед чищенням
+backups/
