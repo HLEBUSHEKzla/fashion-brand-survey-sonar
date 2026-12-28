@@ -51,6 +51,17 @@ const TASK_LABELS: Record<string, string> = {
   research: 'Інтернет',
 }
 
+type TaskCost = { task: string; calls?: number; cost_usd?: number }
+
+/** Виклики стенду порівняння й перевірок зводяться в один рядок, порожні не показуються. */
+function byTask(rows: TaskCost[]): TaskCost[] {
+  const service = rows.filter((r) => /^(bench|smoke)\./.test(r.task))
+  const own = rows.filter((r) => !service.includes(r) && (r.cost_usd ?? 0) > 0)
+  if (!service.length) return own
+  const sum = (key: 'calls' | 'cost_usd') => service.reduce((n, r) => n + (r[key] ?? 0), 0)
+  return [...own, { task: 'Порівняння з чатом і перевірки', calls: sum('calls'), cost_usd: sum('cost_usd') }]
+}
+
 export function BudgetCard({ refreshKey }: { refreshKey?: unknown }) {
   const b = useApi(() => api.budget(), [refreshKey])
   const d = b.data
@@ -97,7 +108,7 @@ export function BudgetCard({ refreshKey }: { refreshKey?: unknown }) {
                   </TR>
                 </THead>
                 <TBody>
-                  {d.by_task.map((t) => (
+                  {byTask(d.by_task).map((t) => (
                     <TR key={t.task}>
                       <TD>{TASK_LABELS[t.task] ?? t.task}</TD>
                       <TD className="text-right tabular-nums">{t.calls ?? '—'}</TD>

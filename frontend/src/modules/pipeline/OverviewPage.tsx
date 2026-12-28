@@ -249,7 +249,7 @@ function StageRow({ s, number, canReset, onReset }: { s: Stage; number: number; 
           )}
         </div>
         {summary && <p className="mt-0.5 text-sm text-muted-foreground">{summary}</p>}
-        {s.finishedAt && <p className="text-xs text-muted-foreground">завершено {formatDate(s.finishedAt)}</p>}
+        {s.finishedAt && s.status === 'done' && <p className="text-xs text-muted-foreground">завершено {formatDate(s.finishedAt)}</p>}
         {s.detail && <p className="mt-0.5 text-sm text-muted-foreground">{s.detail}</p>}
         {s.error && (
           <p className="mt-0.5 flex items-center gap-1 text-sm text-destructive">
