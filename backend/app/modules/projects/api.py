@@ -3,6 +3,9 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
+from app.shared.db import Base
+from app.shared.events import publish
+
 from app.modules.projects.infrastructure.models import ProjectRow, WaveRow
 
 
@@ -33,4 +36,18 @@ def create_project(s: Session, name: str, description: str = "") -> ProjectRow:
 def set_brand(s: Session, project_id: int, brand_dna: str, research_goals: str) -> None:
     p = s.get(ProjectRow, project_id)
     p.brand_dna, p.research_goals = brand_dna, research_goals
+    s.commit()
+
+
+# Витрати лишаються і після видалення проєкту: ліміт бюджету спільний
+_KEEP = {"llm_calls"}
+
+
+def delete_project(s: Session, project_id: int) -> None:
+    """Видаляє дані проєкту з усіх таблиць, де є project_id."""
+    publish(s, "ProjectDeleting", {"project_id": project_id})
+    for table in reversed(Base.metadata.sorted_tables):
+        if "project_id" in table.c and table.name not in _KEEP:
+            s.execute(table.delete().where(table.c.project_id == project_id))
+    s.delete(s.get(ProjectRow, project_id))
     s.commit()

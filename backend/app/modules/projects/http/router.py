@@ -1,18 +1,23 @@
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.identity.api import CurrentUser, Role, current_user, grant, project_access, project_ids_of, role_in
-from app.modules.projects.api import create_project, set_brand
+from app.modules.projects.api import create_project, delete_project, set_brand
 from app.modules.projects.infrastructure.models import ProjectRow
 from app.shared.db import get_session
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
+class ProjectPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+
+
 class ProjectIn(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
     description: str = ""
 
 
@@ -48,4 +53,21 @@ def get_project(project_id: int, user=Depends(project_access()), s: Session = De
 @router.put("/{project_id}/brand")
 def put_brand(project_id: int, body: BrandIn, user=Depends(project_access(Role.ANALYST)), s: Session = Depends(get_session)):
     set_brand(s, project_id, body.brand_dna, body.research_goals)
+    return {"ok": True}
+
+
+@router.patch("/{project_id}")
+def patch_project(project_id: int, body: ProjectPatch, user=Depends(project_access(Role.ANALYST)), s: Session = Depends(get_session)):
+    p = s.get(ProjectRow, project_id)
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(p, k, v)
+    s.commit()
+    return _out(p, role_in(s, user.id, project_id).value)
+
+
+@router.delete("/{project_id}")
+def remove_project(project_id: int, confirm: str, user=Depends(project_access(Role.OWNER)), s: Session = Depends(get_session)):
+    if confirm != s.get(ProjectRow, project_id).name:
+        raise HTTPException(422, "Для видалення введіть точну назву проєкту")
+    delete_project(s, project_id)
     return {"ok": True}
