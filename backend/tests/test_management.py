@@ -112,3 +112,24 @@ def test_rate_limit_window():
 def test_methods_registry_has_sources(client, viewer):
     data = client.get("/api/methods", headers=viewer).json()["methods"]
     assert len(data) >= 20 and all(m["source_url"].startswith("https://") for m in data)
+
+
+def test_project_is_not_deleted_while_pipeline_runs(client, own, monkeypatch):
+    from app.modules.orchestration.application import commands
+    monkeypatch.setattr(commands, "is_running", lambda pid: True)
+    r = client.delete(own["url"], headers=own["h"], params={"confirm": own["name"]})
+    assert r.status_code == 409
+    assert client.get(own["url"], headers=own["h"]).status_code == 200
+
+
+def test_resume_after_budget_pause_starts_new_counter(client, own, monkeypatch):
+    """Після паузи через ліміт прогону продовження отримує новий лічильник, інакше воно б одразу спинилося знову."""
+    from app.modules.orchestration.application import commands
+    monkeypatch.setattr(commands, "_execute", lambda pid: None)
+    with SessionLocal() as s:
+        row = commands.get_run(s, own["id"])
+        row.status, before = "paused", row.generation or 1
+        s.commit()
+    assert commands.start(own["id"])
+    with SessionLocal() as s:
+        assert commands.get_run(s, own["id"]).generation == before + 1

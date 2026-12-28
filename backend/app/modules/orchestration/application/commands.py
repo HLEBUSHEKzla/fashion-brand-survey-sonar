@@ -23,7 +23,7 @@ from app.modules.quant.api import build_questionnaire
 from app.modules.strategy.api import build_alternatives, run_skeptic
 from app.modules.survey_plan.api import run_audit
 from app.shared.db import Base, SessionLocal, utcnow
-from app.shared.events import subscribe
+from app.shared.events import ActionRefused, subscribe
 
 log = logging.getLogger("sonar.pipeline")
 
@@ -156,6 +156,9 @@ def start(project_id: int) -> bool:
             row = get_run(s, project_id)
             if row.status == "waiting":
                 return False
+            if row.status == "paused":
+                # людина свідомо продовжила після ліміту: це новий прогін з новим лічильником, готові етапи не повторюються
+                row.generation = (row.generation or 1) + 1
             row.status, row.error = "running", None
             s.commit()
         t = threading.Thread(target=_execute, args=(project_id,), daemon=True)
@@ -356,7 +359,7 @@ def _on_project_deleting(p: dict) -> None:
     from app.modules.orchestration.application.graph import checkpointer
 
     if is_running(p["project_id"]):
-        raise ValueError("Конвеєр працює")
+        raise ActionRefused("Конвеєр працює. Дочекайтеся паузи або завершення")
     with SessionLocal() as s:
         generation = get_run(s, p["project_id"]).generation or 1
     for g in range(1, generation + 1):

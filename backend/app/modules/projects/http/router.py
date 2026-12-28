@@ -7,6 +7,7 @@ from app.modules.identity.api import CurrentUser, Role, current_user, grant, pro
 from app.modules.projects.api import create_project, delete_project, set_brand
 from app.modules.projects.infrastructure.models import ProjectRow
 from app.shared.db import get_session
+from app.shared.events import ActionRefused
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -69,5 +70,8 @@ def patch_project(project_id: int, body: ProjectPatch, user=Depends(project_acce
 def remove_project(project_id: int, confirm: str, user=Depends(project_access(Role.OWNER)), s: Session = Depends(get_session)):
     if confirm != s.get(ProjectRow, project_id).name:
         raise HTTPException(422, "Для видалення введіть точну назву проєкту")
-    delete_project(s, project_id)
+    try:
+        delete_project(s, project_id)
+    except ActionRefused as exc:
+        raise HTTPException(409, str(exc))
     return {"ok": True}

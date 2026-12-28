@@ -17,6 +17,10 @@ log = logging.getLogger("sonar.events")
 _handlers: dict[str, list[Callable[[dict], None]]] = defaultdict(list)
 
 
+class ActionRefused(Exception):
+    """Підписник не дозволяє дію. На відміну від збою, така відповідь доходить до того, хто публікував."""
+
+
 class OutboxRow(Base):
     __tablename__ = "outbox"
 
@@ -40,5 +44,7 @@ def publish(s: Session, name: str, payload: dict) -> None:
             h(payload)
         row.delivered = True
         s.commit()
+    except ActionRefused:
+        raise
     except Exception:  # подія лишається в outbox недоставленою
         log.exception("Обробник події %s впав", name)
