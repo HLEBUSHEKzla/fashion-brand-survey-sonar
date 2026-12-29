@@ -137,6 +137,8 @@ export function FragmentEdit({ projectId, f, onSaved }: { projectId: string; f: 
 }
 
 const FLAG_LABEL: Record<string, string> = {
+  fast: 'надто швидко',
+  attention: 'неуважно',
   duplicate: 'можливий дублікат',
   short: 'надто короткі відповіді',
   straightlining: 'однакові відповіді підряд',

@@ -244,7 +244,7 @@ def literature(s: Session, project_id: int) -> dict:
             "reasons": _reasons(against, g["own"] > g["strangers"]) if against else [], "cheapest": CHEAPEST.get(kind, CHEAPEST["future"]) if against else ""})
     options = targets(s, project_id) if kinds else []
     return {"ready": bool(kinds), "targets": options, "price": estimate(s, project_id, len(options)), "checked": checked,
-            "note": "Чужі дослідження не замінюють ваших людей. Рівня доказовості вони не змінюють."}
+            "note": "Чужі дослідження не замінюють ваших людей. Надійності висновків вони не додають."}
 
 
 def _strong_against(s: Session, project_id: int) -> list[LiteratureRow]:

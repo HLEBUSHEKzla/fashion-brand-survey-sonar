@@ -5,7 +5,7 @@ import { useProject } from '@/lib/project'
 import { useTitle } from '@/lib/title'
 import { useApi } from '@/lib/useApi'
 import { pathApi } from './api'
-import { Lines, MainButton, Trouble } from './bits'
+import { Lines, MainButton, small, Trouble } from './bits'
 import type { Settled } from './types'
 
 /** Пів сторінки після зустрічі. Лише ухвалене, без виконавців і дат. */
@@ -35,7 +35,7 @@ export function SummaryPage() {
         <h2 className="font-serif text-2xl">До наступної зустрічі</h2>
         <p className="text-lg">{d.after.out}</p>
         <p>Повернутися з цим: {d.after.back}</p>
-        <p className="text-muted-foreground">Досить, коли {d.after.enough}</p>
+        <p className="text-muted-foreground">Досить, коли {small(d.after.enough)}</p>
         {d.after.early && <p>Почати вже зараз, бо це довго: {d.after.early}</p>}
       </section>
       <div className="flex flex-wrap items-center gap-6">
@@ -72,7 +72,7 @@ function Part({ title, items }: { title: string; items: Settled[] }) {
                 <Lines text={x.text} />
               </dd>
             )}
-            {x.reason && <dd className="text-muted-foreground">Бо {x.reason}</dd>}
+            {x.reason && <dd className="text-muted-foreground">Чому: {x.reason}</dd>}
           </div>
         ))}
       </dl>

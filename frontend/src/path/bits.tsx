@@ -233,6 +233,8 @@ export function Lines({ text }: { text: string }) {
 }
 
 export const money = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v).toLocaleString('uk-UA')} грн`)
+export const small = (v: string) => v.charAt(0).toLowerCase() + v.slice(1)
+export const decimal = (v: number) => (Math.round(v * 10) / 10).toLocaleString('uk-UA')
 export const share = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${Math.round(v * 100)}%`)
 
 /** Помилка на екранах шляху: що сталося і що робити, без внутрішніх назв. */

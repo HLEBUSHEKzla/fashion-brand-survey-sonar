@@ -47,8 +47,8 @@ steps:
 
   2:
     answers:
-      A: {q2.1: {value: [{statement: "Найчастіше ламається блискавка", probability: 75}]}, q2.2: {value: 2400}, q2.3: {value: ["схожі: Ремінець", "не ми: Вантаж"]}, q2.s1: "Блискавка, потім шов біля ручки."}
-      B: {q2.1: {value: [{statement: "Половина носить дві сумки", probability: 50}]}, q2.2: {value: 2600}, q2.3: {value: ["схожі: Повсть і Ко"]}}
+      A: {q2.1: {value: [{statement: "Найчастіше ламається блискавка", probability: 0.75}]}, q2.2: {value: 2400}, q2.3: {value: ["схожі: Ремінець", "не ми: Вантаж"]}, q2.s1: "Блискавка, потім шов біля ручки."}
+      B: {q2.1: {value: [{statement: "Половина носить дві сумки", probability: 0.5}]}, q2.2: {value: 2600}, q2.3: {value: ["схожі: Повсть і Ко"]}}
     before:
       - {post: /files, file: forms.csv}
       - {post: "/files?audience=strangers", file: interviews/M01.txt}

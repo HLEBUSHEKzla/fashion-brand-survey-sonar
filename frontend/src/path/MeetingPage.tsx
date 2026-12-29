@@ -253,7 +253,7 @@ function Picture({ n, t, evidence, reload }: { n: number; t: Topic; evidence: Ev
       {items.map((x, i) => (
         <div key={i} className="flex flex-col gap-1">
           <p>
-            <b>{x.title}.</b> {x.text}
+            <Point title={x.title} text={x.text} />
           </p>
           {x.level && (
             <p className="text-base text-muted-foreground">
@@ -299,7 +299,7 @@ function Picture({ n, t, evidence, reload }: { n: number; t: Topic; evidence: Ev
           <h2 className="font-serif text-2xl">Скільки помилки це витримає</h2>
           {evidence.margins.map((x, i) => (
             <p key={i}>
-              <b>{x.title}.</b> {x.text}
+              <Point title={x.title} text={x.text} />
             </p>
           ))}
         </div>
@@ -422,5 +422,15 @@ function Changed({ note, n, onGo, last }: { note: Loose; n: number; onGo: () => 
         {last ? 'Завершити зустріч' : 'Наступна тема'}
       </Button>
     </section>
+  )
+}
+
+/** Продовження з малої літери читається через двокрапку, окреме речення — через крапку. */
+function Point({ title, text }: { title: string; text: string }) {
+  const goes = text[0] === text[0]?.toLowerCase() && text[0] !== text[0]?.toUpperCase()
+  return (
+    <>
+      <b>{title + (goes ? ':' : '.')}</b> {text}
+    </>
   )
 }

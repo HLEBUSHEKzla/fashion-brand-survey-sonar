@@ -127,7 +127,7 @@ export function ChatPage() {
       />
       <div className="flex flex-col gap-6" role="log" aria-live={hist.loading ? 'off' : 'polite'}>
         {hist.loading && !hist.data && <Spinner />}
-        {turns.length === 0 && !hist.loading && !pending && <p className="text-sm text-muted-foreground">Спитай, наприклад: «Що казали про шви на п’ятці?»</p>}
+        {turns.length === 0 && !hist.loading && !pending && <p className="text-sm text-muted-foreground">Спитай, наприклад: «Що казали про розмір?»</p>}
         {turns.map((t, i) => (
           <Fragment key={i}>
             <div className="max-w-3xl border-t-2 border-primary pt-6 font-serif text-2xl italic">{t.question}</div>

@@ -220,7 +220,7 @@ function Choice({ c }: { c: Loose }) {
 function NameCard({ x, d, take, run, api }: { x: Loose; d: Loose; take: boolean; run: (p: () => Promise<unknown>) => Promise<unknown>; api: ReturnType<typeof useBlock>['api'] }) {
   const [words, setWords] = useState('')
   const [who, setWho] = useState('')
-  const bad = Object.values(x.checks as Record<string, Loose>).filter((c) => c.result === 'taken' || c.result === 'risk')
+  const bad = Object.keys(d.checks).filter((k) => ['taken', 'risk'].includes(x.checks[k]?.result))
   const undone = Object.keys(d.checks).filter((k) => !x.checks[k])
   return (
     <article className="flex flex-col gap-4 border-t-2 border-foreground pt-4">
@@ -230,7 +230,7 @@ function NameCard({ x, d, take, run, api }: { x: Loose; d: Loose; take: boolean;
       </div>
       {x.meaning && <p className="whitespace-pre-line">{x.meaning}</p>}
       <p>
-        {bad.length ? `Є на що зважити: ${bad.map((c) => c.note || d.results[c.result]).join('; ')}. ` : ''}
+        {bad.length ? `Є на що зважити: ${bad.map((k) => `${d.checks[k].title.toLowerCase()} — ${(x.checks[k].note || d.results[x.checks[k].result]).replace(/\.$/, '')}`).join('; ')}. ` : ''}
         {undone.length ? `Ще не перевірено: ${undone.map((k) => d.checks[k].title.toLowerCase()).join(', ')}.` : 'Усі перевірки зроблено.'}
       </p>
       {x.missing_classes?.length > 0 && <p>Знак не перевірено в класах {x.missing_classes.join(', ')}.</p>}

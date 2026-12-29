@@ -49,7 +49,7 @@ export function Sales({ topic }: BlockProps) {
                     x.sold,
                     x.stock,
                     x.share === null ? '—' : share(x.share),
-                    x.sold_out ? 'розпродано' : x.weeks_left === null ? '—' : weeks(x.weeks_left),
+                    x.sold_out ? 'розпродано' : x.weeks_left === null ? '—' : x.weeks_left < 1 ? 'менше тижня' : weeks(x.weeks_left),
                     x.item_id && take ? (
                       <Pick
                         key="a"
@@ -179,7 +179,7 @@ export function Accuracy() {
           <div className="flex flex-col gap-8">
             {!d.items.length && <p className="text-lg">Прогнозів ви ще не робили.</p>}
             {a?.verdict && <p className="text-lg">{a.verdict}</p>}
-            {a?.people?.length > 0 && <Table caption="Хто як вгадує" head={['Хто', 'Перевірено', 'Збулося']} rows={a.people.map((x: Loose) => [x.name, x.checked, x.true])} />}
+            {a?.people?.length > 0 && <Table caption="Хто як вгадує" head={['Хто', 'Перевірено', 'Збулося']} rows={a.people.map((x: Loose) => [x.who, x.checked, x.true])} />}
             {open.length > 0 && (
               <section className="flex flex-col gap-4">
                 <H>Ще не знаємо, чи збулося</H>
@@ -253,10 +253,10 @@ export function Reviews() {
         return (
           <div className="flex flex-col gap-6">
             {d.snapshot?.asked_for ? <p className="text-lg">Просили те, чого немає: {d.snapshot.asked_for}</p> : <p>Запитів ще не записано. Їх додають разом із таблицею продажів.</p>}
-            {themes.slice(0, 3).map((t) => (
-              <More key={t.key ?? t.id ?? t.title} title={t.title}>
-                {(t.quotes ?? []).slice(0, 3).map((x: Loose, i: number) => (
-                  <Said key={i} quote={x.quote ?? x.text} who={x.who ?? x.respondent} />
+            {[...themes].sort((a, b) => b.n_respondents - a.n_respondents).slice(0, 3).map((t) => (
+              <More key={t.key} title={t.name}>
+                {(t.evidence ?? []).slice(0, 3).map((x: Loose, i: number) => (
+                  <Said key={i} quote={x.quote} who={x.respondent} />
                 ))}
               </More>
             ))}

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.finance.application.commands import current, solved
 from app.modules.finance.application.path_facts import words
-from app.modules.journey.api import current_decisions, decision_out, project_steps, sheet
+from app.modules.journey.api import current_decisions, decision_out, number, project_steps, sheet
 from app.modules.projects.api import get_context
 from app.shared.events import collect
 from app.shared.word import build
@@ -49,9 +49,9 @@ def speech(s: Session, project_id: int, done: dict[str, dict], got: dict | None)
     order = [("Що це", "idea"), ("Для кого", "audience"), ("Чому нас оберуть", "proposition"), ("Хто ми за характером", "character"), ("Що шиємо першим", "concept")]
     lines = [{"title": t, "text": " ".join(done[k]["statement"].split("\n")[:2])} for t, k in order if k in done]
     if got and got["left"] > 0 and got["break_even"]:
-        lines.append({"title": "Як це заробляє", "text": f"Річ коштує нам {got['cost']:.0f} грн, продаємо за {got['price']:.0f}. Після всіх витрат лишається {got['left']:.0f}. У нуль виходимо від {got['break_even']['units']} речей на місяць."})
+        lines.append({"title": "Як це заробляє", "text": f"Річ коштує нам {number(round(got['cost']))} грн, продаємо за {number(round(got['price']))}. Після всіх витрат лишається {number(round(got['left']))}. У нуль виходимо від {got['break_even']['units']} речей на місяць."})
     if got:
-        lines.append({"title": "Скільки треба", "text": f"На старт {got['launch']:.0f} грн, із запасом на пів року {got['need_with_reserve']:.0f}."})
+        lines.append({"title": "Скільки треба", "text": f"На старт {number(round(got['launch']))} грн, із запасом на пів року {number(round(got['need_with_reserve']))}."})
     count = sum(len(x["text"].split()) for x in lines)
     return {"lines": lines, "words": count, "too_long": count > SPEECH_WORDS}
 
@@ -80,7 +80,7 @@ def grant(s: Session, project_id: int) -> list[dict]:
         parts = [{"text": own[key], "source": "ви написали для заявки"}] if own.get(key) else []
         parts += [{"text": done[x]["statement"], "source": f"рішення «{done[x]['title']}», {done[x]['ground_label']}"} for x in slots if x in done]
         if key == "budget" and got:
-            parts.append({"text": f"На старт {got['launch']:.0f} грн, із запасом {got['need_with_reserve']:.0f} грн.", "source": "розрахунок"})
+            parts.append({"text": f"На старт {number(round(got['launch']))} грн, із запасом {number(round(got['need_with_reserve']))} грн.", "source": "розрахунок"})
         if key == "team" and roles:
             parts.append({"text": "\n".join(roles), "source": "хто за що відповідає"})
         out.append({"key": key, "title": title, "parts": parts})

@@ -155,6 +155,11 @@ function NowCard({ d, pid, viewer }: { d: StepView; pid: string; viewer: boolean
   if (viewer) return <p className="text-lg">{d.state_words}. Відповідають засновники, а тобі видно, що вони вже вирішили.</p>
   return (
     <Now title={now.title} text={now.text}>
+      {now.to === 'review' && (
+        <MainButton asChild>
+          <a href="#still-ours">Глянути рішення</a>
+        </MainButton>
+      )}
       {now.button &&
         (now.to === 'meeting' && !d.meeting ? (
           <StartMeeting n={d.n} price={d.meeting_price}>
@@ -165,7 +170,7 @@ function NowCard({ d, pid, viewer }: { d: StepView; pid: string; viewer: boolean
             <Link to={whereTo(pid, d.n, now.to)}>{now.button}</Link>
           </MainButton>
         ))}
-      {d.state !== 'done' && d.me.sent && d.me.participant && now.to !== 'prepare' && (
+      {d.state !== 'done' && d.me.sent && d.me.participant && now.to !== 'prepare' && now.to !== 'review' && (
         <Link to={whereTo(pid, d.n, 'prepare')} className="underline underline-offset-4">
           Переглянути свої відповіді
         </Link>
@@ -200,7 +205,7 @@ function Decisions({ items, step, canAct, onKept }: { items: Decision[]; step: n
   return (
     <>
       {stale.length > 0 && (
-        <section className="flex flex-col gap-6">
+        <section id="still-ours" className="flex scroll-mt-6 flex-col gap-6">
           <h2 className="font-serif text-2xl">Чи це ще ваше рішення?</h2>
           {stale.map((d) => (
             <Stale key={d.id} d={d} step={step} canAct={canAct} onKept={onKept} />

@@ -122,8 +122,7 @@ def _themes(messages, system):
         if not present:
             continue
         counter = [q["fragment"] for i in present for q in codes[i].get("counter", [])][:4]
-        n = max(codes[i].get("respondents", 0) for i in present)
-        claim = f"Слова цієї теми є у відповідях, людей щонайменше {n}: {', '.join(codes[i]['name'].lower() for i in present)}."
+        claim = f"Люди про це говорять: {', '.join(codes[i]['name'].lower() for i in present)}."
         themes.append({"name": name, "claim": claim, "description": "Офлайн-режим: збіг ключових слів, а не аналіз змісту.", "code_ids": present, "counter_evidence_ids": counter,
                        "counter_note": "" if counter else "Протилежних фрагментів не знайдено.",
                        "unknowns": "Офлайн-режим: тема зібрана за заданою схемою, без аналізу змісту моделлю."})

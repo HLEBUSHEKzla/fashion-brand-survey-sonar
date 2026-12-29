@@ -313,7 +313,7 @@ export function Combos() {
     <Loaded q={q}>
       {(d) =>
         d.empty.length ? (
-          <p>Щоб поєднувати, заповніть списки: {d.empty.join(', ')}. Вони в «Трьох коробках» на цьому ж кроці.</p>
+          <p>Щоб поєднувати, заповніть списки: {d.empty.join(', ')}. Вони в таблиці «Списки для випадкового поєднання» на цьому ж кроці.</p>
         ) : (
           <div className="flex flex-col items-start gap-6">
             <p aria-live="polite" className="font-serif text-3xl">

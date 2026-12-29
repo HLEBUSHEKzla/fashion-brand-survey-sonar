@@ -18,7 +18,7 @@ def number(v, spec: str = "") -> str:
         text = str(int(v))
     whole, _, tail = text.partition(".")
     sign, digits = ("−", whole[1:]) if whole.startswith("-") else ("", whole)
-    if digits.isdigit() and len(digits) > 4:
+    if digits.isdigit() and len(digits) > 3:
         digits = re.sub(r"(?<=\d)(?=(\d{3})+$)", "\u00a0", digits)
     return sign + digits + ("," + tail if tail else "")
 

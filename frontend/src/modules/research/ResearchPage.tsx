@@ -119,7 +119,7 @@ export function ResearchPage() {
       {canEdit && (
         <form onSubmit={submit} role="search" aria-label="Пошук в інтернеті" className="mb-8 flex gap-2">
           <div className="relative flex-1">
-            <Input aria-label="Пошуковий запит" className="" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Напр., ринок колгот в Україні 2026, середня ціна" />
+            <Input aria-label="Пошуковий запит" className="" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Напр., середня ціна такої речі в Україні 2026" />
           </div>
           <Button type="submit" disabled={pending || !query.trim()}>
             {pending ? 'Шукаємо…' : 'Шукати'}

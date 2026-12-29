@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Loose } from '@/lib/utils'
 import { toNumber } from '../AnswerField'
-import { MainButton, money, More, SaveNote, share, useAutosave } from '../bits'
+import { decimal, MainButton, money, More, SaveNote, share, useAutosave } from '../bits'
 import type { BlockProps } from './kit'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
 
@@ -221,7 +221,7 @@ export function Money({ topic }: BlockProps) {
                 Якщо перебрати тисячі поєднань ваших «гірше» і «краще», гроші закінчуються у {share(d.chances.out_of_money)} випадків. Точніше за самі оцінки це не буде.
               </p>
             )}
-            {!part && d.discount && <p>Знижка {share(d.discount.discount)} лишає з речі {money(d.discount.margin_discounted)}{d.discount.times ? `. Щоб заробити стільки ж, продати треба в ${d.discount.times.toFixed(1)} раза більше` : ``}.</p>}
+            {!part && d.discount && <p>Знижка {share(d.discount.discount)} лишає з речі {money(d.discount.margin_discounted)}{d.discount.times ? `. Щоб заробити стільки ж, продати треба в ${decimal(d.discount.times)} раза більше` : ``}.</p>}
             {!part && <Downloads />}
           </div>
         )
@@ -251,8 +251,8 @@ function Price({ r, editable }: { r: Loose; editable: boolean }) {
         <input type="range" aria-label="Ціна" aria-valuetext={money(price)} min={low} max={high} step={10} value={price} onChange={(e) => setPrice(Number(e.target.value))} className="w-full max-w-xl cursor-pointer accent-foreground" />
       )}
       <p aria-live="polite">
-        Із речі лишається {money(got.left)}. {got.break_even ? `У нуль — від ${got.break_even.units} речей на місяць.` : 'У нуль не вийти.'} Націнка {got.markup.markup.toFixed(1)}
-        {got.markup.below && `, а щоб витримати знижки й опт, бажано ${got.markup.target}`}.
+        Із речі лишається {money(got.left)}. {got.break_even ? `У нуль — від ${got.break_even.units} речей на місяць.` : 'У нуль не вийти.'} Націнка {decimal(got.markup.markup)}
+        {got.markup.below && `, а щоб витримати знижки й опт, бажано ${decimal(got.markup.target)}`}.
       </p>
       {editable && take && price !== r.price && (
         <Button
