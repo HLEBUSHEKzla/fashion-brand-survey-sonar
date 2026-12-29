@@ -69,7 +69,7 @@ def test_expression_language_is_closed():
 
 def test_numbers_are_written_the_ukrainian_way():
     assert wording.fill("{a:%} і {b:.2f}, {c} грн", {"a": 0.474, "b": 3.0, "c": 125000}) == "47% і 3,00, 125\u00a0000 грн"
-    assert wording.number(-4500) == "−4500" and wording.number(1.5) == "1,5"
+    assert wording.number(-4500) == "−4\u00a0500" and wording.number(1.5) == "1,5"
     assert [wording.plural(n, "людина", "людини", "людей") for n in (1, 3, 5, 11, 21, 112)] == ["людина", "людини", "людей", "людей", "людина", "людей"]
 
 

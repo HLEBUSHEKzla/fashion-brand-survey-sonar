@@ -322,13 +322,13 @@ export function Links() {
         const rows: Loose[] = [...d.links].sort((a, b) => Number(b.style) - Number(a.style))
         const side = (x: Loose) => (
           <>
-            «{x.option}» <span className="text-muted-foreground">({x.said ? 'говорили самі' : x.text})</span>
+            «{x.option}»{!x.said && <span className="text-muted-foreground"> ({x.text})</span>}
           </>
         )
         const row = (l: Loose, i: number) => (
           <li key={i} className="flex flex-col gap-2 border-t border-border pt-4">
             <p className="text-lg">
-              Хто відповів {side(l.a)}, той {l.direction} відповідає {side(l.b)}.
+              Хто {l.a.said ? 'говорив на тему' : 'відповів'} {side(l.a)}, той {l.direction} {l.b.said ? 'говорить на тему' : 'відповідає'} {side(l.b)}.
             </p>
             <p>
               {l.k} з {l.n}, а серед решти {l.rest_k} з {l.rest_n}.
@@ -349,14 +349,14 @@ export function Links() {
             <p className="text-lg">
               Тут те, що в цих людей ходить парами. Це може бути й збігом: серед {d.tested} перевірених пар кілька завжди збігаються випадково. Причину видно лише в розмові.
             </p>
-            {!rows.length && <p>{d.tested ? 'Певних зв’язків немає. Це теж відповідь: не варто ділити людей на групи силоміць.' : 'Поки замало людей, щоб шукати зв’язки.'}</p>}
+            {!rows.length && <p>{d.tested ? `Певних зв’язків немає${d.has_style ? `, зі стилем одягу теж (перевірено ${d.style_tested} пар)` : ''}. Не варто ділити людей на групи силоміць.` : 'Поки замало людей, щоб шукати зв’язки.'}</p>}
             {style.length > 0 && (
               <section className="flex flex-col gap-4">
                 <H>Стиль одягу і відповіді</H>
                 <ul className="flex flex-col gap-4">{style.map(row)}</ul>
               </section>
             )}
-            {d.has_style && !style.length && d.tested > 0 && <Quiet>Певних зв’язків зі стилем одягу немає: перевірено {d.style_tested} пар.</Quiet>}
+            {d.has_style && !style.length && rows.length > 0 && <Quiet>Певних зв’язків зі стилем одягу немає: перевірено {d.style_tested} пар.</Quiet>}
             {!d.has_style && <Quiet>В анкеті немає запитання про стиль одягу. Додайте його, і Сонар подивиться, чи пов’язаний він із рештою відповідей.</Quiet>}
             {rest.length > 0 && (
               <section className="flex flex-col gap-4">
