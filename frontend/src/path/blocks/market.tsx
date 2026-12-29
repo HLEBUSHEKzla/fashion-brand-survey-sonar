@@ -199,7 +199,11 @@ export function Prices() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-6">
-          {!d.length && <Soon of="prices">Цін конкурентів ще немає. Випишіть їх на екрані «Конкуренти».</Soon>}
+          {!d.length && !words.loading && (
+            <Soon of="prices" what={p && ['Найменша, середня й найбільша ціна в кожній категорії']}>
+              Цін конкурентів ще немає. Випишіть їх на екрані «Конкуренти».
+            </Soon>
+          )}
           {d.map((c) => (
             <p key={c.category} className="text-lg">
               {c.category[0].toUpperCase() + c.category.slice(1)}: від {money(c.min)} до {money(c.max)}, посередині {money(c.median)}. Найдешевше {c.cheapest}, найдорожче {c.dearest}.
