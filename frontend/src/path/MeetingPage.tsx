@@ -47,7 +47,7 @@ export function MeetingPage() {
     return () => clearInterval(t)
   }, [])
 
-  if (q.error && !m) return <Trouble error={q.error} onRetry={q.reload} />
+  if (q.error && !m && (q.error as { status?: number }).status !== 404) return <Trouble error={q.error} onRetry={q.reload} />
   if (q.loading && !m) return <Spinner />
   if (!m)
     return (

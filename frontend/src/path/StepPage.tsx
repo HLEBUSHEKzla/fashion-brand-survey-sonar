@@ -26,7 +26,7 @@ export function StepPage() {
   if (!step.data) return <Spinner />
   const d = step.data
   const canAct = d.me.participant || d.me.host
-  const readable = d.me.host && d.model.needed
+  const readable = d.me.host && d.model.needed && (d.people.some((p) => p.sent) || d.decisions.length > 0)
 
   return (
     <div className="flex max-w-3xl flex-col gap-10">

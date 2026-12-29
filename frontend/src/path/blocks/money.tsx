@@ -21,7 +21,7 @@ export function Numbers() {
         return (
           <div className="flex flex-col gap-10">
             <p className="text-lg">
-              {d.missing.length ? `Бракує: ${names(d.missing)}.` : 'Усе потрібне для рахунку є.'} {d.lacking.length > 0 && `Людина часто забуває: ${names(d.lacking)}.`}
+              {d.lacking.length ? `Бракує: ${names(d.lacking)}.` : 'Усе потрібне для рахунку є.'} {d.missing.length > 0 && `Часто забувають: ${names(d.missing)}.`}
             </p>
             {next && <NumberForm key={next.id} a={next} d={d} onSaved={(v) => (setOpen(''), q.setData(v))} />}
             {groups.map((g) => (
@@ -170,7 +170,7 @@ export function Money({ topic }: BlockProps) {
     <Loaded q={q}>
       {(d) => {
         const r = d.result
-        if (!r) return <p>Ще бракує чисел: {names(d.missing.length ? d.missing : ['собівартість і ціна'])}.</p>
+        if (!r) return <p>Ще бракує чисел: {names(d.lacking.length ? d.lacking : ['собівартість і ціна'])}.</p>
         const show = (k: string) => !part || part === k
         return (
           <div className="flex flex-col gap-10">
