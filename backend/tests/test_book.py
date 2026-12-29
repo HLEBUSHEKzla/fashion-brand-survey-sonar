@@ -73,6 +73,13 @@ def test_associations_and_choice(client, book):
     assert r["intended"] == ["спокій", "дощ", "ремесло"] and (m["match"]["k"], m["match"]["n"]) == (2, 4)
     client.put(f"{url}/{a}/scores", json={"points": {"характер": 5, "ріст": 1}}, headers=me)
     r = client.put(f"{url}/{b}/scores", json={"points": {"характер": 2, "ріст": 3}}, headers=me).json()
+    # доки оцінили не всі, переможця немає, а чужі бали не видно
+    assert r["choice"] is None and next(x for x in r["names"] if x["id"] == a)["my_scores"] == {"характер": 5, "ріст": 1}
+    for who in [k for k in ("second", "third") if k in book]:
+        r = client.get(url, headers=book[who]).json()
+        assert "scores" not in r["names"][0] and not next(x for x in r["names"] if x["id"] == a)["my_scores"]
+        for n, points in ((a, {"характер": 4, "ріст": 2}), (b, {"характер": 2, "ріст": 3})):
+            r = client.put(f"{url}/{n}/scores", json={"points": points}, headers=book[who]).json()
     assert r["choice"]["winner"] == "Корсо" and r["choice"]["shaky"]
 
 

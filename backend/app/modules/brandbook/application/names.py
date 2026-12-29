@@ -140,23 +140,25 @@ def remove(s: Session, project_id: int, name_id: int) -> None:
     s.commit()
 
 
-def out(r: NameRow, people: dict[int, str], want: list[str], others: list[str], classes: set[int]) -> dict:
+def out(r: NameRow, people: dict[int, str], want: list[str], others: list[str], classes: set[int], viewer_id: int | None = None) -> dict:
     similar = sorted(({"name": o, **name_similarity(r.name, o)} for o in others if o.lower() != r.name.lower()), key=lambda x: -x["score"])
     heard = Counter(w for h in r.heard for w in dict.fromkeys(h["words"]))
     checked = set((r.checks.get("exact") or {}).get("classes", []))
     return {"id": r.id, "name": r.name, "meaning": r.meaning, "status": r.status, "status_label": STATUSES[r.status], "authors": [people.get(u, "") for u in r.authors if u in people],
-            "checks": r.checks, "missing_classes": sorted(classes - checked) if done(r.checks, "exact") else [], "scores": r.scores,
+            "checks": r.checks, "missing_classes": sorted(classes - checked) if done(r.checks, "exact") else [], "my_scores": r.scores.get(str(viewer_id), {}), "scored": len(r.scores),
             "similar": [{"name": x["name"], "score": round(x["score"], 2)} for x in similar if x["check"]][:3], "heard": r.heard,
             "top_words": [{"word": w, "people": n} for w, n in heard.most_common(5)], "match": association_match(want, [h["words"] for h in r.heard])}
 
 
-def listing(s: Session, project_id: int) -> dict:
+def listing(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
+    """Чужих оцінок не показуємо: видно власні, скільки людей оцінило і спільний підсумок, коли оцінили всі."""
     rows = rows_of(s, project_id)
     people = {p["user_id"]: p["name"] for p in participants(s, project_id)}
     others = [c["name"] for c in competitors(s, project_id)]
     want, classes = intended(s, project_id), needed_classes(s, project_id)
-    return {"names": [out(r, people, want, others, classes) for r in rows], "intended": want, "classes": sorted(classes), "checks": CHECKS, "results": RESULTS,
-            "statuses": STATUSES, "choice": choice(s, project_id, [r for r in rows if r.status != "out"]),
+    live = [r for r in rows if r.status != "out"]
+    return {"names": [out(r, people, want, others, classes, viewer_id) for r in rows], "intended": want, "classes": sorted(classes), "checks": CHECKS, "results": RESULTS,
+            "statuses": STATUSES, "choice": choice(s, project_id, live) if all(set(map(str, people)) <= set(r.scores) for r in live if r.scores) else None,
             "criteria": [c["name"] for c in sheet(s, project_id, "criteria") if c.get("name")]}
 
 

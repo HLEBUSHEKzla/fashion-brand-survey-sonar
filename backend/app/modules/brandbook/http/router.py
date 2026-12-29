@@ -124,39 +124,39 @@ def post_propositions(project_id: int, user=Take, s: Session = Db):
 
 @router.get("/names")
 def get_names(project_id: int, user=Look, s: Session = Db):
-    return names.listing(s, project_id)
+    return names.listing(s, project_id, user.id)
 
 
-def _all(fn, s: Session, project_id: int, *args):
+def _all(fn, s: Session, project_id: int, user_id: int, *args):
     _guard(fn, s, project_id, *args)
-    return names.listing(s, project_id)
+    return names.listing(s, project_id, user_id)
 
 
 @router.post("/names")
 def post_name(project_id: int, body: NameIn, user=Take, s: Session = Db):
-    return _all(names.add, s, project_id, body.name, body.meaning, user.id)
+    return _all(names.add, s, project_id, user.id, body.name, body.meaning, user.id)
 
 
 @router.patch("/names/{name_id}")
 def patch_name(project_id: int, name_id: int, body: NamePatch, user=Take, s: Session = Db):
-    return _all(names.update, s, project_id, name_id, body.model_dump(exclude_none=True))
+    return _all(names.update, s, project_id, user.id, name_id, body.model_dump(exclude_none=True))
 
 
 @router.put("/names/{name_id}/checks/{kind}")
 def put_check(project_id: int, name_id: int, kind: str, body: NameCheckIn, user=Take, s: Session = Db):
-    return _all(names.check, s, project_id, name_id, kind, body.result, body.note, body.classes)
+    return _all(names.check, s, project_id, user.id, name_id, kind, body.result, body.note, body.classes)
 
 
 @router.post("/names/{name_id}/heard")
 def post_heard(project_id: int, name_id: int, body: HeardIn, user=Take, s: Session = Db):
-    return _all(names.hear, s, project_id, name_id, body.who, body.words)
+    return _all(names.hear, s, project_id, user.id, name_id, body.who, body.words)
 
 
 @router.put("/names/{name_id}/scores")
 def put_scores(project_id: int, name_id: int, body: ScoreIn, user=Take, s: Session = Db):
-    return _all(names.score, s, project_id, name_id, user.id, body.points)
+    return _all(names.score, s, project_id, user.id, name_id, user.id, body.points)
 
 
 @router.delete("/names/{name_id}")
 def delete_name(project_id: int, name_id: int, user=Take, s: Session = Db):
-    return _all(names.remove, s, project_id, name_id)
+    return _all(names.remove, s, project_id, user.id, name_id)
