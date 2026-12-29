@@ -20,7 +20,7 @@ def test_no_prompt_is_tied_to_one_product():
 
 
 def test_code_is_not_tied_either():
-    allowed = {"offline.py", "offline_path.py", "demo.py"}  # офлайн-кодувальник і навчальний набір
+    allowed = {"demo.py"}  # навчальний набір
     for p in MODULES_DIR.rglob("*.py"):
         if "tests" not in p.parts and p.name not in allowed:
             assert not ONE_PRODUCT.search(p.read_text(encoding="utf-8")), p
