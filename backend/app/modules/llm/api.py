@@ -2,12 +2,17 @@
 from functools import lru_cache
 
 from app.modules.llm.application.commands import LLMGateway, documents_block
-from app.modules.llm.domain.entities import BudgetExceeded, LLMOutputError, LLMResult, LLMUnavailable, ModelRole
+from app.modules.llm.domain.entities import BudgetExceeded, LLMOutputError, LLMResult, LLMUnavailable, ModelRole, Usage
 from app.shared.config import get_settings
 
-__all__ = ["get_gateway", "set_gateway", "documents_block", "BudgetExceeded", "LLMOutputError", "LLMResult", "LLMUnavailable", "ModelRole"]
+__all__ = ["get_gateway", "set_gateway", "documents_block", "BudgetExceeded", "LLMOutputError", "LLMResult", "LLMUnavailable", "ModelRole", "rough_price"]
 
 _override: LLMGateway | None = None
+
+
+def rough_price(chars: int, out_tokens: int = 1500) -> float:
+    """Скільки приблизно коштуватиме виклик. Показуємо до натискання, тому рахуємо без мережі, з запасом."""
+    return round(Usage(input_tokens=int(chars / 2.5) + 800, output_tokens=out_tokens).cost_usd(get_settings().model_main), 3)
 
 
 @lru_cache

@@ -16,6 +16,7 @@ from app.modules.identity.api import Role, create_user, grant, has_users
 from app.modules.identity.http.router import members_router, router as auth_router
 from app.modules.ideas.http.router import router as ideas_router
 from app.modules.ingestion.http.router import router as ingestion_router
+from app.modules.journey.http.router import router as journey_router
 from app.modules.knowledge.http.router import router as knowledge_router
 from app.modules.llm.api import BudgetExceeded, LLMOutputError, LLMUnavailable
 from app.modules.llm.http.router import router as llm_router
@@ -92,7 +93,7 @@ async def on_model_error(_, exc):
 for r in (auth_router, projects_router, plan_router, ingestion_router, coding_router, analysis_router,
           prioritization_router, strategy_router, quant_router, search_router, knowledge_router, ideas_router,
           competitors_router, research_router, orchestration_router, reporting_router, llm_router,
-          methods_router, members_router):
+          methods_router, members_router, journey_router):
     app.include_router(r)
 
 

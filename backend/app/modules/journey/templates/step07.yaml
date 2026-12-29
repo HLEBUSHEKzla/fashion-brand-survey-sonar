@@ -1,0 +1,62 @@
+n: 7
+key: matrix
+title: Матриця
+heading: що саме *шиємо*
+goal: Точно домовитися, що шиємо, з чого, скільки і за скільки.
+minutes: 15
+lesson: Конструктор пошиє рівно те, що написано, а решту додумає сам. І ще одне правило цього кроку — пороги для тестів пишуть до першого зразка, поки в нього ніхто не закоханий.
+page: collection
+questions:
+  - {id: q7.1, part: 1, kind: list, text: "До кожної речі: для чого вона, як сидить, який настрій, які деталі, яким має бути матеріал. Начерк додай на дошку.", why: "Кілька слів і крива лінія від руки кращі за ідеальне фото чужої речі.", weak: "Сукня, гарна.", strong: "Сукня на роботу і після: вільна в плечах, пояс збоку, тканина не просвічує і не шелестить.", used_in: "картка речі, ТЗ на зразок", topic: t7.1}
+topics:
+  - {id: t7.1, title: "Що це і для кого", ask: "Картка за карткою.", questions: [q7.1], needs: [items, audience], gives: items, ground: we_decided, slot: item_cards, helper: item_cards}
+  - {id: t7.2, title: "З чого", ask: "Який сезон, куди вдягнуть, як часто, як пратимуть, як тримає форму?", needs: [items], gives: cost, ground: we_decided, slot: materials, helper: item_cards}
+  - {id: t7.3, title: "Скільки", ask: "Кольори, розміри, кількість.", needs: [items, price], ground: calculated, slot: quantity, helper: quantity}
+  - {id: t7.4, title: "За скільки", ask: "Собівартість, ціна, націнка.", needs: [price, cost, items], gives: cost, ground: calculated, slot: item_prices, helper: matrix}
+  - {id: t7.5, title: "Усе разом", ask: "Сума проти бюджету, складність. Чи продасться 70% за повною ціною?", needs: [price, cost, items], ground: calculated, slot: matrix, helper: matrix}
+  - {id: t7.6, title: "Що вважаємо добрим зразком", ask: "Пороги записуються зараз, до першого зразка.", needs: [items], ground: we_decided, slot: thresholds, helper: tests}
+sheets:
+  - id: makers
+    title: Виробники
+    note: "Дві порівняні пропозиції замість бази постачальників."
+    rows: true
+    fields:
+      - {id: name, label: "Виробник"}
+      - {id: min_batch, label: "Шиє від, шт.", kind: number}
+      - {id: price, label: "Ціна за річ, грн", kind: number}
+      - {id: weeks, label: "Скільки тижнів", kind: number}
+      - {id: capacity, label: "Штук за місяць", kind: number}
+      - {id: material_ok, label: "Підтвердив матеріал для великої партії", kind: tick}
+maker_questions: ["Від скількох штук шиєте одну модель і один колір?", "Скільки коштує зразок і що входить у ціну?", "Хто купує тканину і хто відповідає за брак?", "Скільки тижнів від підтвердження до партії?", "Що буде, якщо замовимо вп'ятеро більше?", "Чи можна побачити вашу схожу роботу після прання?"]
+work: [item_cards, matrix, tests, "sheet:makers"]
+minimum:
+  - {text: "повна картка кожної речі", when: "items_count > 0 and specs_incomplete == 0"}
+  - {text: "пороги для тестів", when: "tests_count > 0 and tests_without_threshold == 0"}
+  - {text: "сума в межах бюджету", when: "items_count > 0 and matrix_over_budget == 0"}
+already: null
+after:
+  out: "Макети, зразки, прання, носіння, перевірка попиту."
+  back: "Результати тестів, реальна собівартість."
+  enough: "Кожна річ пройшла тести з порогами."
+  early: null
+hints:
+  - {id: В7.1, by: model, level: warn, topic: t7.2, cost: 7, check: "описаний матеріал не тримає задуману форму речі", text: "М'яка тканина і чіткий силует не дружать. Міняйте одне з двох.", why: "Форму тримає або крій, або тканина.", source: "картка речі", do: "Відкрити картку", to: "work:item_cards"}
+  - {id: В7.2, by: model, level: warn, topic: t7.2, cost: 5, check: "недорога або щоденна річ потребує хімчистки чи особливого догляду", text: "Її виперуть удома. Що станеться?", why: "Догляд, якого ніхто не дотримає, стане відгуком.", source: "картка речі", do: "Відкрити картку", to: "work:item_cards"}
+  - {id: В7.3, by: code, level: warn, topic: t7.2, cost: 6, when: "materials_by_word > 0", text: "Склад відомий лише зі слів продавця: {materials_by_word_names}. Перевірте на клаптику 50 × 50 см: горіння, тертя, фарба, усадка.", why: "Один клаптик дешевший за партію.", source: "картки речей", do: "Відкрити картки", to: "work:item_cards", shows: {materials_by_word: 1, materials_by_word_names: "сукня"}, hides: {materials_by_word: 0}}
+  - {id: В7.4, by: code, level: warn, topic: t7.5, cost: 6, when: "complex_share > 0.5", text: "Складних речей {complex_share:%}. Виробництво стане, а помилка коштуватиме дорого.", why: "Складну річ цех шиє повільніше і частіше переробляє.", source: "складність речей", do: "Спростити", to: "work:matrix", shows: {complex_share: 0.75}, hides: {complex_share: 0.25}}
+  - {id: В7.5, by: code, level: stop, blocks: t7.5, topic: t7.5, cost: 9, when: "matrix_over_budget > 0", text: "Сума більша за бюджет на {matrix_over_budget} грн. Три варіанти: менше кольорів, менше штук, прибрати річ «{matrix_cut}».", why: "Партію оплачують одразу, а повертають місяцями.", source: "матриця і бюджет", do: "Змінити матрицю", to: "work:matrix", shows: {matrix_over_budget: 30000, matrix_cut: "сукня"}, hides: {matrix_over_budget: 0}}
+  - {id: В7.6, by: code, level: warn, topic: t7.3, cost: 6, when: "below_min_batch > 0", text: "Менше за мінімальну партію: {below_min_batch_names}. Виробництво шиє від {min_batch}. Менше кольорів чи більше штук?", why: "Інакше цех відмовить або підніме ціну.", source: "кількості й пропозиції виробників", do: "Змінити кількість", to: "work:matrix", shows: {below_min_batch: 1, below_min_batch_names: "сукня", min_batch: 50}, hides: {below_min_batch: 0}}
+  - {id: В7.7, by: code, level: note, topic: t7.3, cost: 3, when: "sizes_by_guess > 0 and sizes_named > 0", text: "Розміри обрано навмання. Люди називали: {sizes_hint}. Відповіло {sizes_named}, тому це лише підказка.", why: "Найчастіше залишаються крайні розміри.", source: "відповіді про розмір", do: "Подивитись розміри", to: "work:matrix", shows: {sizes_by_guess: 2, sizes_named: 40, sizes_hint: "M 35%, L 28%"}, hides: {sizes_by_guess: 0, sizes_named: 40}}
+  - {id: В7.8, by: code, level: stop, blocks: t7.6, topic: t7.6, cost: 8, when: "items_count > 0 and tests_without_threshold > 0", text: "Немає порога для тестів: {tests_without_threshold}. Потім будь-який результат здасться добрим.", why: "Поріг, написаний після, завжди збігається з результатом.", source: "тести речей", do: "Записати пороги", to: "work:tests", shows: {items_count: 4, tests_without_threshold: 2}, hides: {items_count: 4, tests_without_threshold: 0}}
+  - {id: В7.9, by: code, level: warn, topic: t7.4, cost: 5, when: "makers == 1", text: "У вас один виробник. Що робите, якщо він відмовить?", why: "Друга пропозиція ще й показує, чи чесна перша.", source: "перелік виробників", do: "Додати другого", to: "sheet:makers", shows: {makers: 1}, hides: {makers: 2}}
+  - {id: В7.10, by: code, level: warn, topic: t7.1, cost: 6, when: "specs_incomplete > 0", text: "У картках бракує посадки, матеріалу чи розміру: {specs_incomplete_names}. Конструктор домалює сам.", why: "Кожне «самі здогадаються» — ще одне коло правок.", source: "картки речей", do: "Дописати", to: "work:item_cards", shows: {specs_incomplete: 1, specs_incomplete_names: "сукня"}, hides: {specs_incomplete: 0}}
+  - {id: В7.11, by: code, level: warn, topic: t7.4, cost: 6, when: "abs(cost_change) >= 0.05", text: "Собівартість була {cost_plan} грн, стала {cost_offer}. Націнка тепер {markup_offer:.2f}.", why: "Бізнес-план рахували на старому числі.", source: "зустріч 5 і картки речей", do: "Оновити бізнес-план", to: "work:matrix", shows: {cost_change: 0.2, cost_plan: 400, cost_offer: 480, markup_offer: 2.5}, hides: {cost_change: 0.01}}
+  - {id: В7.12, by: code, level: note, topic: t7.6, cost: 2, when: "expensive_mockups > 0", text: "Макет планують із дорогої тканини. Перевірте форму на дешевій заміні.", why: "Перший макет майже завжди ріжуть і перекроюють.", source: "картки речей", do: "Відкрити картки", to: "work:item_cards", shows: {expensive_mockups: 1}, hides: {expensive_mockups: 0}}
+deeper:
+  - {id: Г7.1, text: "Силует, довжини, лінії, рукав, горловина, комір, кишені, застібки, декор."}
+  - {id: Г7.2, text: "Ви йдете від тканини чи від моделі?"}
+  - {id: Г7.3, text: "Де купуєте тканину: магазин, гурт, стоки, фабрика? Чи можна докупити те саме?"}
+  - {id: Г7.4, text: "Яким способом зробите макет і чим заміните дорогу тканину?"}
+  - {id: Г7.5, text: "Хто потрібен на виробництві: конструктор, технолог, закрійник, швея?"}
+  - {id: Г7.6, text: "Яка частка бази й трендових речей? Усе виходить разом чи частинами?"}
+  - {id: Г7.7, text: "Яка ціна для партнерів, якщо вони з'являться?"}

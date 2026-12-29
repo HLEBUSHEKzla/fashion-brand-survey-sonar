@@ -39,3 +39,20 @@ forbidden_modules =
     app.modules.prioritization
     app.modules.strategy
     app.modules.orchestration
+
+[importlinter:contract:journey-knows-no-subject]
+name = Шлях не знає про предметні модулі
+type = forbidden
+source_modules =
+    app.modules.journey
+forbidden_modules =
+    app.modules.ingestion
+    app.modules.coding
+    app.modules.analysis
+    app.modules.prioritization
+    app.modules.strategy
+    app.modules.competitors
+    app.modules.research
+    app.modules.survey_plan
+    app.modules.knowledge
+    app.modules.ideas

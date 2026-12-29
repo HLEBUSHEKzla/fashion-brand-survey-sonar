@@ -1,0 +1,51 @@
+n: 8
+key: samples
+title: Зразки
+heading: чи *платимо* за це
+goal: "Вирішити про кожну річ: у партію, доопрацювати чи прибрати."
+minutes: 10
+lesson: Зразок показує вам правду дешево, партія — дорого. На цій зустрічі річ судять за порогами, які ви написали, коли ще не бачили зразка.
+page: batch
+questions:
+  - {id: q8.1, part: 1, kind: votes, secret: true, text: "Про кожну річ: «вірю» чи «не вірю» і одне речення чому.", why: "Таємні голоси показують сумнів, який незручно сказати вголос.", used_in: "рішення про кожну річ", topic: t8.1}
+bring:
+  - {text: "результати тестів", when: "tests_count > 0 and tests_open == 0", do: "Записати результати тестів", how: "Прання, усадка, фарба, тертя. Результат поруч із порогом.", to: "work:samples"}
+  - {text: "носіння", when: "worn_count > 0", do: "Дати поносити", how: "Кілька днів, і не лише рідним.", to: "work:samples"}
+  - {text: "попит", when: "demand_count > 0", do: "Перевірити попит", how: "Вподобання, запис і гроші — різні сходинки.", to: "work:samples"}
+topics:
+  - {id: t8.1, title: "Річ за річчю", ask: "Тести, носіння, попит, голоси. Рішення.", questions: [q8.1], needs: [items], gives: test, ground: we_decided, slot: item_verdicts, helper: samples}
+  - {id: t8.2, title: "Гроші заново", ask: "Уже зі справжньою собівартістю.", needs: [cost, price, test], ground: calculated, slot: money_again, helper: "money:again"}
+  - {id: t8.3, title: "Чи зможе виробництво", ask: "Скільки штук за місяць? Що буде, якщо попит виявиться уп'ятеро більшим?", ground: we_decided, slot: capacity, sheet: makers}
+  - {id: t8.4, title: "Скільки заморозимо", ask: "Якщо продасться половина.", needs: [cost, price, items], ground: calculated, slot: frozen, helper: "money:half"}
+  - {id: t8.5, title: "Чи замовляти", ask: "Замовляти, замовити менше, повернутися до зразків чи зупинитися?", needs: [cost, price, items, test], ground: we_decided, slot: batch_decision, decision: 3, options: [{id: order, t: "замовляємо", opens: true}, {id: less, t: "замовляємо менше", opens: true}, {id: back, t: "повертаємось до зразків"}, {id: stop, t: "зупиняємось"}]}
+sheets: []
+work: [samples, matrix, "sheet:makers"]
+minimum:
+  - {text: "рішення про кожну річ", when: "items_count > 0 and items_undecided == 0"}
+  - {text: "рішення про партію", when: "decision_3"}
+already: null
+after:
+  out: "Партія у виробництві."
+  back: "Дата готовності, перші фото."
+  enough: "Виробництво підтвердило строк."
+  early: null
+hints:
+  - {id: В8.1, by: code, level: stop, blocks: t8.5, topic: t8.1, cost: 10, when: "must_tests_open > 0", text: "Обов'язкові тести не пройдено або не зроблено: {must_tests_names}. Партія повторить цю помилку стільки разів, скільки штук.", why: "Зразок переробити дешевше, ніж партію.", source: "тести речей", do: "До тестів", to: "work:samples", shows: {must_tests_open: 1, must_tests_names: "сукня: усадка"}, hides: {must_tests_open: 0}}
+  - {id: В8.2, by: code, level: warn, topic: t8.1, cost: 8, when: "thresholds_changed > 0", text: "Поріг змінили після результату: {thresholds_changed_names}. Пороги писали до тесту. Чому змінили?", why: "Інколи причина є. Тоді її варто записати.", source: "історія порогів", do: "Пояснити", to: "work:samples", shows: {thresholds_changed: 1, thresholds_changed_names: "сукня: усадка"}, hides: {thresholds_changed: 0}}
+  - {id: В8.3, by: code, level: warn, topic: t8.1, cost: 5, when: "worn_only_own > 0", text: "Носили лише свої: {worn_only_own_names}. Рідні хвалять. Дайте друзям друзів.", why: "Незнайома людина скаже про незручність першою.", source: "записи про носіння", do: "Записати носіння", to: "work:samples", shows: {worn_only_own: 1, worn_only_own_names: "сукня"}, hides: {worn_only_own: 0}}
+  - {id: В8.4, by: code, level: warn, topic: t8.1, cost: 5, when: "many_rounds > 0", text: "Більше трьох кіл правок: {many_rounds_names}. Розробка вже коштує {dev_per_unit} грн на штуку. Чи варта річ цього?", why: "Кожне коло тягне за собою наступне.", source: "записи правок", do: "Подивитись", to: "work:samples", shows: {many_rounds: 1, many_rounds_names: "сукня", dev_per_unit: 90}, hides: {many_rounds: 0}}
+  - {id: В8.5, by: code, level: warn, topic: t8.1, cost: 7, when: "demand_few > 0", text: "Побачило замало людей: {demand_few_names}. Замовлень {demand_few_did} з {demand_few_seen} — ще не відповідь. Треба близько {demand_needed}.", why: "На малій кількості і провал, і успіх можуть бути випадком.", source: "перевірка попиту", do: "До попиту", to: "work:samples", shows: {demand_few: 1, demand_few_names: "сукня", demand_few_did: 2, demand_few_seen: 60, demand_needed: 391}, hides: {demand_few: 0}}
+  - {id: В8.6, by: code, level: warn, topic: t8.1, cost: 6, when: "likes_no_orders > 0", text: "Лайки є, замовлень немає: {likes_no_orders_names}. Подобається ≠ купують.", why: "Вподобання слабко пов'язані з продажами.", source: "перевірка попиту", do: "Попросити заплатити", to: "work:samples", shows: {likes_no_orders: 1, likes_no_orders_names: "сукня"}, hides: {likes_no_orders: 0}}
+  - {id: В8.7, by: code, level: warn, topic: t8.2, cost: 7, when: "markup_real < markup_plan", text: "Справжня собівартість вища. Націнка впала з {markup_plan:.2f} до {markup_real:.2f}.", why: "Тепер це факт, а не здогад.", source: "зразки й бізнес-план", do: "Перерахувати", to: "work:matrix", shows: {markup_plan: 3.3, markup_real: 2.7}, hides: {markup_plan: 3.3, markup_real: 3.4}}
+  - {id: В8.8, by: code, level: warn, topic: t8.1, cost: 5, when: "votes_split > 0", text: "Голоси розділилися: {votes_split_names}. Сумніваєтесь — шийте найменшу партію. Вона дорожча на {small_batch_extra} грн за штуку, але ризик менший на {small_batch_less} грн.", why: "Доплата за малу партію — ціна запитання до ринку.", source: "таємні голоси", do: "Подивитись", to: "work:samples", shows: {votes_split: 1, votes_split_names: "сукня", small_batch_extra: 40, small_batch_less: 20000}, hides: {votes_split: 0}}
+  - {id: В8.9, by: code, level: stop, blocks: t8.5, topic: t8.3, cost: 8, when: "makers > 0 and makers_confirmed == 0", text: "Виробник не підтвердив матеріал для великої партії. Один зразок і сто штук поводяться по-різному.", why: "Рулон із іншої партії має інший колір і усадку.", source: "перелік виробників", do: "Запитати й позначити", to: "sheet:makers", shows: {makers: 2, makers_confirmed: 0}, hides: {makers: 2, makers_confirmed: 1}}
+  - {id: В8.10, by: code, level: stop, blocks: t8.5, topic: t8.4, cost: 9, when: "half_sold_result < 0 and reserve_share <= 0", text: "Якщо продасться половина, бракуватиме {half_sold_gap} грн, а запасу немає. Другої партії не буде.", why: "Половина партії за сезон — звичайний початок.", source: "матриця і бізнес-план", do: "Зменшити партію", to: "work:matrix", shows: {half_sold_result: -20000, half_sold_gap: 20000, reserve_share: 0}, hides: {half_sold_result: -20000, half_sold_gap: 20000, reserve_share: 0.25}}
+  - {id: В8.11, by: code, level: note, topic: t8.1, cost: 3, when: "trial_beats_base", text: "Проба подобається більше за основу. Можливо, бренд саме про це.", why: "Люди інколи краще бачать, за що вас обирати.", source: "попит за речами", do: "Обговорити", to: "topic:t8.1", shows: {trial_beats_base: true}, hides: {trial_beats_base: false}}
+  - {id: В8.12, by: reminder, level: warn, topic: t8.5, cost: 3, when: "items_count > 0 and not batch_confirmed", text: "Поки партію не підтверджено, рекламу не починайте. Спершу річ, потім обіцянка.", why: "Зірваний строк пам'ятають довше за гарну зйомку.", source: "досвід курсу", do: "Зрозуміло", to: "step", shows: {items_count: 4, batch_confirmed: false}, hides: {items_count: 4, batch_confirmed: true}}
+  - {id: В8.13, by: code, level: warn, topic: t8.1, cost: 7, when: "demand_only_clicks > 0", text: "Попит перевірено лише кліками чи записами: {demand_only_clicks_names}. Клік нічого не коштує. Чи готовий хтось заплатити?", why: "Гроші — єдина сходинка, яку не роблять із ввічливості.", source: "перевірка попиту", do: "Додати передзамовлення", to: "work:samples", shows: {demand_only_clicks: 1, demand_only_clicks_names: "сукня"}, hides: {demand_only_clicks: 0}}
+  - {id: В8.14, by: code, level: warn, topic: t8.1, cost: 5, when: "judged_by_photo > 0", text: "Хвалять ті, хто бачив річ на фото: {judged_by_photo_names}. Фото не тисне й не сповзає. Дайте вибрати з двох справжніх.", why: "Вибір між справжніми речами точніший за оцінку картинки.", source: "перевірка попиту", do: "Показати наживо", to: "work:samples", shows: {judged_by_photo: 1, judged_by_photo_names: "сукня"}, hides: {judged_by_photo: 0}}
+deeper:
+  - {id: Г8.1, text: "Проба кольору і тестовий відріз: що замовите до партії?"}
+  - {id: Г8.2, text: "Як матеріал поводиться на фабриці: крій, шви, прасування?"}
+  - {id: Г8.3, text: "Що є «достатньо добре»? Коли зупиняєте правки?"}
+  - {id: Г8.4, text: "Що клієнт має знати про природну поведінку матеріалу?"}

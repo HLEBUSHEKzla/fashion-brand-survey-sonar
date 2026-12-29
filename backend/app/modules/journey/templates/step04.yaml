@@ -1,0 +1,69 @@
+n: 4
+key: name
+title: Назва
+heading: як нас *звати*
+goal: Обрати ім'я, яке витримає ріст і яке можна захистити.
+minutes: 10
+lesson: Назву вигадують без критики, а відбирають без жалю. Спершу багато варіантів, потім критерії з платформи, і лише тоді перевірки. Закохуватися в назву до перевірок — дорога звичка.
+page: name
+questions:
+  - {id: q4.1, part: 1, kind: names, text: "До десяти назв. До кожної одне речення про сенс.", why: "Списки відкриються одночасно, тож не соромся дивних.", weak: "Люкс Мода", strong: "Корсо: головна вулиця, якою гуляють, щоб себе показати.", used_in: "відбір назви", required_by: 4, topic: t4.2}
+topics:
+  - {id: t4.1, title: "Критерії", ask: "Характер, асоціації, для кого, куди бренд росте. П'ять критеріїв, не більше.", needs: [platform], ground: we_decided, slot: name_criteria, sheet: criteria}
+  - {id: t4.2, title: "Відсіюємо", ask: "Кожен викреслює те, що не проходить.", questions: [q4.1], needs: [platform, audience], ground: we_decided, slot: name_short, helper: names}
+  - {id: t4.3, title: "Три фінальні назви", ask: "Що про них сказали люди, які не знають задуму?", ground: people_said, slot: name_final, helper: names}
+  - {id: t4.4, title: "Перевірки й рішення", ask: "Основна назва і запасна.", needs: [platform], ground: we_decided, slot: name, helper: names}
+  - {id: t4.5, title: "Як нас упізнають", ask: "Кольори, шрифт, логотип, бірка, пакування, приклади «так» і «ні».", needs: [platform], ground: we_decided, slot: brief, sheet: brief}
+  - {id: t4.6, title: "Чиє це", ask: "Хто власник знака, що буде, якщо хтось піде?", ground: we_decided, slot: ownership, sheet: ownership}
+sheets:
+  - id: criteria
+    title: Критерії назви
+    note: "До п'яти. Ваги однакові: суперечка про ваги часто ховає вже зроблений вибір."
+    rows: true
+    max: 5
+    fields:
+      - {id: name, label: "Критерій"}
+      - {id: from, label: "Звідки в платформі"}
+  - id: brief
+    title: Бриф для дизайнера
+    fields:
+      - {id: mood, label: "Настрій і звідки він у платформі", long: true}
+      - {id: colors, label: "Кольори"}
+      - {id: type, label: "Шрифт і логотип"}
+      - {id: carriers, label: "Бірка, пакування"}
+      - {id: good, label: "Приклади «так»"}
+      - {id: bad, label: "Приклади «ні»"}
+  - id: ownership
+    title: Чиє це
+    note: "Тези для юриста, а не договір."
+    fields:
+      - {id: owner, label: "Хто власник знака"}
+      - {id: leaving, label: "Що буде, якщо хтось піде", long: true}
+      - {id: shares, label: "Частки", hint: "50/50 або 60/40"}
+      - {id: input, label: "Хто що вкладає: гроші, час, ім'я", long: true}
+      - {id: pause, label: "Пауза й вихід", long: true}
+work: [names, "sheet:criteria", "sheet:brief", "sheet:ownership"]
+minimum:
+  - {text: "дві назви з перевірками", when: "names_checked >= 2"}
+  - {text: "рішення про власника знака", when: "mark_owner_set"}
+already: null
+after:
+  out: "Подаєте заявку на знак, малюєте айдентику, питаєте ціни."
+  back: "Орієнтовні ціни виробництва, витрати."
+  enough: "По кожному числу зрозуміло, звідки воно."
+  early: "Заявка на знак: розгляд триває місяцями."
+hints:
+  - {id: В4.1, by: code, level: stop, blocks: t4.4, topic: t4.4, cost: 9, when: "name_chosen is not None and name_checks == 0", text: "«{name_chosen}» обрано без перевірок. Закохаєтесь, а вона зайнята.", why: "Перейменування після запуску — це нові бірки, домен і пояснення.", source: "перелік перевірок назви", do: "Перевірити", to: "work:names", shows: {name_chosen: "Корсо", name_checks: 0}, hides: {name_chosen: "Корсо", name_checks: 3}}
+  - {id: В4.2, by: code, level: warn, topic: t4.4, cost: 7, when: "name_exact_checked and not name_similar_checked", text: "Перевірено лише точний збіг. Відмовити можуть і через схожу. Перевірте схожі за звучанням.", why: "Знак порівнюють на слух і на око, а не за літерами.", source: "перевірки назви", do: "Перевірити схожі", to: "work:names", shows: {name_exact_checked: true, name_similar_checked: false}, hides: {name_exact_checked: true, name_similar_checked: true}}
+  - {id: В4.3, by: model, level: warn, topic: t4.4, cost: 6, check: "назва прямо описує товар або його властивість", text: "Описові назви зазвичай важко захистити. Запитайте патентного повіреного.", why: "Слово, яким усі називають товар, не можна забрати собі.", source: "ваші назви", do: "Подивитись назви", to: "work:names"}
+  - {id: В4.4, by: model, level: warn, topic: t4.2, cost: 5, check: "назва прив'язує бренд до однієї речі або до імені однієї людини", text: "А якщо через три роки буде інша категорія або людина піде?", why: "Назва живе довше за першу колекцію.", source: "ваші назви", do: "Подивитись назви", to: "work:names"}
+  - {id: В4.5, by: code, level: warn, topic: t4.3, cost: 5, when: "association_people >= 5 and association_share < 0.5", text: "Задумане в назві почули {association_share:%} людей. Найчастіше чують «{association_top}».", why: "Назва працює так, як її чують, а не як задумано.", source: "асоціації людей, які не знають задуму", do: "Подивитись", to: "work:names", shows: {association_people: 15, association_share: 0.2, association_top: "сон"}, hides: {association_people: 15, association_share: 0.7, association_top: "спокій"}}
+  - {id: В4.6, by: code, level: stop, topic: t4.6, cost: 9, when: "name_chosen is not None and not mark_owner_set", text: "Не вирішено, хто власник знака. Подавати заявку без цього — закласти сварку.", why: "Знак належить тому, на кого його записано, а не всім, хто вигадував.", source: "«Чиє це»", do: "Вирішити до заявки", to: "sheet:ownership", shows: {name_chosen: "Корсо", mark_owner_set: false}, hides: {name_chosen: "Корсо", mark_owner_set: true}}
+  - {id: В4.7, by: code, level: warn, topic: t4.4, cost: 5, when: "name_exact_checked and classes_missing is not None", text: "Не перевірено класи: {classes_missing}. Річ і торгівля нею — різні класи.", why: "Знак захищає лише в тих класах, які ви назвали.", source: "перевірка в реєстрі", do: "Дописати класи", to: "work:names", shows: {name_exact_checked: true, classes_missing: "35"}, hides: {name_exact_checked: true, classes_missing: null}}
+  - {id: В4.8, by: model, level: note, topic: t4.5, cost: 3, check: "бриф просить настрій або образ, якого немає в платформі", text: "Звідки взявся цей настрій? У платформі його немає.", why: "Дизайнер зробить те, що написано, а не те, що мали на увазі.", source: "бриф і платформа", do: "Узгодити", to: "sheet:brief"}
+  - {id: В4.10, by: reminder, level: note, topic: t4.4, cost: 2, when: "names_count > 0", text: "«Збігів не знайдено» не означає «вільна». Останнє слово за фахівцем.", why: "Відкриті бази оновлюються із запізненням.", source: "правила реєстрації знаків", do: "Зрозуміло", to: "work:names", shows: {names_count: 3}, hides: {names_count: 0}}
+  - {id: В4.11, by: code, level: warn, topic: t4.6, cost: 6, when: "shares_equal and not input_discussed", text: "Частки порівну, а розмови про внесок не було. Порівну — теж рішення, якщо ви його обговорили. Хто що вкладає: гроші, час, ім'я?", why: "Поділ порівну без розмови пов'язаний із гіршим залученням грошей.", source: "«Чиє це»", do: "Записати внесок", to: "sheet:ownership", shows: {shares_equal: true, input_discussed: false}, hides: {shares_equal: true, input_discussed: true}}
+deeper:
+  - {id: Г4.1, text: "Назва, візуальна мова, тон, цінності, обіцянка, позиціонування, асоціації, досвід. Чи не суперечать вони одне одному?"}
+  - {id: Г4.2, text: "Чиї права на персонажів, ілюстрації, шрифти, фото?"}
+  - {id: Г4.3, text: "Хто вирішує спір, коли засновники не згодні?"}

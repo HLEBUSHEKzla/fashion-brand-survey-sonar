@@ -1,0 +1,80 @@
+n: 5
+key: money
+title: Бізнес-план
+heading: чи *витримаємо*
+goal: Зрозуміти, скільки треба грошей, коли вони повернуться і що робимо, якщо піде повільно.
+minutes: 8
+lesson: Нові бренди рідко помирають від поганої речі. Частіше вони не доживають до другої партії. Тому головне число тут не прибуток, а найнижча точка залишку грошей у повільному сценарії.
+page: money
+questions:
+  - {id: q5.1, part: 1, private: true, text: "Скільки годин на тиждень і на що саме ти даєш бренду?", why: "Обіцянка «допомагатиму» щотижня означає різне.", weak: "Скільки треба.", strong: "Дванадцять годин: виробництво і листування з цехом.", used_in: "хто за що відповідає", topic: t5.7}
+  - {id: q5.2, part: 1, private: true, kind: number, unit: "місяців від запуску", text: "Коли хочеш отримувати гроші? Скільки і що готовий залишати в бізнесі — напиши словами нижче.", with_text: true, why: "Виплати забирають гроші саме тоді, коли потрібна друга партія.", used_in: "домовленості про гроші", topic: t5.8, fact: payout_month}
+  - {id: q5.3, part: 1, private: true, kind: number, unit: "грн", text: "Яку суму ти готовий втратити?", why: "Це чесніша межа, ніж «скільки можу вкласти».", used_in: "скільки треба на старт", topic: t5.4, fact: loss_limit}
+  - {id: q5.4, part: 1, private: true, text: "За яких обставин ти скажеш «досить»?", why: "Коли гроші закінчуються, правила вигадувати пізно.", weak: "Якщо не піде.", strong: "Якщо за шість місяців не продамо половину першої партії.", used_in: "межа, де зупиняєтесь", topic: t5.8}
+topics:
+  - {id: t5.1, title: "Скільки коштує річ", ask: "Сировина, робота, пакування, брак, інфляція.", gives: cost, ground: calculated, slot: unit_cost, helper: "money:cost"}
+  - {id: t5.2, title: "За скільки продаємо", ask: "Націнка, ціни конкурентів, межі з опитування.", needs: [audience, cost], gives: price, ground: calculated, slot: price, helper: "money:price"}
+  - {id: t5.3, title: "Що лишається з однієї речі", ask: "Після податку, банку, доставки й реклами. Окремо для кожного каналу.", needs: [price, cost], ground: calculated, slot: unit_left, helper: "money:left"}
+  - {id: t5.4, title: "Скільки треба на старт", ask: "Партія, зразки, зйомка, знак, пів року витрат, запас.", questions: [q5.3], needs: [price, cost], ground: calculated, slot: start_money, helper: "money:start"}
+  - {id: t5.5, title: "Коли виходимо в нуль", ask: "Скільки речей на місяць?", needs: [price, cost], ground: calculated, slot: break_even, helper: "money:zero"}
+  - {id: t5.6, title: "А якщо вдвічі повільніше", ask: "Де найнижча точка і чи вистачить на другу партію?", needs: [price, cost], ground: calculated, slot: slow, helper: "money:slow"}
+  - {id: t5.7, title: "Хто за що відповідає", ask: "Одне ім'я біля кожної ділянки.", questions: [q5.1], ground: we_decided, slot: roles, sheet: roles}
+  - {id: t5.8, title: "Домовленості про гроші", ask: "Скільки в запас, скільки в наступну партію, скільки собі? Де зупиняємось?", questions: [q5.2, q5.4], ground: we_decided, slot: money_rules, sheet: agreements}
+  - {id: t5.9, title: "Якщо бракує", ask: "Передзамовлення, позика, інвестор, грант, колаборація. Що коштує кожен шлях?", ground: we_decided, slot: funding, helper: funding}
+  - {id: t5.10, title: "Чи сходяться гроші", ask: "Йдемо, зменшуємо, шукаємо гроші чи зупиняємось?", needs: [price, cost], ground: we_decided, slot: money_decision, decision: 2, options: [{id: go, t: "йдемо"}, {id: smaller, t: "зменшуємо"}, {id: seek, t: "шукаємо гроші"}, {id: stop, t: "зупиняємось"}]}
+sheets:
+  - id: roles
+    title: Хто за що відповідає
+    note: "Без задач і термінів. Ім'я означає: ця людина помітить першою, якщо щось не так."
+    rows: true
+    preset: [{area: "продукт"}, {area: "виробництво"}, {area: "гроші"}, {area: "продажі"}, {area: "контент"}]
+    fields:
+      - {id: area, label: "Ділянка"}
+      - {id: who, label: "Хто"}
+  - id: agreements
+    title: Домовленості про гроші
+    fields:
+      - {id: stop_limit, label: "Де зупиняємось", hint: "залишок нижче 80 000 грн або половина партії не продана за 6 місяців"}
+      - {id: next_batch, label: "Скільки в наступну партію, %", kind: number}
+      - {id: reserve, label: "Скільки в запас, %", kind: number}
+      - {id: owners, label: "Скільки собі, %", kind: number}
+      - {id: review, label: "Коли переглядаємо план", hint: "щокварталу"}
+funding:
+  - {name: "Передзамовлення", gives: "гроші покупців і перевірку попиту", costs: "обіцяний строк; якщо зірвати, втрачаєте довіру"}
+  - {name: "Позика", gives: "швидко і без частки в бренді", costs: "відсотки, повертати треба й тоді, коли не продається"}
+  - {name: "Інвестор", gives: "гроші, досвід, знайомства", costs: "частку і право голосу"}
+  - {name: "Грант", gives: "гроші без повернення", costs: "місяці на заявку, звітність, гроші лише на описану зміну"}
+  - {name: "Колаборація", gives: "чужу аудиторію і поділ витрат", costs: "спільні рішення і поділ виручки"}
+work: [numbers, money, plan, "sheet:roles", "sheet:agreements"]
+minimum:
+  - {text: "три сценарії", when: "finance_ready"}
+  - {text: "межа, де зупиняєтесь", when: "stop_limit_set"}
+  - {text: "рішення про гроші", when: "decision_2"}
+already: null
+after:
+  out: "Підтверджуєте гроші, збираєте референси."
+  back: "Мінімальні партії, референси з підписами."
+  enough: "Гроші підтверджені, а не обіцяні."
+  early: null
+hints:
+  - {id: В5.1, by: code, level: stop, blocks: t5.10, topic: t5.3, cost: 9, when: "finance_ready and missing_costs is not None", text: "Не враховано: {missing_costs}. Найчастіше забувають саме це. Прибуток на екрані завищено.", why: "Кожен пропуск з'їдає кілька відсотків, разом — увесь прибуток.", source: "числа бізнес-плану", do: "Дописати", to: "work:numbers", shows: {finance_ready: true, missing_costs: "податок, брак"}, hides: {finance_ready: true, missing_costs: null}}
+  - {id: В5.2, by: code, level: warn, topic: t5.2, cost: 7, when: "markup < markup_target", text: "Націнка {markup:.2f}, орієнтир {markup_target:.1f}. Ціна тримається, але на другу партію не вистачить. Дві дороги: ціна {price_for_target} грн або собівартість {cost_for_target} грн.", why: "Орієнтир — досвід курсу, його можна змінити.", source: "ціна і собівартість", do: "Змінити числа", to: "work:money", shows: {markup: 3.0, markup_target: 3.3, price_for_target: 1320, cost_for_target: 364}, hides: {markup: 3.5, markup_target: 3.3}}
+  - {id: В5.3, by: code, level: warn, topic: t5.2, cost: 7, when: "price > survey_price_max", text: "Ціна {price} грн, а люди називали щонайбільше {survey_price_max}. Що їх переконає?", why: "Можна просити більше, якщо є що показати.", source: "межі ціни з опитування", do: "Обговорити", to: "topic:t5.2", shows: {price: 1500, survey_price_max: 1000}, hides: {price: 900, survey_price_max: 1000}}
+  - {id: В5.4, by: code, level: warn, topic: t5.5, cost: 5, when: "payback_month < 3", text: "За планом вкладене повертається вже на {payback_month}-й місяць. Так буває рідко. Перевірте кількість продажів.", why: "Найчастіше завищують саме продажі першого місяця.", source: "звичайний сценарій", do: "Перевірити продажі", to: "work:numbers", shows: {payback_month: 2}, hides: {payback_month: 9}}
+  - {id: В5.5, by: code, level: stop, blocks: t5.10, topic: t5.6, cost: 10, when: "slow_deepest < 0", text: "Якщо піде повільно, грошей не вистачить уже на {slow_negative_month}-й місяць. Бракує {slow_gap} грн.", why: "Повільний старт трапляється частіше за швидкий.", source: "повільний сценарій", do: "Подивитись сценарій", to: "work:money", shows: {slow_deepest: -40000, slow_negative_month: 5, slow_gap: 40000}, hides: {slow_deepest: 20000}}
+  - {id: В5.6, by: code, level: warn, topic: t5.4, cost: 6, when: "finance_ready and (reserve_share < 0.2 or reserve_months < 6)", text: "Запас: {reserve_share:%} і {reserve_months} міс. витрат. Закладіть 20–30% і пів року витрат.", why: "Затримка тканини на місяць — звичайна справа.", source: "бюджет старту", do: "Додати запас", to: "work:numbers", shows: {finance_ready: true, reserve_share: 0, reserve_months: 0}, hides: {finance_ready: true, reserve_share: 0.25, reserve_months: 6}}
+  - {id: В5.7, by: code, level: warn, topic: t5.1, cost: 6, when: "finance_ready and cost_guess", text: "Собівартість — здогад. Усе нижче стоїть на ньому. Запитайте хоча б двох виробників.", why: "Перша пропозиція цеху зазвичай відрізняється від очікувань.", source: "точність чисел", do: "Уточнити собівартість", to: "work:numbers", shows: {finance_ready: true, cost_guess: true}, hides: {finance_ready: true, cost_guess: false}}
+  - {id: В5.8, by: code, level: stop, blocks: t5.10, topic: t5.8, cost: 9, when: "finance_ready and not stop_limit_set", text: "Немає межі, де зупиняєтесь. Коли гроші закінчуватимуться, домовитись буде важче.", why: "Вкладене тягне вкладати далі.", source: "домовленості про гроші", do: "Записати межу", to: "sheet:agreements", shows: {finance_ready: true, stop_limit_set: false}, hides: {finance_ready: true, stop_limit_set: true}}
+  - {id: В5.9, by: code, level: note, topic: t5.8, cost: 4, when: "payout_over_profit", text: "Виплати собі більші за місячний прибуток. Виторг — ще не заробіток: із цих грошей треба пошити наступну партію.", why: "Гроші бізнесу не особисті.", source: "числа бізнес-плану", do: "Переглянути виплати", to: "work:numbers", shows: {payout_over_profit: true}, hides: {payout_over_profit: false}}
+  - {id: В5.10, by: code, level: warn, topic: t5.8, cost: 7, when: "payout_gap >= 6", text: "Ваші очікування розходяться: хтось чекає виплат через {payout_month_min} міс., а хтось готовий чекати {payout_month_max}.", why: "Ця різниця не зникає сама.", source: "відповіді, які автори відкрили", do: "Обговорити", to: "topic:t5.8", shows: {payout_gap: 10, payout_month_min: 2, payout_month_max: 12}, hides: {payout_gap: 1, payout_month_min: 6, payout_month_max: 7}}
+  - {id: В5.11, by: code, level: warn, topic: t5.7, cost: 5, when: "founders > 1 and role_load >= 0.8", text: "{role_top} відповідає майже за все. Що зупиниться, якщо ця людина захворіє?", why: "Бренд із однією незамінною людиною дуже крихкий.", source: "«Хто за що відповідає»", do: "Поділити ділянки", to: "sheet:roles", shows: {founders: 2, role_load: 0.8, role_top: "Перший засновник"}, hides: {founders: 2, role_load: 0.6, role_top: "Перший засновник"}}
+  - {id: В5.12, by: code, level: note, topic: t5.6, cost: 4, when: "driver_effect >= 0.2", text: "Плюс-мінус 10% у числі «{driver}» змінюють заробіток з однієї речі на {driver_effect:%}. Уточніть його першим.", why: "Решту чисел можна поки лишити приблизними.", source: "розрахунок «що впливає найбільше»", do: "Уточнити", to: "work:numbers", shows: {driver_effect: 0.24, driver: "ціна"}, hides: {driver_effect: 0.05, driver: "пакування"}}
+deeper:
+  - {id: Г5.1, text: "Повна структура бізнес-плану: резюме, бізнес, продукт, ринок, маркетинг, операції, фінанси. Чого ще бракує?"}
+  - {id: Г5.2, text: "Скільки часу майстра йде на одну річ і скільки коштує його година?"}
+  - {id: Г5.3, text: "Сильні й слабкі сторони, можливості, загрози."}
+  - {id: Г5.4, text: "Уявіть, що за рік бренд закрився. Чому? Гроші, ринок, люди, виробництво, репутація, зовнішні події."}
+  - {id: Г5.5, text: "Перша людина в команду: яку ділянку ви не встигаєте, що вона робитиме перший місяць, як ростиме?"}
+  - {id: Г5.6, text: "Шляхи фінансування: стадія, гроші чи досвід, яка частка, на який строк, що отримає інша сторона?"}
+  - {id: Г5.7, text: "Своє виробництво чи підряд: що зміниться в грошах і ризиках?"}
+  - {id: Г5.8, text: "Коли переглядаєте план і хто про це нагадає?"}

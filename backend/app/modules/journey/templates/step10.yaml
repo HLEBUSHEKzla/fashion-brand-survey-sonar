@@ -1,0 +1,56 @@
+n: 10
+key: sales
+title: Перші продажі
+heading: що сталося *насправді*
+goal: Зрозуміти, що сталося насправді, і чого це вчить.
+minutes: 8
+lesson: Тепер ваші прогнози зустрічаються з фактом. Помилка тут корисніша за влучання, бо показує, якому виду доказів ви вірили дарма.
+page: lessons
+questions:
+  - {id: q10.1, part: 1, text: "Що здивувало найбільше?", why: "Здивування показує місце, де ваша картина світу помилялась.", weak: "Нічого.", strong: "Чорну купували як подарунок, хоча ми робили її на щодень.", used_in: "де ми помилилися", topic: t10.5}
+  - {id: q10.2, part: 1, text: "Яку річ тобі шкода прибирати і чому?", why: "Прив'язаність краще назвати до розмови про цифри.", weak: "Усі шкода.", strong: "Жилет: я робила його пів року. Але його приміряли сорок разів і купили двічі.", used_in: "що не пішло", topic: t10.4}
+bring:
+  - {text: "знімок продажів", when: "sales_positions > 0", do: "Додати продажі", how: "Файл із будь-якої системи: річ, продано, залишок, тижнів на полиці, ціна. Без імен і телефонів.", to: "work:sales"}
+topics:
+  - {id: t10.1, title: "Що купують", ask: "І чи те саме, що ви планували?", ground: calculated, slot: sold, helper: sales}
+  - {id: t10.2, title: "За повною ціною?", ask: "Яка частка продана без знижки?", ground: calculated, slot: full_price, helper: sales}
+  - {id: t10.3, title: "Що закінчується", ask: "Чи встигнемо дошити?", ground: calculated, slot: restock, helper: sales}
+  - {id: t10.4, title: "Що не пішло і чому", ask: "Правило ви записали до запуску.", questions: [q10.2], gives: test, ground: calculated, slot: weak_items, helper: sales}
+  - {id: t10.5, title: "Де ми помилилися", ask: "Прогнози поруч із фактом.", questions: [q10.1], ground: calculated, slot: accuracy, helper: accuracy}
+  - {id: t10.6, title: "Що кажемо людям", ask: "Чого вчать відгуки і що відповісти тим, кого розчарували?", ground: people_said, slot: reviews, helper: reviews}
+sheets:
+  - id: weak_rule
+    title: Правило для слабкої речі
+    note: "Пишеться до запуску: коли річ прибираємо, хоч би як її любили."
+    fields:
+      - {id: share, label: "Прибираємо, якщо за сезон продано менше, %", kind: number}
+      - {id: words, label: "Словами"}
+  - id: own_correction
+    title: Обіцяли й купили
+    note: "Лише ті люди, про чиї покупки ви знаєте. Рахуємо від двадцяти обіцянок."
+    fields:
+      - {id: promised, label: "Скільки людей казали «куплю»", kind: number}
+      - {id: bought, label: "Скільки з них купили", kind: number}
+work: [sales, accuracy, reviews, "sheet:weak_rule", "sheet:own_correction"]
+minimum:
+  - {text: "знімок продажів", when: "sales_positions > 0"}
+  - {text: "висновок, де помилилися", when: "decided_accuracy"}
+already: null
+after:
+  out: "Дошив, правки, відповіді на відгуки."
+  back: "Оновлений знімок, нові запити людей."
+  enough: "Зрозуміло, що лишаєте, а що ні."
+  early: null
+hints:
+  - {id: В10.1, by: code, level: warn, topic: t10.1, cost: 7, when: "sold_out > 0", text: "Розпродано: {sold_out_names}. Продажі показують менше, ніж попит: люди ще приходили. Верхня оцінка — {sold_out_demand} шт.", why: "Порожня полиця не записує відмов.", source: "знімок продажів", do: "Подивитись", to: "work:sales", shows: {sold_out: 1, sold_out_names: "сукня", sold_out_demand: 64}, hides: {sold_out: 0}}
+  - {id: В10.2, by: code, level: warn, topic: t10.3, cost: 8, when: "stock_short > 0", text: "Залишку не вистачить до нової партії: {stock_short_names}. Рішення про дошив потрібне зараз: виробництво займе {production_weeks} тиж.", why: "За місяць без речі люди забувають, чого чекали.", source: "залишки й строк виробництва", do: "Подивитись", to: "work:sales", shows: {stock_short: 1, stock_short_names: "сукня", production_weeks: 6}, hides: {stock_short: 0}}
+  - {id: В10.3, by: code, level: warn, topic: t10.2, cost: 6, when: "discount_times is not None", text: "Знижка {discount:%}. Щоб не втратити прибуток, треба продати в {discount_times} раза більше.", why: "Знижка забирає не від ціни, а від заробітку.", source: "числа бізнес-плану", do: "Порахувати іншу", to: "work:sales", shows: {discount: 0.2, discount_times: 1.54}, hides: {discount: 0, discount_times: null}}
+  - {id: В10.4, by: code, level: note, topic: t10.1, cost: 1, when: "sales_positions > 0 and sales_positions < 10", text: "Ділити {sales_positions} речі на категорії зарано.", why: "Поділ на головні й другорядні має сенс від десяти позицій.", source: "знімок продажів", do: "Зрозуміло", to: "work:sales", shows: {sales_positions: 4}, hides: {sales_positions: 14}}
+  - {id: В10.5, by: code, level: warn, topic: t10.1, cost: 6, when: "trial_outsold_base", text: "Проба обігнала основу. Люди обирають інше, ніж ви планували.", why: "Розвивати варто те, що купують.", source: "продажі за ролями речей", do: "Обговорити", to: "topic:t10.1", shows: {trial_outsold_base: true}, hides: {trial_outsold_base: false}}
+  - {id: В10.6, by: code, level: warn, topic: t10.5, cost: 7, when: "confirmed_failed > 0", text: "Висновки, які Сонар вважав надійними, не справдилися: {confirmed_failed}. Помилилися ми. Ось що варто переглянути.", why: "Якщо надійне справджується не частіше за сумнівне, правила треба міняти.", source: "прогнози й факт", do: "Подивитись", to: "work:accuracy", shows: {confirmed_failed: 1}, hides: {confirmed_failed: 0}}
+  - {id: В10.7, by: code, level: warn, topic: t10.4, cost: 5, when: "weak_kept > 0", text: "Слабку річ лишають: {weak_kept_names}. Правило ви записали до запуску: {weak_rule}.", why: "Вкладена праця не робить річ потрібною іншим.", source: "правило для слабкої речі", do: "Подивитись", to: "work:sales", shows: {weak_kept: 1, weak_kept_names: "жилет", weak_rule: "менше 30% за сезон"}, hides: {weak_kept: 0}}
+  - {id: В10.8, by: code, level: warn, topic: t10.5, cost: 6, when: "own_share is not None", text: "З тих, хто казав «куплю», купили {own_share:%} (від {own_low:%} до {own_high:%}). Далі рахуватимемо з цією поправкою.", why: "Ваше власне число краще за чужі середні.", source: "обіцянки й покупки тих самих людей", do: "Подивитись", to: "work:accuracy", shows: {own_share: 0.15, own_low: 0.07, own_high: 0.29}, hides: {own_share: null}}
+  - {id: В10.9, by: code, level: warn, topic: t10.6, cost: 6, when: "buyers >= 10 and repeat_share < 0.1", text: "Купили раз і не повернулися: повторних покупок {repeat_share:%}. Перша покупка перевіряє обіцянку, друга — саму річ. Запитайте, чому не повернулися.", why: "Друга покупка — найвища сходинка доказів.", source: "знімок продажів", do: "Подивитись", to: "work:sales", shows: {buyers: 60, repeat_share: 0.03}, hides: {buyers: 60, repeat_share: 0.25}}
+deeper:
+  - {id: Г10.1, text: "Що дошити, які кольори додати, що переробити, що завершити?"}
+  - {id: Г10.2, text: "Розпродаж: коли, наскільки і що це скаже про бренд?"}

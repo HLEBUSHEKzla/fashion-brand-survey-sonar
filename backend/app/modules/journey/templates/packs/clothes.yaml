@@ -1,0 +1,12 @@
+id: clothes
+title: Одяг
+kind: category
+match: ["одяг", "сукн", "футболк", "сороч", "куртк", "плащ", "пальт", "светр", "штан", "джинс", "трикотаж", "верхн"]
+sizes: {XS: 10, S: 25, M: 30, L: 22, XL: 13}
+classes: "25, 35"
+questions: []
+tests:
+  - {name: "усадка після прання", threshold: "не більше 3%", must: true}
+  - {name: "фарба на вологій тканині", threshold: "не лишає сліду", must: true}
+  - {name: "тертя: катишки", threshold: "немає після 5 днів носіння", must: false}
+hints: []

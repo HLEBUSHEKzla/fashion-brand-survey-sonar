@@ -19,3 +19,5 @@ SQLAlchemy==2.1.10
 uvicorn[standard]==0.58.0
 psycopg[binary]==3.3.2
 langsmith==0.18.3
+PyYAML==6.0.5
+alembic==1.20.1

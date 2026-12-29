@@ -1,0 +1,95 @@
+n: 2
+key: people
+title: Аудиторія
+heading: чи правда *це*
+goal: Побачити справжніх людей і вільне місце, а потім чесно вирішити, чи тримається ідея.
+minutes: 8
+lesson: Люди добре розповідають, що було, гірше пояснюють чому і погано передбачають, що куплять. Тому їхні слова ви не приймаєте на віру і не відкидаєте, а перевіряєте. Спершу запишіть власний прогноз, бо потім здаватиметься, що ви це й так знали.
+page: people
+questions:
+  - {id: q2.1, part: 1, kind: forecast, text: "Що, на твою думку, скажуть люди? Три найважливіші речі.", why: "Прогноз до результатів показує, наскільки ви знаєте своїх людей.", weak: "Їм сподобається.", strong: "Більшість скаже, що старі речі носить довше за нові.", used_in: "порівняння на зустрічі, точність прогнозів", topic: t2.1}
+  - {id: q2.2, part: 1, kind: number, unit: "грн", text: "Яку ціну вони назвуть нормальною?", why: "Розрив між вашою ціною й їхньою краще побачити зараз.", used_in: "бізнес-план", topic: t2.6, fact: price_guess}
+  - {id: q2.3, part: 1, kind: list, text: "Познач 3–5 конкурентів «схожі на нас» і 3 «точно не ми».", why: "Різні списки — різне уявлення про бренд.", weak: "Конкурентів у нас немає.", strong: "Схожі: … Не ми: …, бо там продають знижку, а не річ.", used_in: "порівняння конкурентів", topic: t2.5}
+  - {id: q2.h1, part: 1, host: true, text: "Що ви помітили в магазинах, на виставках і вулиці?", why: "Нотатка з місця точніша за спогад.", used_in: "ніша, конкуренти", topic: t2.5}
+bring:
+  - {text: "люди, які вас не знають", when: "strangers >= 5", do: "Знайти людей, які вас не знають", how: "Попросіть партнера, спільноту або запустіть невелику рекламу на анкету. П'ятеро — найменше, а щоб побачити різницю 30% проти 65%, треба приблизно по 31 людині в кожній групі.", to: "work:people"}
+  - {text: "відповіді людей", when: "people > 0", do: "Додати відповіді", how: "Таблиця з форми, розшифровка чи нотатки інтерв'ю.", to: "work:people"}
+  - {text: "конкуренти", when: "competitors >= 3", do: "Додати конкурентів", how: "Назва, посилання, кілька цін і що розпродано. Досить трьох-п'яти.", to: "work:competitors"}
+  - {text: "розібрані відповіді", when: "signals_count > 0", do: "Розібрати відповіді", how: "Це робить ведучий у режимі дослідника.", to: "research"}
+topics:
+  - {id: t2.1, title: "Що думали і що почули", ask: "Кожне припущення поруч із відповіддю людей. Це слова, сліди чи вчинки?", questions: [q2.1], needs: [idea, audience], ground: people_said, slot: heard, helper: assumptions}
+  - {id: t2.2, title: "Хто ці люди", ask: "Один-два портрети. Кожна риса має цитату.", needs: [audience], gives: audience, ground: people_said, slot: portraits, helper: portraits, many: true}
+  - {id: t2.3, title: "Кого хотіли і хто прийшов", ask: "Чому різниця і що з нею робити?", needs: [audience], ground: people_said, slot: real_audience, helper: groups}
+  - {id: t2.4, title: "Шлях клієнта", ask: "Від «треба купити» до «куплю ще». Де людина сумнівається?", ground: people_said, slot: client_path, helper: client_path}
+  - {id: t2.5, title: "Конкуренти", ask: "Чим сильні, де слабкі, що взяти собі, у чому ми інші?", questions: [q2.3, q2.h1], ground: we_decided, slot: competitors, helper: competitors}
+  - {id: t2.6, title: "Ціни", ask: "Мінімум, середина, максимум і межі з опитування.", questions: [q2.2], gives: price, ground: calculated, slot: prices, helper: prices}
+  - {id: t2.7, title: "Чи є ніша", ask: "Люди готові платити, мало хто це робить, ми вміємо. Ідея тримається?", needs: [audience], gives: audience, ground: we_decided, slot: niche, sheet: niche, decision: 1, options: [{id: keep, t: "ідея тримається"}, {id: adjust, t: "коригуємо", back: t1.2}, {id: change, t: "міняємо напрям", back: t1.1}]}
+sheets:
+  - id: niche
+    title: Три частини ніші
+    note: Біля кожної — доказ. Порожнє місце теж відповідь.
+    fields:
+      - {id: pay, label: "Люди готові платити: чим доведено?", hint: "передзамовлення, минулі покупки"}
+      - {id: rare, label: "Мало хто це робить: чим доведено?", hint: "порівняння конкурентів"}
+      - {id: able, label: "Ми це вміємо: чим доведено?", hint: "зразок, досвід, виробництво"}
+  - id: field_notes
+    title: Нотатки з магазинів, виставок і вулиці
+    rows: true
+    fields:
+      - {id: place, label: "Де"}
+      - {id: seen, label: "Що помітили"}
+  - id: traces
+    title: Сліди замість спогадів
+    note: "Замовлення або речі з шафи тих, хто погодився показати. Особисті дані закрийте ще до додавання."
+    rows: true
+    fields:
+      - {id: person, label: "Код людини", hint: "F07"}
+      - {id: kind, label: "Що показали", kind: choice, options: {order: "останнє замовлення", wardrobe: "речі з шафи"}}
+      - {id: seen, label: "Що видно", hint: "6 пар, носить 2"}
+      - {id: consent, label: "Людина погодилась", kind: tick, must: true}
+      - {id: clean, label: "Особистих даних не видно", kind: tick, must: true}
+work: [people, words, links, portraits, competitors, prices, literature, "sheet:traces", "sheet:field_notes"]
+minimum:
+  - {text: "почуто незнайомих", when: "strangers >= 5"}
+  - {text: "хоча б один портрет із цитатами", when: "portraits > 0"}
+  - {text: "рішення про нішу з причиною", when: "decision_1"}
+already: "signals_count > 0 and people >= 10 and decision_1"
+after:
+  out: "Засновники читають портрети, думають над цінностями."
+  back: "Цінності з прикладами, історія бренду, перші слова."
+  enough: "Кожен відповів сам."
+  early: "Пошук двох-трьох виробництв."
+hints:
+  - {id: В2.1, by: code, level: stop, blocks: t2.7, topic: t2.3, cost: 10, when: "people > 0 and (strangers < 5 or own_only_signals > 0)", text: "Незнайомих почуто {strangers}, а висновків, що тримаються лише на своїх, {own_only_signals}. Це симпатія до вас, а не попит. Довіра до таких висновків не росте.", why: "Ті, хто вас знає, похвалили б і слабку ідею.", source: "групи людей у відповідях", do: "Знайти незнайомих", to: "work:people", shows: {people: 34, strangers: 4, own_only_signals: 0}, hides: {people: 40, strangers: 12, own_only_signals: 0}}
+  - {id: В2.2, by: code, level: warn, topic: t2.3, cost: 7, when: "fans_not_buyers > 0", text: "{fans_not_buyers} із тих, хто каже «куплю», не купували схожого за пів року. Люблять вас, але таке не купують.", why: "Покупка в минулому говорить про майбутню більше, ніж обіцянка.", source: "запитання про намір і про останню покупку", do: "Подивитись на людей", to: "work:people", shows: {fans_not_buyers: 5}, hides: {fans_not_buyers: 0}}
+  - {id: В2.3, by: code, level: warn, topic: t2.2, cost: 5, when: "traits_without_quotes > 0", text: "У портретах є риси без цитат: {traits_without_quotes}. Вони придумані. Залишити як припущення?", why: "Детальний портрет часто не описує жодної справжньої людини.", source: "портрети", do: "Перевірити портрет", to: "work:portraits", shows: {traits_without_quotes: 2}, hides: {traits_without_quotes: 0}}
+  - {id: В2.4, by: code, level: warn, topic: t2.1, cost: 5, when: "single_voice > 0", text: "Яскраво, але це одна людина з {people}. Таких висновків: {single_voice}.", why: "Гучний голос легко сплутати з багатьма.", source: "висновки з відповідей", do: "Подивитись", to: "work:words", shows: {single_voice: 1, people: 34}, hides: {single_voice: 0, people: 34}}
+  - {id: В2.5, by: model, level: warn, topic: t2.1, cost: 8, check: "висновок або цитата людей суперечить ідеї чи межі засновників", text: "Ось де люди з вами не згодні.", why: "Краще почути це до партії, ніж після.", source: "відповіді людей і ваші рішення", do: "Обговорити", to: "topic:t2.1"}
+  - {id: В2.6, by: code, level: note, topic: t2.5, cost: 2, when: "sold_out_once > 0", text: "«Розпродано» помічено один раз ({sold_out_once_names}). Можливо, партія була мала. Перевірте ще раз за два тижні.", why: "Порожня полиця буває і від маленької партії.", source: "спостереження за конкурентами", do: "До конкурентів", to: "work:competitors", shows: {sold_out_once: 1, sold_out_once_names: "Бренд А"}, hides: {sold_out_once: 0}}
+  - {id: В2.7, by: reminder, level: note, topic: t2.5, cost: 2, when: "competitor_reviews > 0", text: "За відгуками видно, що болить, але не скільком. Пишуть здебільшого дуже задоволені й дуже незадоволені.", why: "Середина мовчить.", source: "дослідження відгуків, 2009", do: "Зрозуміло", to: "work:competitors", shows: {competitor_reviews: 1}, hides: {competitor_reviews: 0}}
+  - {id: В2.8, by: code, level: warn, topic: t2.6, cost: 6, when: "survey_price > 0", text: "Люди назвали {survey_price} грн. Зазвичай ціну, яку готові платити, завищують у середньому на 21%. Орієнтир з поправкою: {survey_price_corrected} грн.", why: "За слова не треба платити.", source: "ціни з опитування, метааналіз 2020", do: "До цін", to: "work:prices", shows: {survey_price: 1200, survey_price_corrected: 992}, hides: {survey_price: null}}
+  - {id: В2.9, by: code, level: warn, topic: t2.5, cost: 4, when: "far_ratio >= 2", text: "{far_competitor} відрізняється від вас за ціною в {far_ratio} раза. Візьміть когось зі свого рівня.", why: "В іншого рівня інші покупці, витрати й очікування.", source: "ціни конкурентів", do: "До конкурентів", to: "work:competitors", shows: {far_ratio: 3, far_competitor: "Бренд А"}, hides: {far_ratio: 1.2, far_competitor: "Бренд А"}}
+  - {id: В2.10, by: code, level: stop, blocks: t2.7, topic: t2.7, cost: 9, when: "people > 0 and niche_missing > 0", text: "Порожня частина ніші: {niche_missing_names}. Ніша без цієї частини — надія.", why: "Достатньо однієї дірки, щоб річ не купували.", source: "три частини ніші", do: "Дописати доказ", to: "sheet:niche", shows: {people: 30, niche_missing: 1, niche_missing_names: "мало хто це робить"}, hides: {people: 30, niche_missing: 0}}
+  - {id: В2.11, by: code, level: warn, topic: t2.3, cost: 3, when: "minors_share >= 0.1", text: "{minors_share:%} анкет заповнили неповнолітні. Їхні відповіді відкинуто. Але вас бачать і вони, врахуйте це в тоні й зйомці.", why: "Підлітки приходять за картинкою раніше, ніж за річчю.", source: "завантажені файли", do: "Зрозуміло", to: "work:people", shows: {minors_share: 0.2}, hides: {minors_share: 0.02}}
+  - {id: В2.12, by: code, level: note, topic: t2.1, cost: 3, when: "forecast_misses > 0", text: "Ви чекали іншого: не справдилося прогнозів {forecast_misses}. Що це змінює?", why: "Здивування — найкорисніша частина дослідження.", source: "ваші прогнози до результатів", do: "Обговорити", to: "topic:t2.1", shows: {forecast_misses: 2}, hides: {forecast_misses: 0}}
+  - {id: В2.13, by: code, level: warn, topic: t2.7, cost: 8, when: "future_only_words > 0", text: "«Це куплять» тримається лише на словах ({future_only_words}). Обіцянка — ще не покупка. Який найдешевший вчинок це перевірить?", why: "Дешевше отримати двадцять передзамовлень, ніж пошити двісті штук.", source: "висновки про майбутнє", do: "Придумати перевірку", to: "work:words", shows: {future_only_words: 1}, hides: {future_only_words: 0}}
+  - {id: В2.14, by: model, level: warn, topic: t2.1, cost: 6, when: "say_do_gaps > 0", text: "Дехто каже одне, а купує інше. Вірте покупкам.", why: "Наприклад, ціна «не головна», а останні три рази річ узято на знижці.", source: "розбір відповідей: «кажуть одне, роблять інше»", do: "Подивитись", to: "work:words", shows: {say_do_gaps: 1}, hides: {say_do_gaps: 0}}
+  - {id: В2.15, by: code, level: warn, topic: t2.1, cost: 6, when: "certainty_shift >= 0.1", text: "Залишили тільки впевнених на 8 і більше: було {intent_all:%}, стало {intent_sure:%}.", why: "Невпевнене «так» часто означає ввічливе «ні».", source: "запитання про намір і впевненість", do: "Подивитись", to: "work:words", shows: {certainty_shift: 0.3, intent_all: 0.6, intent_sure: 0.3}, hides: {certainty_shift: 0.02, intent_all: 0.6, intent_sure: 0.58}}
+  - {id: В2.16, by: code, level: warn, topic: t2.1, cost: 7, when: "suspicious_changed > 0", text: "Частина анкет схожа на заповнені навмання. Без них інакшими стають висновки: {suspicious_changed}.", why: "Таких анкет зазвичай близько десятої частини.", source: "перевірка уважності", do: "Порівняти", to: "work:words", shows: {suspicious_changed: 1}, hides: {suspicious_changed: 0}}
+  - {id: В2.17, by: code, level: warn, topic: t2.1, cost: 6, when: "versions_differ > 0", text: "Дві версії запитання дали різний результат. Відповідь залежить від формулювання, а не від людей.", why: "Такому числу не можна вірити, доки не домовитесь, як питати.", source: "дві версії запитання в анкеті", do: "Подивитись", to: "work:words", shows: {versions_differ: 1}, hides: {versions_differ: 0}}
+  - {id: В2.18, by: model, level: note, topic: t2.1, cost: 3, when: "cause_signals > 0", text: "Люди пояснюють, чому обрали річ. Це їхня версія причини. Щоб перевірити, змініть лише одну деталь і порівняйте.", why: "Пояснення вибору часто вигадане вже після нього.", source: "висновки про причини", do: "Подивитись", to: "work:words", shows: {cause_signals: 2}, hides: {cause_signals: 0}}
+  - {id: В2.19, by: code, level: note, topic: t2.7, cost: 2, when: "margin_one_in >= 2", text: "Рішення встоїть, навіть якщо слова дотримає лише кожен {margin_one_in}-й.", why: "Це запас міцності: скільки неправди витримає висновок.", source: "обіцянки з анкети і частка, якої вам досить", do: "Перерахувати", to: "work:words", shows: {margin_one_in: 10}, hides: {margin_one_in: null}}
+  - {id: В2.20, by: code, level: warn, topic: t2.1, cost: 6, when: "literature_contradicts > 0", text: "В інших людей вийшло навпаки (висновків: {literature_contradicts}). Можливі причини: інша країна, інша категорія, вони міряли покупки, а ви слова.", why: "Дослідження не вирішує за вас, але показує, що перевірити.", source: "звірка з дослідженнями", do: "Подивитись джерела", to: "work:literature", shows: {literature_contradicts: 1}, hides: {literature_contradicts: 0}}
+  - {id: В2.21, by: code, level: warn, topic: t2.1, cost: 5, when: "literature_only > 0", text: "Гіпотеза тримається лише на чужих дослідженнях ({literature_only}). Так буває в інших. Чи так у ваших людей, ви ще не питали.", why: "Чужі люди — не ваші покупці.", source: "звірка з дослідженнями", do: "Подивитись", to: "work:literature", shows: {literature_only: 1}, hides: {literature_only: 0}}
+  - {id: В2.22, by: code, level: note, topic: t2.2, cost: 4, when: "links_found > 0", text: "Ті, хто відповів «{link_a}», частіше кажуть і «{link_b}». Таких зв'язків: {links_found}. Це може бути збіг або спільна причина.", why: "Зв'язок не доводить, що одне спричиняє інше. Але його варто перевірити на нових людях.", source: "порівняння всіх пар відповідей, перевірено {links_tested}", do: "Подивитись зв'язки", to: "work:links", shows: {links_found: 2, links_tested: 300, link_a: "вдягаюсь яскраво", link_b: "готові платити більше"}, hides: {links_found: 0, links_tested: 300}}
+deeper:
+  - {id: Г2.1, text: "П'ять зрізів аудиторії: демографія, психографія, поведінка, географія, емоція. Що з цього впливає на річ, ціну чи канал?"}
+  - {id: Г2.2, text: "Які потреби закриває річ: функціональні, емоційні, соціальні?"}
+  - {id: Г2.3, text: "Спосіб життя: ритм, ролі, ситуації, внутрішній стан, ставлення до зовнішності."}
+  - {id: Г2.4, text: "Хто з людей холодний, хто емоційний, хто ціннісний, а хто прийшов через засновника?"}
+  - {id: Г2.5, text: "Що важливо новому, наявному й постійному клієнтові?"}
+  - {id: Г2.6, text: "Перевірте інсайт: правдивий, конкретний, емоційний, корисний для речі?"}
+  - {id: Г2.7, text: "Конкуренти докладно: річ, вигляд, просування, продажі, частота оновлень, поруч із ким стоять у магазині."}
+  - {id: Г2.8, text: "Які тренди довгі, які сезонні, які вірусні? Який переживе рік?"}
+  - {id: Г2.9, text: "Країна й культура споживання, мита, логістика, вимоги до складу й маркування."}
+  - {id: Г2.10, text: "Від яких подій, моди чи законів залежить ніша? Що станеться, якщо це зміниться?"}

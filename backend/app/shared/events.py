@@ -48,3 +48,26 @@ def publish(s: Session, name: str, payload: dict) -> None:
         raise
     except Exception:  # подія лишається в outbox недоставленою
         log.exception("Обробник події %s впав", name)
+
+
+_answering: dict[str, list[Callable[[Session, dict], dict | None]]] = defaultdict(list)
+
+
+def answer(name: str, handler: Callable[[Session, dict], dict | None]) -> None:
+    """Підписує модуль відповідати на запит. Той, хто питає, не знає, хто саме відповість."""
+    _answering[name].append(handler)
+
+
+def collect(s: Session, name: str, payload: dict) -> list[dict]:
+    """Збирає відповіді всіх підписників. Збій одного не ховає решту."""
+    out = []
+    for h in _answering.get(name, []):
+        try:
+            got = h(s, payload)
+        except Exception:
+            log.exception("Запит %s: підписник %s не відповів", name, h.__module__)
+            s.rollback()
+            continue
+        if got:
+            out.append(got)
+    return out

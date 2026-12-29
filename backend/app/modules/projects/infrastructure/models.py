@@ -12,7 +12,9 @@ class ProjectRow(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(120), default="")   # що саме робить бренд, словами команди
     brand_dna: Mapped[str] = mapped_column(Text, default="")
+    platform: Mapped[str] = mapped_column(Text, default="")          # затверджена платформа, замінює brand_dna у промптах
     research_goals: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

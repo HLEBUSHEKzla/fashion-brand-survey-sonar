@@ -10,6 +10,7 @@ from collections import defaultdict
 
 from app.modules.llm.domain.entities import Usage
 from app.modules.llm.infrastructure.adapters.fake import FakeLLM
+from app.modules.llm.infrastructure.adapters.offline_path import HANDLERS
 
 FRAG = re.compile(r'<fragment ([^>]*)>\n(.*?)\n</fragment>', re.S)
 ATTR = re.compile(r'(\w+)="([^"]*)"')
@@ -306,7 +307,7 @@ def _verify(messages, system):
 
 def offline_llm() -> FakeLLM:
     return FakeLLM({
-        "survey_plan.audit": _audit, "coding.codebook": _codebook, "coding.code": _coding, "coding.reliability": _reliability,
+        **HANDLERS, "survey_plan.audit": _audit, "coding.codebook": _codebook, "coding.code": _coding, "coding.reliability": _reliability,
         "analysis.themes": _themes, "prioritization.hypotheses": _hypotheses, "strategy.skeptic": _skeptic,
         "strategy.counterarguments": _skeptic, "strategy.alternatives": _alternatives, "quant.questionnaire": _questionnaire,
         "search.chat": _chat, "knowledge.check": _kb_check, "ideas.assess": _idea, "competitors.profile": _competitor,

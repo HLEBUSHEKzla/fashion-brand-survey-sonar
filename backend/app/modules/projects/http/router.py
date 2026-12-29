@@ -15,11 +15,13 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 class ProjectPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
+    category: str | None = Field(default=None, max_length=120)
 
 
 class ProjectIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
+    category: str = Field(default="", max_length=120)
 
 
 class BrandIn(BaseModel):
@@ -28,7 +30,7 @@ class BrandIn(BaseModel):
 
 
 def _out(p: ProjectRow, role: str | None = None) -> dict:
-    return {"id": p.id, "name": p.name, "description": p.description, "brand_dna": p.brand_dna,
+    return {"id": p.id, "name": p.name, "description": p.description, "category": p.category or "", "brand_dna": p.brand_dna,
             "research_goals": p.research_goals, "role": role, "created_at": p.created_at.isoformat()}
 
 
@@ -41,7 +43,7 @@ def list_projects(user: CurrentUser = Depends(current_user), s: Session = Depend
 
 @router.post("")
 def new_project(body: ProjectIn, user: CurrentUser = Depends(current_user), s: Session = Depends(get_session)):
-    p = create_project(s, body.name, body.description)
+    p = create_project(s, body.name, body.description, body.category)
     grant(s, user.id, p.id, Role.OWNER)
     return _out(p, Role.OWNER.value)
 

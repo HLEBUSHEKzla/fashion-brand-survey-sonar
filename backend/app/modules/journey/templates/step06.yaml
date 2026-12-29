@@ -1,0 +1,73 @@
+n: 6
+key: idea
+title: Ідея колекції
+heading: про що *цей дроп*
+goal: Знайти історію першого дропу і не випасти з бюджету та платформи.
+minutes: 12
+lesson: Тема колекції має бути глибокою, як колодязь. Якщо з неї виростає одна річ, це принт. Якщо п'ять різних, це колекція. Після зустрічі зробіть паузу на ніч.
+page: collection
+questions:
+  - {id: q6.1, part: 1, text: "Що тебе зараз надихає: місця, фільми, матеріали, люди?", why: "Зображення додавай на дошку по одному, коли трапляються.", weak: "Краса навколо.", strong: "Старі квитки на пором: вицвілий синій, перфорація, запах солі.", used_in: "історія дропу, мудборд", topic: t6.1}
+  - {id: q6.2, part: 1, kind: list, text: "П'ять зображень, які лишив би точно. Що саме в кожному важливо: колір, лінія, настрій, деталь?", why: "Без підпису дизайнер побачить своє.", weak: "Гарне фото.", strong: "Фото мосту: повторюваний ритм вертикальних ліній.", used_in: "мудборд", topic: t6.3}
+  - {id: q6.3, part: 1, text: "Історія дропу трьома реченнями.", why: "Якщо не вкладається, теми або дві, або жодної.", weak: "Колекція про жіночність.", strong: "Остання переправа дня. Люди їдуть додому мовчки. Речі, у яких тепло стояти на вітрі.", used_in: "концепція, зйомка", required_by: 6, topic: t6.1}
+  - {id: q6.4, part: 1, kind: list, text: "Які речі ти сам носив би щотижня?", why: "Основа продажів — те, що вдягають не замислюючись.", weak: "Усі.", strong: "Щільну футболку з довгим рукавом, бо вона під усе.", used_in: "перелік речей", topic: t6.4}
+topics:
+  - {id: t6.1, title: "Історія", ask: "Про що цей дроп?", questions: [q6.1, q6.3], needs: [platform], gives: concept, ground: we_decided, slot: concept, night: true}
+  - {id: t6.2, title: "Глибина", ask: "Від теми малюємо гілки. Чи виростають із них різні речі?", needs: [concept], ground: we_decided, slot: depth, sheet: branches}
+  - {id: t6.3, title: "Мудборд", ask: "Вісім-п'ятнадцять зображень, решта в архів. Що їх об'єднує?", questions: [q6.2], needs: [platform], ground: we_decided, slot: moodboard, helper: moodboard}
+  - {id: t6.4, title: "Речі та їхні ролі", ask: "Для першого дропу: дві основи, одна помітна, одна проба.", questions: [q6.4], needs: [idea, audience, platform], gives: items, ground: we_decided, slot: items, helper: items}
+  - {id: t6.5, title: "Кому це", ask: "Біля кожної речі потреба людей або «наше рішення».", needs: [items, audience], ground: people_said, slot: item_needs, helper: need_matrix}
+  - {id: t6.6, title: "Чи це ми", ask: "Перевірка з платформою.", needs: [platform, items], ground: we_decided, slot: fit, helper: check}
+  - {id: t6.7, title: "Чи вистачить", ask: "Проста сума на перелік речей.", needs: [items, cost], ground: calculated, slot: list_cost, helper: list_cost}
+sheets:
+  - id: branches
+    title: Гілки від теми
+    note: "Одна гілка — одна асоціація і річ, яка з неї виростає."
+    rows: true
+    fields:
+      - {id: branch, label: "Асоціація"}
+      - {id: item, label: "Яка річ із неї виростає"}
+  - id: frame
+    title: Рамка для ідей
+    note: "Готує ведучий: щоб не вигадувати те, чого не пошити."
+    fields:
+      - {id: makers_can, label: "Що вміє виробництво", long: true}
+      - {id: min_batch, label: "Мінімальна партія", kind: number}
+      - {id: timing, label: "Скільки часу займе виробництво, тижнів", kind: number}
+      - {id: launch_day, label: "Орієнтовний день запуску", kind: date}
+      - {id: launch_about, label: "Чому саме тоді"}
+  - id: boxes
+    title: Списки для випадкового поєднання
+    fields:
+      - {id: material, label: "Матеріали через кому"}
+      - {id: item, label: "Речі через кому"}
+      - {id: theme, label: "Теми через кому"}
+sensitive_words: ["війн", "голодомор", "геноцид", "голокост", "депортац", "полонен", "загибл", "окупац", "релігі", "обряд", "корінн", "траур", "каліцтв", "самогуб", "насильств", "траге", "катастроф", "чорнобил"]
+sensitive_check: "Кому ця тема болить? Чи питали їх? Хто з них перегляне речі до запуску? Чи не заробляєте на чужому горі?"
+work: [moodboard, items, need_matrix, combos, "sheet:branches", "sheet:frame", "sheet:boxes"]
+minimum:
+  - {text: "концепція, що пережила ніч", when: "concept_slept"}
+  - {text: "перелік речей, на який вистачає грошей", when: "items_count > 0 and items_over_budget == 0"}
+already: null
+after:
+  out: "День паузи, потім ескізи й зразки тканин."
+  back: "Ескізи з нотатками, ціни на кожну річ."
+  enough: "До кожної речі є начерк і кілька слів."
+  early: null
+hints:
+  - {id: В6.1, by: code, level: warn, topic: t6.2, cost: 5, when: "theme_branches > 0 and theme_items < 3", text: "Різних речей із цієї теми виросло {theme_items}. Її вистачить на одну річ, а не на дроп.", why: "Мілка тема повторює себе в кожній моделі.", source: "гілки від теми", do: "Додати гілки", to: "sheet:branches", shows: {theme_branches: 4, theme_items: 1}, hides: {theme_branches: 4, theme_items: 4}}
+  - {id: В6.2, by: code, level: warn, topic: t6.3, cost: 3, when: "images_without_caption > 0", text: "Зображень без підпису: {images_without_caption}. Дизайнер і фотограф побачать тут різне.", why: "Одне фото — це колір, світло, поза й настрій одразу.", source: "мудборд", do: "Підписати", to: "work:moodboard", shows: {images_without_caption: 3}, hides: {images_without_caption: 0}}
+  - {id: В6.3, by: code, level: warn, topic: t6.3, cost: 4, when: "same_brand_refs >= 3", text: "Зображень від «{same_brand_name}»: {same_brand_refs}. Надихаєтесь чи повторюєте?", why: "Побачені приклади тягнуть повторювати їх, навіть коли стараєшся цього не робити.", source: "джерела зображень", do: "Додати інші джерела", to: "work:moodboard", shows: {same_brand_refs: 4, same_brand_name: "Бренд А"}, hides: {same_brand_refs: 1, same_brand_name: "Бренд А"}}
+  - {id: В6.4, by: code, level: warn, topic: t6.4, cost: 5, when: "items_count >= 3 and (statement_items == items_count or base_items == items_count)", text: "Усі речі однакові за роллю: помітних {statement_items}, базових {base_items}. Немає на чому заробити або немає за що запам'ятати.", why: "Помітну річ фотографують, базову купують.", source: "ролі речей", do: "Змінити ролі", to: "work:items", shows: {items_count: 4, statement_items: 4, base_items: 0}, hides: {items_count: 4, statement_items: 1, base_items: 2}}
+  - {id: В6.5, by: code, level: stop, blocks: t6.1, topic: t6.1, cost: 9, when: "sensitive_topic is not None", text: "Тема торкається чутливого: «{sensitive_topic}». Дослідіть, перш ніж шити. Кому це болить? Чи питали їх? Чи не заробляєте на чужому горі?", why: "Таку помилку не виправити вибаченням під постом.", source: "опис концепції", do: "Записати, що перевірили", to: "topic:t6.1", shows: {sensitive_topic: "депортація"}, hides: {sensitive_topic: null}}
+  - {id: В6.6, by: code, level: warn, topic: t6.1, cost: 5, when: "launch_sensitive_day is not None", text: "Запуск припадає на день, коли людям не до покупок: {launch_sensitive_day}. Перевірте дату.", why: "Реклама в день пам'яті читається як байдужість.", source: "рамка для ідей", do: "Змінити день", to: "sheet:frame", shows: {launch_sensitive_day: "24 лютого"}, hides: {launch_sensitive_day: null}}
+  - {id: В6.7, by: model, level: warn, topic: t6.6, cost: 7, check: "річ із переліку порушує межу або правило платформи", text: "Ви домовлялися інакше. Змінюємо річ чи правило?", why: "Обидва варіанти чесні, мовчазний — ні.", source: "перелік речей і межі", do: "Обговорити", to: "topic:t6.6"}
+  - {id: В6.8, by: code, level: note, topic: t6.4, cost: 3, when: "items_count >= 2 and trend_color_items == items_count", text: "Усе в одному трендовому кольорі. Колір минає за сезон. Дайте його деталям.", why: "Залишок у вчорашньому кольорі продається лише зі знижкою.", source: "кольори речей", do: "Змінити кольори", to: "work:items", shows: {items_count: 4, trend_color_items: 4}, hides: {items_count: 4, trend_color_items: 1}}
+  - {id: В6.9, by: code, level: warn, topic: t6.5, cost: 6, when: "our_items_share > 0.5", text: "Більшість речей — «наше рішення». На здогадах стоїть {our_items_money} грн із {items_money}.", why: "Так можна, якщо ви знаєте суму.", source: "зв'язок речей із потребами людей", do: "Подивитись зв'язки", to: "work:need_matrix", shows: {our_items_share: 0.75, our_items_money: 90000, items_money: 120000}, hides: {our_items_share: 0.25, our_items_money: 30000, items_money: 120000}}
+  - {id: В6.10, by: code, level: warn, topic: t6.7, cost: 7, when: "items_over_budget > 0", text: "Перелік дорожчий за бюджет. Зайвих {items_over_budget} грн. Що прибрати?", why: "Прибрати річ зараз безкоштовно.", source: "сума переліку і бюджет партії", do: "Подивитись набори", to: "work:items", shows: {items_over_budget: 25000}, hides: {items_over_budget: 0}}
+deeper:
+  - {id: Г6.1, text: "Банк ідей: усе, що не ввійшло, і чому."}
+  - {id: Г6.2, text: "Як концепція веде зйомку, пакування, тексти?"}
+  - {id: Г6.3, text: "Які доповнення збільшать чек?"}
+  - {id: Г6.4, text: "Які речі для продажів, а які лише для зйомки?"}
+  - {id: Г6.5, text: "Чого не вистачає у схожих брендів, якщо власних продажів ще немає?"}

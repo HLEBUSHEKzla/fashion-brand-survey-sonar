@@ -15,17 +15,29 @@ class ProjectContext:
     name: str
     brand_dna: str
     research_goals: str
+    category: str = ""
+
+    @property
+    def goods(self) -> str:
+        """Товар для промптів. Доки категорію не вказано, говоримо загально."""
+        return self.category or "товар цього бренду"
 
 
 def get_context(s: Session, project_id: int) -> ProjectContext:
     p = s.get(ProjectRow, project_id)
     if p is None:
         raise KeyError(project_id)
-    return ProjectContext(p.id, p.name, p.brand_dna or "", p.research_goals or "")
+    return ProjectContext(p.id, p.name, p.platform or p.brand_dna or "", p.research_goals or "", (p.category or "").strip())
 
 
-def create_project(s: Session, name: str, description: str = "") -> ProjectRow:
-    p = ProjectRow(name=name, description=description)
+def set_platform(s: Session, project_id: int, text: str) -> None:
+    """Затверджена платформа. Далі саме її бачать усі промпти замість чернетки ДНК."""
+    s.get(ProjectRow, project_id).platform = text
+    s.commit()
+
+
+def create_project(s: Session, name: str, description: str = "", category: str = "") -> ProjectRow:
+    p = ProjectRow(name=name, description=description, category=category)
     s.add(p)
     s.commit()
     s.add(WaveRow(project_id=p.id, number=1, name="Перша хвиля"))

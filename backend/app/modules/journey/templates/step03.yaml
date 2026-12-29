@@ -1,0 +1,84 @@
+n: 3
+key: platform
+title: Платформа
+heading: хто ми *тепер*
+goal: Сказати, хто ми, спираючись на людей, а не на настрій. Далі з цим звіряється все.
+minutes: 12
+lesson: Цінність видно тоді, коли вона чогось коштує. Якщо заради неї ви ніколи не відмовитеся від грошей, це просто гарне слово. Платформа — робочий документ, з яким звіряють тексти, зйомку й речі.
+page: platform
+questions:
+  - {id: q3.1, part: 1, kind: list, text: "П'ять-сім цінностей. До кожної випадок, коли ти обрав би її замість грошей.", why: "Список без випадків виходить однаковим у всіх брендів.", weak: "Якість, стиль, турбота.", strong: "Чесність: знімемо з продажу модель, яка сідає, навіть якщо її розкуповують.", used_in: "цінності з діями", required_by: 3, topic: t3.3}
+  - {id: q3.2, part: 1, text: "Історія бренду від першої особи, до десяти речень.", why: "Її переказуватимуть усі: ви, продавці, журналісти.", weak: "Ми заснували бренд, бо любимо моду.", strong: "Бабуся перешивала пальто тричі. Я знайшла третє в шафі й зрозуміла, що воно тепліше за моє нове.", used_in: "про нас, пояснення за дві хвилини", topic: t3.4}
+  - {id: q3.3, part: 1, kind: list, text: "Три-п'ять слів, які мають спадати на думку.", why: "Із ними порівнюватимемо, що люди чують у назві.", weak: "Круто, модно.", strong: "Спокій, ремесло, дощ.", used_in: "перевірка назви", topic: t3.7}
+  - {id: q3.4, part: 1, text: "Який із варіантів «чому саме ми» твій і чому?", why: "Варіанти зібрано з розмов із людьми, у кожного є «за» і «проти».", weak: "Перший, він гарний.", strong: "Другий: про нього казали дев'ятеро, і ми це вже вміємо.", used_in: "позиціонування", topic: t3.1, helper: propositions}
+  - {id: q3.5, part: 1, text: "Як бренд відповість на образливий коментар? А на прохання повернути зіпсовану річ?", why: "Тон перевіряється не на компліментах.", weak: "Ввічливо.", strong: "Дякуємо, що написали. Шов не мав розійтися. Замінимо або повернемо гроші, оберіть, як зручніше.", used_in: "як ми говоримо, кризова картка", topic: t3.5, fact: crisis_answers}
+topics:
+  - {id: t3.1, title: "Чому саме ми", ask: "Що змінюється в людини, а не що вміє річ.", questions: [q3.4], needs: [idea, audience], gives: platform, ground: assumption, slot: proposition, helper: propositions}
+  - {id: t3.2, title: "Позиціонування", ask: "Хто клієнт, чому це йому важливо, що він відчуває, у чому справжня перевага, чи перевершуємо очікування?", needs: [idea, audience], gives: platform, ground: we_decided, slot: positioning}
+  - {id: t3.3, title: "Цінності", ask: "Три-п'ять головних. До кожної дія, яку видно клієнтові.", questions: [q3.1], gives: platform, ground: we_decided, slot: values, sheet: values}
+  - {id: t3.4, title: "Місія і бачення", ask: "В остаточному вигляді.", questions: [q3.2], needs: [idea], gives: platform, ground: we_decided, slot: final_mission}
+  - {id: t3.5, title: "Як ми говоримо", ask: "Тон, слова «так» і «ні», два-три тексти на типові ситуації, відповідь на критику.", questions: [q3.5], gives: platform, ground: we_decided, slot: voice, sheet: voice}
+  - {id: t3.6, title: "Де нас відчують", ask: "Сім видів дотику. До кожного одне правило.", gives: platform, ground: we_decided, slot: touch, sheet: touch}
+  - {id: t3.7, title: "Як підсумок", ask: "Асоціації, слоган, п'ять-сім стандартів якості.", questions: [q3.3], gives: platform, ground: we_decided, slot: summary}
+sheets:
+  - id: values
+    title: Цінності з діями
+    note: "Дія — те, що ви зробите, навіть коли це невигідно."
+    rows: true
+    touch: platform
+    fields:
+      - {id: name, label: "Цінність"}
+      - {id: action, label: "Що ви робите"}
+      - {id: touchpoint, label: "Де це видно клієнтові", kind: choice, options: {product: "річ", before: "до покупки", digital: "цифрове", place: "фізичне місце", after: "пакування й після покупки", others: "що кажуть інші", emotion: "емоція"}}
+  - id: voice
+    title: Як ми говоримо
+    touch: platform
+    fields:
+      - {id: tone, label: "Тон одним реченням"}
+      - {id: yes_words, label: "Слова «так»"}
+      - {id: no_words, label: "Слова «ні»"}
+      - {id: samples, label: "Тексти на типові ситуації", long: true}
+      - {id: crisis, label: "Відповідь на критику", long: true}
+  - id: touch
+    title: Правила дотику
+    note: "Річ, до покупки, цифрове, фізичне, після покупки, що кажуть інші, емоція."
+    rows: true
+    touch: platform
+    fields:
+      - {id: touchpoint, label: "Де", kind: choice, options: {product: "річ", before: "до покупки", digital: "цифрове", place: "фізичне місце", after: "пакування й після покупки", others: "що кажуть інші", emotion: "емоція"}}
+      - {id: rule, label: "Правило"}
+      - {id: limit, label: "Яку межу тримає", hint: "якщо правило береже одну з ваших меж"}
+work: [propositions, "sheet:values", "sheet:touch", "sheet:voice", circle, check]
+minimum:
+  - {text: "«чому саме ми»", when: "decided_proposition"}
+  - {text: "три цінності з діями", when: "values_with_action >= 3"}
+  - {text: "межі як правила", when: "limits_count > 0 and limits_without_rule == 0"}
+  - {text: "тон", when: "tone_set"}
+already: null
+after:
+  out: "Вигадуєте назви, показуєте їх людям."
+  back: "10–20 назв, перші асоціації 10–15 людей."
+  enough: "Є з чого вибирати."
+  early: "Юрист: угода засновників."
+hints:
+  - {id: В3.1, by: code, level: warn, topic: t3.3, cost: 6, when: "values_without_action > 0", text: "Поки це слова: {values_without_action_names}. Що ви зробите, коли це буде невигідно?", why: "Люди помічають дії, а не заяви.", source: "ваші цінності", do: "Додати дію", to: "sheet:values", shows: {values_without_action: 1, values_without_action_names: "турбота"}, hides: {values_without_action: 0}}
+  - {id: В3.2, by: code, level: warn, topic: t3.6, cost: 5, when: "values_unseen > 0", text: "Клієнт не дізнається про {values_unseen_names}: цього немає в жодному виді дотику.", why: "Цінність, якої не видно, нічого не змінює.", source: "цінності й види дотику", do: "Показати, де видно", to: "sheet:values", shows: {values_unseen: 1, values_unseen_names: "чесність"}, hides: {values_unseen: 0}}
+  - {id: В3.3, by: model, level: warn, topic: t3.1, cost: 6, check: "«чому саме ми» перелічує властивості речі, а не те, що отримує людина", text: "Це характеристика. А що отримує людина?", why: "Купують результат, а не склад тканини.", source: "«Чому саме ми»", do: "Переписати", to: "topic:t3.1"}
+  - {id: В3.4, by: model, level: warn, topic: t3.1, cost: 7, check: "формулювання міг би сказати будь-який конкурент без змін", text: "Замініть назву на конкурента. Речення досі правдиве?", why: "Якщо так, воно не допомагає вас обрати.", source: "«Чому саме ми» і позиціонування", do: "Загострити", to: "topic:t3.1"}
+  - {id: В3.5, by: model, level: warn, topic: t3.2, cost: 6, check: "названу перевагу легко повторити за один сезон", text: "Це повторять за сезон. Що залишиться вашим?", why: "Колір і крій копіюють швидко, досвід і стосунки — ні.", source: "позиціонування", do: "Обговорити", to: "topic:t3.2"}
+  - {id: В3.6, by: model, level: warn, topic: t3.1, cost: 8, check: "формулювання платформи суперечить тому, що казали люди", text: "Люди казали інше.", why: "Платформа про вигаданих людей поведе не туди.", source: "висновки зустрічі 2", do: "Порівняти", to: "topic:t3.1"}
+  - {id: В3.7, by: model, level: warn, topic: t3.5, cost: 4, check: "тон або приклад тексту суперечить обраному характеру бренду", text: "Тон не схожий на характер, який ви обрали.", why: "Спокійний бренд, що раптом жартує в кожному реченні, здається чужим.", source: "характер і тексти", do: "Узгодити", to: "topic:t3.5"}
+  - {id: В3.8, by: code, level: warn, topic: t3.1, cost: 7, when: "unproven_words is not None", text: "Чим підтвердите «{unproven_words}»? Без доказу краще не обіцяти.", why: "За гучні екологічні обіцянки питають і покупці, і закон.", source: "тексти платформи", do: "Знайти доказ або прибрати", to: "topic:t3.1", shows: {unproven_words: "екологічний"}, hides: {unproven_words: null}}
+  - {id: В3.9, by: code, level: note, topic: t3.3, cost: 2, when: "values_count > 5", text: "Цінностей {values_count}. Коли головне все, не головне нічого.", why: "Запам'ятовують три.", source: "ваші цінності", do: "Скоротити", to: "sheet:values", shows: {values_count: 7}, hides: {values_count: 4}}
+  - {id: В3.10, by: code, level: warn, topic: t3.6, cost: 6, when: "values_count > 0 and limits_without_rule > 0", text: "Ви домовлялися: «{limit_example}». Як це виглядає у зйомці, підписах, рекламі?", why: "Межа без правила забувається на першій же зйомці.", source: "межі з першої зустрічі", do: "Додати правило", to: "sheet:touch", shows: {values_count: 3, limits_without_rule: 1, limit_example: "не соромимо за тіло"}, hides: {values_count: 3, limits_without_rule: 0}}
+  - {id: В3.11, by: code, level: warn, topic: t3.5, cost: 4, when: "values_count > 0 and not crisis_ready", text: "Немає відповіді на критику. Поганий відгук прийде раніше, ніж здається.", why: "У перші години пишуть зопалу, тому слова краще мати готові.", source: "«Як ми говоримо»", do: "Написати відповідь", to: "sheet:voice", shows: {values_count: 3, crisis_ready: false}, hides: {values_count: 3, crisis_ready: true}}
+deeper:
+  - {id: Г3.1, text: "Звідки ваша унікальність: досвід, ремесло, філософія чи вільне місце на ринку?"}
+  - {id: Г3.2, text: "Десять джерел цінності: досвід, персональний підхід, спільнота, ручна робота, прозорість, команда, культурний внесок, локальність, сервіс після покупки, швидкість. Які ваші?"}
+  - {id: Г3.3, text: "Повна таблиця цінностей: назва, суть, дія, як про це сказати, що відчує клієнт."}
+  - {id: Г3.4, text: "Продуктовий маніфест: п'ять-сім стандартів, від яких не відступаєте."}
+  - {id: Г3.5, text: "Куди бренд може рости: базова річ, нові категорії, суміжні сфери."}
+  - {id: Г3.6, text: "Війна, інклюзивність, довкілля: що ви робите, а не заявляєте?"}
+  - {id: Г3.7, text: "Елементи дотику від фурнітури до світла в примірочній. Що з них ваше?"}
+  - {id: Г3.8, text: "Фірмові слова, емодзі, тексти для всіх повідомлень клієнтові."}
+  - {id: Г3.9, text: "Хто говорить від імені бренду? Що змінюватиметься в характері з часом?"}
