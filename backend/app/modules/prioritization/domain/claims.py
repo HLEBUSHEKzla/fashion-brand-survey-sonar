@@ -23,6 +23,8 @@ def guess_kind(claim: str) -> str:
 
 def ceiling(kind: str, tests: list[dict], own_only: bool) -> dict:
     """tests: пройдені перевірки вчинком [{rung, audience}]. Повертає стелю і пояснення словами."""
+    if kind == CAUSE:  # про причину говорить лише дослід, де змінили одну деталь: сама покупка не пояснює, чому купили
+        tests = [t for t in tests if t.get("one_detail")]
     best = max((t["rung"] for t in tests), default=0)
     level = level_ceiling(kind, best)
     why = f"це {KIND_WORDS[kind]}, а підтверджують його лише слова" if best < 3 else f"це {KIND_WORDS[kind]}, найсильніший доказ: «{RUNGS[best]}»"

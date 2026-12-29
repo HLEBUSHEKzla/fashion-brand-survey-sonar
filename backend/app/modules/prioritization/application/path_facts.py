@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.modules.methods.api import FUTURE, CAUSE, assumption_priority, criteria
 from app.modules.prioritization.application.closed import _forms
 from app.modules.prioritization.application.links import links
+from app.modules.prioritization.application.ours import our_facts
+from app.modules.prioritization.application.sides import side_facts
 from app.modules.prioritization.application.words import answer_checks
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 from app.modules.survey_plan.api import get_plan
@@ -56,6 +58,7 @@ def facts(s: Session, payload: dict) -> dict:
         "sizes_named": sum(sizes.values()), "sizes_hint": ", ".join(f"{o} — {k}" for o, k in sorted(sizes.items(), key=lambda kv: -kv[1])[:4]) or None,
         "links_found": len(found["links"]) + found["more"], "links_tested": found["tested"],
         "link_a": _asked(top["a"]) if top else None, "link_b": _asked(top["b"]) if top else None,
+        **our_facts(s, pid), **side_facts(s, pid),
     }
 
 
@@ -122,7 +125,7 @@ def assumption_queue(s: Session, project_id: int) -> list[dict]:
         near = [rows[k] for k in (c.signal_keys if c else []) if k in rows]
         level = max((x.level for x in near), default=1) if c and c.status == "supported" else 1
         importance = int(h.get("importance") or 2)
-        out.append({"id": h["id"], "text": h["text"], "from": h.get("from", ""), "importance": importance, "level": level, "status": c.status if c else "open",
+        out.append({"id": h["id"], "text": h["text"], "from": h.get("from", ""), "wrong_if": h.get("wrong_if", ""), "importance": importance, "level": level, "status": c.status if c else "open",
                     "explanation": c.explanation if c else "", "priority": assumption_priority(importance, level),
                     "heard": [{"key": x.key, "claim": x.claim, "level_label": x.level_label, "kind": x.claim_kind, "people": x.n_respondents,
                                "best_rung": (x.extra or {}).get("ceiling", {}).get("best_rung", 0),

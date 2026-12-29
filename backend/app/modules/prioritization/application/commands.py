@@ -25,14 +25,14 @@ from app.modules.methods.api import (
     top_k_frequency,
     wilson_interval,
 )
-from app.modules.prioritization.application.behavior import tests_of
+from app.modules.prioritization.application.behavior import follow_claim, tests_of
 from app.modules.prioritization.application.closed import check_hypotheses
 from app.modules.prioritization.domain.claims import CEILING, KIND_LABELS, ceiling, final_level, guess_kind
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 from app.modules.projects.api import get_context
 from app.modules.survey_plan.api import biased_questions, get_plan, question_index
 from app.shared.db import SessionLocal
-from app.shared.events import collect, subscribe
+from app.shared.events import collect, publish, subscribe
 from app.shared.prompts import load_prompt
 
 
@@ -185,7 +185,8 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
         # скільки людей мали б помилитися, щоб висновок утратив рівень
         holds = lambda left, ev=evidence, need=level: int(evidence_level([e for e in ev if e.respondent_id in left]).level) >= need  # noqa: E731
         everyone = {e.respondent_id for e in evidence}
-        margin = removal_margin(sorted(people), lambda left, ev=everyone, ppl=people: holds((ev - ppl) | left)) if level > 1 else 0
+        # окремо для кожного рівня: стеля може показати нижчий, ніж дають слова
+        margins = {n: removal_margin(sorted(people), lambda left, ev=everyone, ppl=people, need=n: holds((ev - ppl) | left, need=need)) for n in range(2, level + 1)}
         low, high = wilson_interval(len(people), len(sample)) if sample else (0.0, 0.0)
 
         seen, ev_out = set(), []
@@ -205,7 +206,7 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
                        "survives_each_removal": frag.survives_each_removal, "reasons": frag.reasons} if frag else {},
             nmf_supported=nmf_supported(th), unknowns=th.unknowns, review={},
             claim_kind=corrected.get(th.claim) or guess_kind(th.claim), kind_by="person" if th.claim in corrected else "code",
-            extra={"words_level": level, "margin": {"people": margin, "of": len(people)}, "audience": _audience(people, knows),
+            extra={"words_level": level, "margin": {"people": margins.get(level, 0), "of": len(people)}, "margins": margins, "audience": _audience(people, knows),
                    "share": {"k": len(people), "n": len(sample), "value": round(len(people) / len(sample), 3) if sample else 0,
                              "low": round(low, 3), "high": round(high, 3)},
                    "counter_check": {"searched": refutations is not None, "fragments": len(frags), "respondents": len(sample),
@@ -278,9 +279,9 @@ def words_level(row: SignalRow) -> int:
 
 def settle(s: Session, row: SignalRow) -> None:
     """Показаний рівень складається зі слів, перевірок вчинком і стелі за видом твердження."""
-    tests = [{"rung": t.rung, "audience": t.audience, "outcome": t.outcome} for t in tests_of(s, row.project_id, row.claim)]
+    tests = [{"rung": t.rung, "audience": t.audience, "outcome": t.outcome, "one_detail": bool(t.one_detail)} for t in tests_of(s, row.project_id, row.claim)]
     aud = (row.extra or {}).get("audience") or {}
-    own_only = bool(aud.get("own")) and not aud.get("strangers") and not aud.get("unknown")
+    own_only = bool(aud.get("own")) and not aud.get("strangers")  # людина без позначки незнайомою не вважається
     cap = ceiling(row.claim_kind or guess_kind(row.claim), [t for t in tests if t["outcome"] == "passed"], own_only)
     base = words_level(row)
     row.level = final_level(base, tests, cap["level"])
@@ -474,11 +475,15 @@ def review_signal(s: Session, project_id: int, signal_id: int, status: str, note
     if status != "accepted" and len(note.strip()) < 5:
         raise ValueError("Поясніть причину")
     original = (x.review or {}).get("original") or {"title": x.title, "claim": x.claim}
+    old = x.claim
     if status == "changed":
         x.title, x.claim = (title or x.title).strip(), (claim or x.claim).strip()
+    if x.claim != old:
+        follow_claim(s, project_id, old, x.claim)
     x.review = {"status": status, "note": note.strip(), "by": by, "at": at, "original": original}
     s.commit()
-
+    if x.claim != old:
+        publish(s, "ClaimReworded", {"project_id": project_id, "old": old, "new": x.claim})
 
 
 def apply_wave2(s: Session, project_id: int, findings: dict[str, dict]) -> None:

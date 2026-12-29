@@ -11,6 +11,7 @@ import type { Loose } from '@/lib/utils'
 import { pick, str } from '@/lib/utils'
 import type { Signal } from './model'
 
+const KINDS = { experience: 'досвід', cause: 'причина', future: 'майбутнє' }
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
 
 /** Вид твердження, стеля рівня і перевірки поведінкою. Пройдено чи ні, рахує сервер за порогом, записаним до тесту. */
@@ -29,7 +30,19 @@ export function BehaviorTests({ s, onChanged }: { s: Signal; onChanged?: () => v
         {str(raw, 'kind_label') && (
           <div>
             <dt className="inline font-medium">Про що твердження: </dt>
-            <dd className="inline text-muted-foreground">{str(raw, 'kind_label')}</dd>
+            <dd className="inline text-muted-foreground">
+              {canEdit ? (
+                <select aria-label="Про що твердження" className="rounded border border-input bg-background px-1" value={str(raw, 'claim_kind')} onChange={(e) => api.signalKind(id, raw.id, e.target.value).then(() => onChanged?.())}>
+                  {Object.entries(KINDS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                str(raw, 'kind_label')
+              )}
+            </dd>
           </div>
         )}
         {ceiling && (
@@ -51,7 +64,7 @@ export function BehaviorTests({ s, onChanged }: { s: Signal; onChanged?: () => v
             <dt className="inline font-medium">Хто це каже: </dt>
             <dd className="inline text-muted-foreground">
               {who.own} знали бренд, {who.strangers} не знали{who.unknown ? `, ${who.unknown} невідомо` : ''}
-              {raw.own_only && '. Незнайомих немає, тому вище гіпотези не піде'}
+              {raw.own_only && '. Незнайомих немає, тому вище «сигналу» не підніметься'}
             </dd>
           </div>
         )}
@@ -63,7 +76,7 @@ export function BehaviorTests({ s, onChanged }: { s: Signal; onChanged?: () => v
               <span className="font-medium">{t.rung_label}: </span>
               {t.what}. Провал нижче {pct(t.p0)}
               {t.p1 ? `, успіх від ${pct(t.p1)}` : ''}. {t.seen ? `${t.did} з ${t.seen}, ` : ''}
-              {t.outcome_label}.{' '}
+              {t.outcome_label}. {t.note && <span className="text-muted-foreground">{t.note} </span>}
               {canEdit && (
                 <button type="button" className="cursor-pointer underline underline-offset-4" onClick={() => setResult(t)}>
                   {t.seen ? 'Виправити результат' : 'Записати результат'}
@@ -89,8 +102,8 @@ const share = (v: string) => Number(v.replace(',', '.')) / 100
 function PlanTest({ id, s, onClose, onDone }: { id: string; s: Signal; onClose: () => void; onDone: () => void }) {
   const q = useApi(() => api.signals(id), [id])
   const rungs = (pick<Loose>((q.data ?? {}) as Loose, 'rungs') ?? {}) as Record<string, string>
-  const [f, setF] = useState({ rung: '5', what: '', p0: '', p1: '', planned: '', audience: '' })
-  const set = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v })
+  const [f, setF] = useState({ rung: '5', what: '', p0: '', p1: '', planned: '', audience: '', one: false })
+  const set = (k: Exclude<keyof typeof f, 'one'>) => (v: string) => setF({ ...f, [k]: v })
   const field = (k: 'what' | 'p0' | 'p1' | 'planned', label: string, hint?: string) => (
     <Field label={label} htmlFor={`bt-${k}`} hint={hint}>
       <Input id={`bt-${k}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
@@ -102,9 +115,9 @@ function PlanTest({ id, s, onClose, onDone }: { id: string; s: Signal; onClose: 
       description="Поріг записують до тесту. Потім лише кількість: скільки побачили й скільки зробили. Чи пройдено, порахує система."
       confirmLabel="Записати"
       onConfirm={async () => {
-        if (!f.what.trim() || !(share(f.p0) > 0)) throw new Error('Опиши, що покажете, і запиши поріг провалу')
+        if (!f.what.trim() || !(share(f.p0) > 0) || !(share(f.p1) > share(f.p0))) throw new Error('Опиши, що покажете, запиши поріг провалу і більшу частку, на яку сподіваєтесь')
         await api.planTest(id, {
-          claim: s.description ?? s.title, rung: Number(f.rung), what: f.what.trim(), p0: share(f.p0), p1: f.p1 ? share(f.p1) : null, planned: f.planned ? Number(f.planned) : null, audience: f.audience,
+          claim: s.description ?? s.title, rung: Number(f.rung), what: f.what.trim(), p0: share(f.p0), p1: share(f.p1), planned: f.planned ? Number(f.planned) : null, audience: f.audience, one_detail: f.one,
         })
         onDone()
       }}
@@ -117,11 +130,17 @@ function PlanTest({ id, s, onClose, onDone }: { id: string; s: Signal; onClose: 
       <div className="grid gap-3 sm:grid-cols-3">
         {field('p0', 'Провал нижче, %')}
         {field('p1', 'Успіх від, %')}
-        {field('planned', 'Скільком людям')}
+        {field('planned', 'Скільком людям', 'Порожньо — порахує система. Менше за потрібне записати не вийде.')}
       </div>
       <Field label="Кому" htmlFor="bt-who">
         <Select id="bt-who" value={f.audience || 'any'} onValueChange={(v) => set('audience')(v === 'any' ? '' : v)} options={[{ value: 'any', label: 'усім' }, { value: 'strangers', label: 'тим, хто не знає бренд' }, { value: 'own', label: 'своїй аудиторії' }]} />
       </Field>
+      {s.raw.claim_kind === 'cause' && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5" checked={f.one} onChange={(e) => setF({ ...f, one: e.target.checked })} />
+          Речі різняться лише однією деталлю. Без цього дослід не підніме твердження про причину.
+        </label>
+      )}
     </ConfirmDialog>
   )
 }
@@ -129,7 +148,7 @@ function PlanTest({ id, s, onClose, onDone }: { id: string; s: Signal; onClose: 
 function Result({ id, t, onClose, onDone }: { id: string; t: Loose; onClose: () => void; onDone: () => void }) {
   const [seen, setSeen] = useState(String(t.seen ?? ''))
   const [did, setDid] = useState(String(t.did ?? ''))
-  const [note, setNote] = useState(t.note ?? '')
+  const [note, setNote] = useState('')
   return (
     <ConfirmDialog
       title="Результат перевірки"

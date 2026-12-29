@@ -10,6 +10,7 @@ from app.modules.ingestion.api import data_quality, respondents, suspicious
 from app.modules.methods.api import corrected_price, criteria, intent_margin, param, question_versions, repeat_agreement, wilson_interval
 from app.modules.prioritization.application.closed import EXCLUDE, _psm
 from app.modules.survey_plan.api import BOUGHT, get_plan, question_index
+from app.shared.events import collect
 from app.shared.revision import until_written
 
 SURE = param("certainty_filter", "min_certainty")
@@ -40,14 +41,22 @@ def answer_checks(s: Session, project_id: int, needed: float | None = None) -> d
     forms = [r for r in respondents(s, project_id) if r["source_type"] == "form" and r["code"] not in copies]
     clean = [r for r in forms if not any(f["kind"] in EXCLUDE for f in quality.get(r["code"], []))]
     out = {"forms": len(forms), "doubtful": [{"code": c, "notes": [f["note"] for f in quality[c]]} for c in doubtful],
-           "intent": None, "repeat": None, "versions": [], "price": None}
+           "intent": None, "without_doubtful": None, "repeat": None, "versions": [], "price": None, "early": []}
     out["intent"] = _intent(questions, clean, needed or NEEDED)
+    trusted = [r for r in clean if r["code"] not in doubtful]
+    out["without_doubtful"] = _intent(questions, trusted, needed or NEEDED) if out["intent"] and len(trusted) < len(clean) else None
     out["repeat"] = _repeat(questions, clean)
     out["versions"] = _versions(questions, clean)
     psm = _psm([r["answers"] for r in clean], questions)
     if psm and psm.get("opp"):
         out["price"] = {"named": psm["opp"], "corrected": corrected_price(psm["opp"]), "low": psm.get("pmc"), "high": psm.get("pme"), "n": psm["n"],
                         "bias": param("hypothetical_bias", "bias")}
+    out["early"] = _early(questions, clean, out)
+    if out["intent"]:
+        # скільки обіцянок справджується саме у ваших людей: це замінює чужі середні числа
+        kept = next((x for x in collect(s, "OwnCorrection", {"project_id": project_id})), None)
+        all_ = out["intent"]["all"]
+        out["intent"]["own"] = {**kept, "from": all_["share"] * kept["low"], "to": all_["share"] * kept["high"], "likely": all_["share"] * kept["share"]} if kept else None
     return out
 
 
@@ -75,6 +84,22 @@ def _intent(questions: dict[str, dict], forms: list[dict], needed: float) -> dic
         out["bought_known"] = len(known)
         out["fans_not_buyers"] = sum(not criteria.picks(r["answers"][bid], questions[bid].get("positive") or list(BOUGHT)) for r in known)
     return out
+
+
+def _early(questions: dict[str, dict], forms: list[dict], out: dict) -> list[str]:
+    """Запитали, але відповідей ще мало. Числа не показуємо, а пишемо, скількох бракує."""
+    said = lambda qid: sum(bool(str(r["answers"].get(qid, "")).strip()) for r in forms)  # noqa: E731
+    notes = []
+    if (qid := _find(questions, "intent")) and not out["intent"]:
+        notes.append(f"Скільки «куплю» справжні: відповіли {said(qid)}, треба хоча б {criteria.MIN_GROUP}.")
+    if (qid := _find(questions, "repeat")) and not out["repeat"]:
+        notes.append(f"Чи скажуть те саме вдруге: відповіли {said(qid)}, треба хоча б {param('repeat_answers', 'min_pairs')}.")
+    if _find(questions, "van_westendorp_cheap") and not (out["price"] or {}).get("named") and forms:
+        notes.append(f"Межі ціни: чотири ціни без суперечностей мають назвати хоча б {criteria.MIN_GROUP} людей.")
+    done = {v["id"] for v in out["versions"]}
+    notes += [f"Дві версії запитання «{q['text']}»: кожну мають побачити хоча б {param('split_ballot', 'min_group')} людей."
+              for qid, q in questions.items() if q.get("text_b") and qid not in done and forms]
+    return notes
 
 
 def _repeat(questions: dict[str, dict], forms: list[dict]) -> dict | None:

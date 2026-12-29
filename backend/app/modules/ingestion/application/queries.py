@@ -19,7 +19,7 @@ def respondents(s: Session, project_id: int) -> list[dict]:
     return [
         {"id": r.id, "code": r.code, "source_type": r.source_type, "source_file": r.source_file, "service": r.service,
          "speaker_roles": r.speaker_roles, "transcript_verified": r.transcript_verified, "answers": r.answers,
-         "audience": r.audience or "", "seconds": r.seconds, "versions": r.versions or {}, "fragments": counts.get(r.id, 0)}
+         "audience": r.audience or "", "seconds": r.seconds, "versions": r.versions or {}, "came": r.created_at, "fragments": counts.get(r.id, 0)}
         for r in rows
     ]
 

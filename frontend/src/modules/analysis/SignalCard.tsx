@@ -60,6 +60,8 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
   const reviewStatus = str(review, 'status')
   const cc = s.counterCheck
   const sens = s.sensitivity
+  const out = pick(sens, 'excluded')
+  const doubtful = Array.isArray(out) ? out.length : (num(sens, 'excluded') ?? 0)
 
   return (
     <Card className="flex flex-col">
@@ -155,10 +157,10 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
             <span className="font-medium">Чутливість: </span>
             {pick(sens, 'changed') === true ? (
               <span className="text-[var(--ev-signal-fg)]">
-                без {num(sens, 'excluded') ?? 'сумнівних'} сумнівних анкет рівень був би «{str(sens, 'level_label')}».
+                без {doubtful} сумнівних анкет рівень був би «{str(sens, 'level_label')}».
               </span>
             ) : (
-              <span className="text-muted-foreground">без {num(sens, 'excluded') ?? 0} сумнівних анкет рівень не змінюється.</span>
+              <span className="text-muted-foreground">без {doubtful} сумнівних анкет рівень не змінюється.</span>
             )}
           </p>
         )}

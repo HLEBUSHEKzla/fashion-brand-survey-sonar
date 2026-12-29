@@ -57,6 +57,7 @@ class BehaviorTestRow(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     by: Mapped[str] = mapped_column(String(120), default="")
+    one_detail: Mapped[bool] = mapped_column(Boolean, default=False)   # змінювали лише одну деталь: тільки такий дослід говорить про причину
 
 
 class HypothesisCheckRow(Base):
@@ -75,14 +76,13 @@ class HypothesisCheckRow(Base):
 
 
 class AudienceChoiceRow(Base):
-    """Кого команда вважає своїми. Кожна зміна ознак — новий рядок: видно, скільки разів їх міняли, уже бачачи відповіді."""
+    """Кого команда вважає своїми: одне або кілька кіл людей. Кожна зміна — новий рядок: видно, скільки разів їх міняли, уже бачачи відповіді."""
 
     __tablename__ = "audience_choices"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(Integer, index=True)
-    position: Mapped[str] = mapped_column(String(12), default="")      # many | niche | other | author
-    signs: Mapped[list] = mapped_column(JSON, default=list)            # [{q, options, must}]
+    circles: Mapped[list] = mapped_column(JSON, default=list)          # [{name, signs: [{q, options, must}]}]
     reason: Mapped[str] = mapped_column(Text, default="")
     known: Mapped[list] = mapped_column(JSON, default=list)            # чиї анкети вже були, коли обирали ознаки
     by: Mapped[str] = mapped_column(String(120), default="")

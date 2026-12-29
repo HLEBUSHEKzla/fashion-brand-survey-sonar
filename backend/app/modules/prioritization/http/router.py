@@ -19,6 +19,8 @@ from app.modules.prioritization.api import (
     group_contrasts,
     links,
     ours,
+    own_and_strangers,
+    then_and_now,
     planned_split,
     review_signal,
     set_kind,
@@ -54,6 +56,7 @@ class TestIn(BaseModel):
     p1: float | None = None
     planned: int | None = None
     audience: str = ""
+    one_detail: bool = False
 
 
 class ResultIn(BaseModel):
@@ -63,7 +66,8 @@ class ResultIn(BaseModel):
 
 
 class ImportanceIn(BaseModel):
-    importance: int
+    importance: int | None = None
+    wrong_if: str | None = None
 
 
 class SignIn(BaseModel):
@@ -72,9 +76,13 @@ class SignIn(BaseModel):
     must: bool = False
 
 
-class OursIn(BaseModel):
-    position: str = ""
+class CircleIn(BaseModel):
+    name: str
     signs: list[SignIn] = []
+
+
+class OursIn(BaseModel):
+    circles: list[CircleIn] = []
     reason: str = ""
 
 
@@ -159,7 +167,7 @@ def get_assumptions(project_id: int, user=Depends(project_access()), s: Session 
 @router.put("/assumptions/{hypothesis_id}")
 def put_assumption(project_id: int, hypothesis_id: str, body: ImportanceIn, user=Depends(project_access(Role.FOUNDER)),
                    s: Session = Depends(get_session)):
-    _checked(lambda: set_importance(s, project_id, hypothesis_id, body.importance))
+    _checked(lambda: set_importance(s, project_id, hypothesis_id, body.importance, body.wrong_if))
     return assumption_queue(s, project_id)
 
 
@@ -184,6 +192,18 @@ def delete_test(project_id: int, test_id: int, user=Depends(project_access(Role.
     return {"ok": True}
 
 
+@router.get("/people/compare")
+def get_compare(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    """Чи відповідають ті, хто вас знає, інакше за незнайомих."""
+    return own_and_strangers(s, project_id)
+
+
+@router.get("/people/over-time")
+def get_over_time(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    """Чи відповідають тепер інакше, ніж минулого разу."""
+    return then_and_now(s, project_id)
+
+
 @router.get("/ours")
 def get_ours(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
     """Кого команда вважає своїми і що від цього змінюється у відповідях."""
@@ -192,7 +212,7 @@ def get_ours(project_id: int, user=Depends(project_access()), s: Session = Depen
 
 @router.put("/ours")
 def put_ours(project_id: int, body: OursIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
-    _checked(lambda: choose(s, project_id, body.position, [x.model_dump() for x in body.signs], body.reason, user.name))
+    _checked(lambda: choose(s, project_id, [x.model_dump() for x in body.circles], body.reason, user.name))
     return ours(s, project_id)
 
 

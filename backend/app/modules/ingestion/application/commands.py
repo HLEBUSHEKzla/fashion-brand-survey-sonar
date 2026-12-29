@@ -93,7 +93,8 @@ def update_respondent(s: Session, project_id: int, respondent_id: int, transcrip
 
 
 def set_audience(s: Session, project_id: int, codes: list[str], audience: str) -> int:
-    """Позначити кількох людей одразу, наприклад увесь файл із реклами."""
+    """Позначити кількох людей одразу, наприклад увесь файл із реклами. «Не знаємо» — теж відповідь."""
+    audience = "" if audience == "unknown" else audience
     if audience not in AUDIENCES:
         raise ValueError("Люди або знають вас, або ні")
     rows = list(s.scalars(select(RespondentRow).where(RespondentRow.project_id == project_id, RespondentRow.code.in_(codes))))

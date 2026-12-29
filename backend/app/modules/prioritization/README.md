@@ -16,12 +16,16 @@
 
 Пріоритет: `100 × нижня межа частки × рівень/4 × (1 − частка протидоказів)`. Це порядок показу, а не методика.
 
+Стеля рівня залежить від виду твердження. «Куплю» без вчинків не вище «сигналу». Причину («беру через тканину») підтверджує лише перевірка, де змінили одну деталь.
+
 Після побудови рівень змінюють: скептик (тільки вниз), друга хвиля (на один щабель вниз або з 2 на 3), поведінковий тест (до 4 або вниз до гіпотези).
 
 ## Сутності
 
 - `signals` (`SignalRow`): `id`, `project_id`, `key`, `theme_key`, `title`, `claim`, `level`, `level_label`, `reasons`, `n_respondents`, `source_types`, `counter_share`, `evidence`, `counter_evidence`, `fragility`, `top_k_fragile`, `nmf_supported`, `skeptic`, `unknowns`, `extra` (частка з інтервалом, перевірка спростувань, чутливість, довіра, пріоритет, JTBD, Кано, ДНК, друга хвиля, стеля рівня, розрив між словами й учинками), `claim_kind`, `review`.
 - `behavior_tests`: перевірка вчинком — сходинка, поріг до початку, скільки бачили, скільки зробили.
+- `audience_choices`: кола людей (назва й ознаки), причина, які анкети на той час уже були, хто описав. Попередні описи не стираються.
+- `founder_wishes`, `vision_points`, `point_clashes`: наскільки що важливо кожному засновникові; що вони додали від себе; що чому заважає.
 - `hypothesis_checks` (`HypothesisCheckRow`): `id`, `project_id`, `hypothesis_id`, `text`, `status` (supported, contradicted, not_enough), `signal_keys`, `explanation`, `numbers` (перевірені умови критерію).
 
 ## Публічний API (`api.py`)
@@ -32,6 +36,9 @@
 - `closed_summary(s, project_id)`, `closed_digest`: розподіли закритих питань без неуважних і повторних анкет
 - `apply_wave2(s, project_id, findings)`, `review_signal`, `set_kind`, `resettle`
 - `links`: зв'язки між відповідями, насамперед зі стилем одягу. Це привід придивитися, а не висновок: рахується поправка на багато порівнянь
+- `ours`, `choose`, `circles_of`: кола людей, зачіпки у відповідях, кого ще не чули. «Ще не знаємо» — теж відповідь
+- `own_and_strangers`, `then_and_now`: свої поруч із незнайомими, минуле опитування поруч із новим
+- `sides`, `set_wish`, `add_vision`, `add_clash`: бажання засновників і слова людей двома сторонами, без зведення й порад
 - `answer_checks`: сім перевірок, чи можна спиратися на слова
 - `behavior_tests`, `add_behavior_test`, `finish_behavior_test`, `drop_behavior_test`
 - `assumption_queue`, `named_sizes`
@@ -39,7 +46,7 @@
 
 ## Події
 
-Слухає `AudienceChanged` і `ExternalEvidenceChecked` (переглядає рівні). Відповідає на `JourneyFacts`, `JourneyTexts` і `JourneyEvidence`.
+Слухає `AudienceChanged` і `ExternalEvidenceChecked` (переглядає рівні). Публікує `ClaimReworded`, коли висновок сформулювали інакше. Відповідає на `JourneyFacts`, `JourneyTexts` і `JourneyEvidence`. Питає `SalesNeeded` і `OwnCorrection`.
 
 ## Залежності
 
