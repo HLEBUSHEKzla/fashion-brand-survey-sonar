@@ -20,8 +20,9 @@
 - `save_plan(s, project_id, plan, author="", note="")`, `get_plan`, `question_index(plan)`
 - `run_audit(s, project_id, run_id=None) -> int`, `resolve_finding`, `audit`, `biased_questions`
 - `add_cvi(s, project_id, expert, ratings)`, `cvi`
-- `draft_plan` (стартова анкета з рішень кроку 1), `checks`, `add_plan_check`, `set_importance`, `propose_hypothesis`
-- `is_style`, `BOUGHT`: запитання про стиль і про останню покупку
+- `draft_plan` (стартова анкета з рішень кроку 1), `checks`, `add_plan_check`, `set_importance` (важливість і яка відповідь доведе помилку), `propose_hypothesis`
+- `set_question_version`: друге формулювання запитання для половини людей
+- `is_style`, `is_reaction`, `BOUGHT`: запитання про стиль, про ставлення до ідеї й про останню покупку
 - `plan_versions`, `plan_version`, `restore_version`
 
 ## Події

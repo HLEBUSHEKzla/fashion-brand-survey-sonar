@@ -21,6 +21,9 @@ class MarketIn(BaseModel):
     prices: list[dict] = []
     sold_out: list[dict] = []
     reviews: list[str] = []
+    strong: str = ""
+    weak: str = ""
+    take: str = ""
 
 
 class CompetitorPatch(BaseModel):

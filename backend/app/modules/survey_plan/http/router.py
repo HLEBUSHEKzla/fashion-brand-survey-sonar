@@ -16,10 +16,15 @@ from app.modules.survey_plan.api import (
     restore_version,
     run_audit,
     save_plan,
+    set_question_version,
 )
 from app.shared.db import get_session
 
 router = APIRouter(prefix="/api/projects/{project_id}/plan", tags=["survey_plan"])
+
+
+class VersionIn(BaseModel):
+    text_b: str = ""
 
 
 class CviIn(BaseModel):
@@ -70,6 +75,17 @@ def post_check(project_id: int, kind: str, user=Depends(project_access(Role.FOUN
     except ValueError as exc:
         raise HTTPException(422, str(exc))
     return checks(s, project_id)
+
+
+@router.put("/questions/{question_id}/version")
+def put_version(project_id: int, question_id: str, body: VersionIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    """Друге формулювання: половина людей бачить одне, половина інше."""
+    try:
+        return set_question_version(s, project_id, question_id, body.text_b, user.name)
+    except KeyError:
+        raise HTTPException(404, "Такого запитання в анкеті немає")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
 
 
 @router.get("/audit")

@@ -60,7 +60,7 @@ def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) 
     ctx = get_context(s, project_id)
     facts, sources = "", []
     if web:
-        found = search(s, project_id, f"Бренд {c.name} {c.url}: асортимент ({ctx.goods}), ціни в гривнях, позиціонування, для кого, відгуки")
+        found = search(s, project_id, f"Бренд {c.name} {c.url}: асортимент ({ctx.goods}), ціни в гривнях, позиціонування, для кого, відгуки", built=True)
         sources = found["sources"]
         facts = f"<web_facts>\n{json.dumps(sources, ensure_ascii=False, indent=1)}\n</web_facts>\n"
     system, _ = load_prompt("competitors", "analyst", goods=ctx.goods)
@@ -80,7 +80,7 @@ def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) 
 
 def out(c: CompetitorRow) -> dict:
     return {"id": c.id, "name": c.name, "tier": c.tier, "tier_label": TIERS.get(c.tier, c.tier), "url": c.url,
-            "notes": c.notes, "profile": c.profile, "facts": {"prices": [], "sold_out": [], "reviews": [], **(c.facts or {})}}
+            "notes": c.notes, "profile": c.profile, "facts": {"prices": [], "sold_out": [], "reviews": [], "strong": "", "weak": "", "take": "", **(c.facts or {})}}
 
 
 def listing(s: Session, project_id: int) -> list[dict]:

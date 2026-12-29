@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.modules.llm.api import get_gateway
 from app.modules.projects.api import get_context
 from app.modules.survey_plan.domain.services import Finding, structural_findings
-from app.modules.survey_plan.domain.starter import add_check, starter_plan
+from app.modules.survey_plan.domain.starter import add_check, set_version, starter_plan
 from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
 from app.shared.db import SessionLocal
 from app.shared.events import subscribe
@@ -143,6 +143,12 @@ def add_plan_check(s: Session, project_id: int, kind: str, author: str = "") -> 
     return plan
 
 
+def set_question_version(s: Session, project_id: int, question_id: str, text_b: str, author: str = "") -> dict:
+    plan = set_version(get_plan(s, project_id) or {}, question_id, text_b)
+    save_plan(s, project_id, plan, author, "друга версія запитання" if text_b.strip() else "другу версію запитання прибрано")
+    return plan
+
+
 def propose_hypothesis(s: Session, project_id: int, text: str, note: str = "") -> bool:
     """Те, що команда вирішила перевірити, стає гіпотезою плану. Повтор не додається."""
     plan = json.loads(json.dumps(get_plan(s, project_id) or {"title": "", "goals": [], "hypotheses": [], "questions": []}))
@@ -165,15 +171,18 @@ def _on_hypothesis(p: dict) -> None:
 subscribe("HypothesisProposed", _on_hypothesis)
 
 
-def set_importance(s: Session, project_id: int, hypothesis_id: str, importance: int) -> None:
-    """Наскільки все зламається, якщо припущення хибне: 1 — майже ні, 3 — ідея впаде."""
-    if importance not in (1, 2, 3):
+def set_importance(s: Session, project_id: int, hypothesis_id: str, importance: int | None = None, wrong_if: str | None = None) -> None:
+    """Наскільки все зламається, якщо припущення хибне (1 — майже ні, 3 — ідея впаде), і яка відповідь людей довела б, що воно хибне."""
+    if importance not in (1, 2, 3, None):
         raise ValueError("Важливість: 1, 2 або 3")
     plan = json.loads(json.dumps(get_plan(s, project_id) or {}))
     h = next((h for h in plan.get("hypotheses", []) if h["id"] == hypothesis_id), None)
     if h is None:
         raise KeyError(hypothesis_id)
-    h["importance"] = importance
+    if importance is not None:
+        h["importance"] = importance
+    if wrong_if is not None:
+        h["wrong_if"] = wrong_if.strip()[:500]
     row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == project_id))
     row.plan = plan  # нової версії анкети це не варте
     s.commit()

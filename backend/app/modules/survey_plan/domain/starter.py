@@ -12,6 +12,7 @@ CERTAINTY = re.compile(r"наскільки (ви |ти )?(в цьому )?(вп
 STYLE = re.compile(r"стил\w* (вашого |твого )?(одяг|вбранн)|як (ви |ти )?(зазвичай |найчастіше )?одяга|ваш\w* стил|гардероб", re.I)
 
 INTENT = "intent"
+MIN_PAST = 2  # той самий поріг, що в реєстрі методик: plan_balance
 YES = ("так, куплю", "швидше так")
 
 # Перевірки, які додають до готової анкети. Не більше трьох: довгу анкету кидають на половині
@@ -55,7 +56,7 @@ def missing_checks(plan: dict | None) -> list[str]:
     qs = (plan or {}).get("questions", [])
     used = {q.get("method") for q in qs}
     out = []
-    if qs and balance(plan)["past_questions"] < 2 and "bought" not in used:
+    if qs and balance(plan)["past_questions"] < MIN_PAST and "bought" not in used:
         out.append("last_purchase")
     out += [k for k in ("knows_brand", "certainty", "style", "repeat") if k not in used]
     b = balance(plan)
@@ -84,6 +85,24 @@ def add_check(plan: dict, kind: str, goods: str) -> dict:
     else:
         at = 0 if kind == "last_purchase" else len(qs)
     qs.insert(at, q)
+    return {**plan, "questions": qs}
+
+
+def set_version(plan: dict, question_id: str, text_b: str) -> dict:
+    """Друге формулювання того самого запитання. Порожнє прибирає його."""
+    qs = [dict(q) for q in plan.get("questions", [])]
+    q = next((q for q in qs if q["id"] == question_id), None)
+    if q is None:
+        raise KeyError(question_id)
+    text_b = text_b.strip()
+    if text_b and text_b.lower() == q["text"].strip().lower():
+        raise ValueError("Друга версія має питати про те саме, але іншими словами")
+    if text_b and q.get("type") not in ("single", "multi"):
+        raise ValueError("Порівняти дві версії можна лише для запитання з варіантами відповіді")
+    if text_b:
+        q["text_b"] = text_b
+    else:
+        q.pop("text_b", None)
     return {**plan, "questions": qs}
 
 

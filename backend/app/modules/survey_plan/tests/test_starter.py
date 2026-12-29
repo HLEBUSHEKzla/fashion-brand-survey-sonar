@@ -1,7 +1,12 @@
 """Анкета питає про минуле, а не лише про мрії."""
 import pytest
 
-from app.modules.survey_plan.domain.starter import add_check, balance, missing_checks, starter_plan
+from app.modules.methods.api import param
+from app.modules.survey_plan.domain.starter import MIN_PAST, add_check, balance, missing_checks, starter_plan
+
+
+def test_threshold_is_the_same_as_in_the_registry():
+    assert MIN_PAST == param("plan_balance", "min_past")
 
 
 def test_draft_is_balanced_and_ordered():

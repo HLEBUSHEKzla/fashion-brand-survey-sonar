@@ -10,7 +10,8 @@ from app.modules.competitors.application.commands import TIERS, CompetitorRow, a
 from app.shared.events import answer
 
 COLUMNS = {"name": ("name", "назва", "бренд"), "url": ("url", "посилання", "сайт"), "tier": ("tier", "рівень"), "notes": ("notes", "нотатки", "опис"),
-           "category": ("category", "категорія"), "price": ("price", "ціна"), "sold_out": ("sold_out", "розпродано"), "reviews": ("reviews", "відгуки", "критика")}
+           "category": ("category", "категорія", "річ"), "price": ("price", "ціна"), "sold_out": ("sold_out", "розпродано"), "reviews": ("reviews", "відгуки", "відгук", "критика"),
+           "date": ("date", "дата"), "strong": ("strong", "сильне"), "weak": ("weak", "слабке"), "take": ("take", "що взяти")}
 MAX_ROWS = 500
 
 
@@ -20,7 +21,8 @@ def clean(facts: dict | None) -> dict:
     prices = [{"category": str(p.get("category", "")).strip()[:80], "price": float(p["price"])} for p in f.get("prices", []) if _positive(p.get("price"))]
     sold = [{"item": str(x.get("item", "")).strip()[:120], "seen_at": _day(x.get("seen_at"))} for x in f.get("sold_out", []) if str(x.get("item", "")).strip()]
     reviews = [str(r).strip()[:1000] for r in f.get("reviews", []) if str(r).strip()]
-    return {"prices": prices, "sold_out": sold, "reviews": reviews}
+    words = {k: str(f.get(k) or "").strip()[:500] for k in ("strong", "weak", "take")}
+    return {"prices": prices, "sold_out": sold, "reviews": reviews, **words}
 
 
 def _positive(x) -> bool:
@@ -82,8 +84,9 @@ def import_table(s: Session, project_id: int, data: bytes) -> dict:
         price = get("price").replace(" ", "").replace("\u00a0", "").replace(",", ".")
         if _positive(price):
             f["prices"].append({"category": get("category"), "price": float(price)})
-        f["sold_out"] += [{"item": x.strip()} for x in get("sold_out").split(";") if x.strip()]
+        f["sold_out"] += [{"item": x.strip(), "seen_at": get("date")} for x in get("sold_out").split(";") if x.strip()]
         f["reviews"] += [get("reviews")] if get("reviews") else []
+        f |= {k: get(k) for k in ("strong", "weak", "take") if get(k)}
         c.facts = clean(f)
     s.commit()
     return {"rows": len(rows), "added": added}

@@ -10,11 +10,12 @@ from app.modules.survey_plan.application.commands import (
     run_audit,
     save_plan,
     set_importance,
+    set_question_version,
 )
 from app.modules.survey_plan.application.queries import audit, biased_questions, checks, cvi, plan_version, plan_versions
 from app.modules.survey_plan.domain.starter import BOUGHT, is_reaction, is_style
 
-__all__ = ["draft_plan", "set_importance", "add_plan_check", "propose_hypothesis", "checks", "BOUGHT", "is_reaction", "is_style",
+__all__ = ["draft_plan", "set_importance", "set_question_version", "add_plan_check", "propose_hypothesis", "checks", "BOUGHT", "is_reaction", "is_style",
            "save_plan", "get_plan", "run_audit", "add_cvi", "audit", "cvi", "question_index", "biased_questions",
            "resolve_finding", "restore_version", "plan_version", "plan_versions"]
 

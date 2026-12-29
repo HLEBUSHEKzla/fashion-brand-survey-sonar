@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.modules.projects.api import get_context
 from app.modules.llm.api import get_gateway
+from app.modules.research.domain.query import leaks
 from app.shared.db import Base, utcnow
 from app.shared.prompts import load_prompt
 
@@ -42,7 +43,12 @@ class ResearchOut(BaseModel):
     insufficient_evidence: str | None = None
 
 
-def search(s: Session, project_id: int, query: str) -> dict:
+def search(s: Session, project_id: int, query: str, built: bool = False) -> dict:
+    """built: запит склав код із публічної назви й адреси конкурента, особистого там бути не може."""
+    from app.modules.research.application.literature import _names, private_texts
+
+    if not built and (why := leaks(query, _names(s, project_id), private_texts(s, project_id), numbers=False)):
+        raise ValueError(f"Цей запит не піде назовні, у ньому є {', '.join(why)}. Опишіть тему загальними словами")
     system, _ = load_prompt("research", "searcher", goods=get_context(s, project_id).goods)
     tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": MAX_SEARCHES}]
     user = f"<request>\n{query}\n</request>\nЗнайди джерела, оціни їхню надійність і поверни результат за схемою."

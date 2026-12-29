@@ -39,6 +39,8 @@ def post_literature(project_id: int, body: CheckIn, user=Depends(project_access(
 def post_search(project_id: int, body: QueryIn, user=Depends(project_access(Role.ANALYST)), s: Session = Depends(get_session)):
     try:
         return search(s, project_id, body.query)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
     except BudgetExceeded as exc:
         raise HTTPException(402, str(exc))
     except LLMOutputError as exc:

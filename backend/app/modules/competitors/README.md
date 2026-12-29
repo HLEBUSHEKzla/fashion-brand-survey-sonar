@@ -6,7 +6,7 @@
 
 ## Сутності
 
-- `competitors` (`CompetitorRow`, описана в `application/commands.py`): `id`, `project_id`, `name`, `tier`, `url`, `notes`, `profile` (JSON), `facts` (ціни за категоріями, розпродане, відгуки).
+- `competitors` (`CompetitorRow`, описана в `application/commands.py`): `id`, `project_id`, `name`, `tier`, `url`, `notes`, `profile` (JSON), `facts` (ціни за категоріями, розпродане, відгуки, сильне, слабке, що взяти собі).
 
 ## Публічний API (`api.py`)
 

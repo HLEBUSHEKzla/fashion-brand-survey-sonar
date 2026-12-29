@@ -19,8 +19,8 @@ from app.modules.projects.api import get_context
 from app.modules.research.domain.query import leaks, same_title
 from app.modules.research.infrastructure.catalogs import Catalog, CatalogDown, OfflineCatalog, OpenCatalog
 from app.shared.config import get_settings
-from app.shared.db import Base, utcnow
-from app.shared.events import answer, publish
+from app.shared.db import Base, SessionLocal, utcnow
+from app.shared.events import answer, collect, publish, subscribe
 from app.shared.prompts import load_prompt
 
 log = logging.getLogger("sonar.research")
@@ -96,13 +96,18 @@ def _names(s: Session, project_id: int) -> list[str]:
     return [ctx.name, *people]
 
 
+def private_texts(s: Session, project_id: int) -> list[str]:
+    """Слова людей і самих засновників: жодне не має піти в пошук дослівно."""
+    return [f["text"] for f in fragments(s, project_id, limit=100000)] + [t for part in collect(s, "PrivateTexts", {"project_id": project_id}) for t in part["texts"]]
+
+
 def _queries(s: Session, project_id: int, chosen: list[dict]) -> dict[int, QueryPair]:
     """Запити складає модель, а код перевіряє, що в них немає нічого особистого. Підозрілий запит не відправляється."""
     system, _ = load_prompt("research", "queries")
     docs = documents_block([{"id": f"C{i}", "text": t["text"]} for i, t in enumerate(chosen)])
     res = get_gateway().run(task="research.queries", system=system, user=f"{docs}\nСклади два запити для кожного висновку.", schema=QueriesOut,
                             effort="low", max_tokens=3000, project_id=project_id)
-    names, private = _names(s, project_id), [f["text"] for f in fragments(s, project_id, limit=100000)]
+    names, private = _names(s, project_id), private_texts(s, project_id)
     out = {}
     for q in res.parsed.items:
         i = int(q.id[1:]) if q.id[1:].isdigit() else -1
@@ -111,7 +116,8 @@ def _queries(s: Session, project_id: int, chosen: list[dict]) -> dict[int, Query
                 if why := leaks(getattr(q, side), names, private):
                     log.warning("Запит відхилено: %s", ", ".join(why))
                     setattr(q, side, "")
-            out[i] = q
+            if q.support and q.refute:  # шукати лише «за» або лише «проти» не можна: знайдеться саме те, що шукали
+                out[i] = q
     return out
 
 
@@ -266,5 +272,14 @@ def _contradictions(s: Session, payload: dict) -> dict:
     return out
 
 
+def _on_reworded(p: dict) -> None:
+    with SessionLocal() as s:
+        for r in s.scalars(select(LiteratureRow).where(LiteratureRow.project_id == p["project_id"])):
+            if p["old"] in r.claims:
+                r.claims = [p["new"] if c == p["old"] else c for c in r.claims]
+        s.commit()
+
+
+subscribe("ClaimReworded", _on_reworded)
 answer("JourneyFacts", _facts)
 answer("ExternalContradictions", _contradictions)
