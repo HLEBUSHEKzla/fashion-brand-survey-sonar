@@ -162,8 +162,10 @@ def post_objections(project_id: int, n: int, topic_id: str, user=Take, s: Sessio
 
 @router.post("/steps/{n}/topics/{topic_id}/decide")
 def post_decision(project_id: int, n: int, topic_id: str, body: DecisionIn, user=Take, s: Session = Db):
-    stops = hints.stops_for(s, project_id, n, topic_id) if body.outcome == "agreed" else []
-    return _guard(decisions.decide, s, project_id, n, topic_id, user.id, body.model_dump(), stops)
+    stops = hints.stops_for(s, project_id, n, topic_id, body.statement.strip()) if body.outcome == "agreed" else []
+    heard = {"objections": meetings.objections_to(s, project_id, n, topic_id)}  # заперечення лишаються поруч із рішенням
+    made = _guard(decisions.decide, s, project_id, n, topic_id, user.id, {**body.model_dump(), **heard}, stops)
+    return {**made, "stops": hints.stops_for(s, project_id, n, topic_id) if body.outcome == "agreed" else []}
 
 
 @router.get("/steps/{n}/topics/{topic_id}/history")

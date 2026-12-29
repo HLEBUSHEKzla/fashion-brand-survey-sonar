@@ -32,7 +32,7 @@ work: [item_cards, matrix, tests, "sheet:makers"]
 minimum:
   - {text: "повна картка кожної речі", when: "items_count > 0 and specs_incomplete == 0"}
   - {text: "пороги для тестів", when: "tests_count > 0 and tests_without_threshold == 0"}
-  - {text: "сума в межах бюджету", when: "items_count > 0 and matrix_over_budget == 0"}
+  - {text: "сума в межах бюджету", when: "items_count > 0 and items_over_budget == 0"}
 already: null
 after:
   out: "Макети, зразки, прання, носіння, перевірка попиту."

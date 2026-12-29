@@ -166,6 +166,7 @@ class Step(Strict):
     sensitive_words: list[str] = []
     sensitive_check: str = ""
     glossary: str = ""
+    archetypes: dict[str, str] = {}  # назва → чим живе така людина
 
     @model_validator(mode="after")
     def _links(self):

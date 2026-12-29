@@ -44,7 +44,7 @@ def _limits_without_rule(limits: list[str], rules: list[dict]) -> list[str]:
     return [x for x in limits if x.strip().lower() not in covered]
 
 
-def own(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
+def own(s: Session, project_id: int, viewer_id: int | None = None, draft: dict | None = None) -> dict:
     ctx = get_context(s, project_id)
     dec = {d.slot: d for d in current(s, project_id)}
     agreed = {k: d for k, d in dec.items() if d.outcome == "agreed"}
@@ -78,8 +78,9 @@ def own(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
 
     sensitive = None
     concept = dec.get("concept")
-    if concept and concept.outcome != "later":
-        low = concept.statement.lower()
+    said = (draft or {}).get("concept") or (concept.statement if concept and concept.outcome != "later" else "")
+    if said:
+        low = said.lower()
         sensitive = next((m.group(0) for w in project_steps(s, project_id)[6].sensitive_words if (m := re.search(rf"\b{w}\w*", low))), None)
 
     points = {t.decision: t.slot for x in project_steps(s, project_id).values() for t in x.topics if t.decision}
@@ -87,7 +88,7 @@ def own(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
     batches = [m["min_batch"] for m in makers if m.get("min_batch")]
     return {
         "brand_text_length": len(ctx.brand_dna), "founders": len(people),
-        **{f"decided_{k}": k in agreed for k in ("idea", "proposition", "accuracy", "next_items", "open_need")},
+        **{f"decided_{k}": k in agreed for k in ("idea", "proposition", "accuracy", "next_items", "open_need", "money_rules", "restock")},
         **{f"decision_{i}": points[i] in agreed for i in points},
         "assumptions": len(lines(dec["audience"].statement)) if "audience" in dec and dec["audience"].outcome != "later" else 0,
         "money_month_min": min(money, default=None), "think_aloud_people": max(aloud, default=None),
@@ -122,8 +123,9 @@ def own(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
     }
 
 
-def gather(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
-    out = own(s, project_id, viewer_id)
+def gather(s: Session, project_id: int, viewer_id: int | None = None, draft: dict | None = None) -> dict:
+    """draft — текст, який саме зараз хочуть ухвалити: {ділянка: формулювання}. Так видно, чи нове рішення знімає вказівку."""
+    out = own(s, project_id, viewer_id, draft)
     for part in collect(s, "JourneyFacts", {"project_id": project_id, "known": out}):
         out.update(part)
     return out

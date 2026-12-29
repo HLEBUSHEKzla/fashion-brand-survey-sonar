@@ -41,7 +41,7 @@ sheets:
       - {id: after, label: "Життя після гранту", long: true}
       - {id: budget, label: "Бюджет"}
       - {id: team, label: "Команда"}
-work: [need_matrix, sales, "sheet:partner", "sheet:market", "sheet:grant"]
+work: [need_matrix, sales, "sheet:partner", "sheet:market", "sheet:grant", grant]
 minimum:
   - {text: "що лишаємо і що прибираємо", when: "decided_next_items"}
   - {text: "яку потребу беремо далі", when: "decided_open_need"}

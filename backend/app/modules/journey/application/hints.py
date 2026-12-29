@@ -45,10 +45,12 @@ def _out(h: Hint, text: str, basis: str, extra: dict | None = None) -> dict:
 
 
 def _gaps(step_n: int, steps: dict[int, Step], facts: dict) -> list[dict]:
-    """Кроки не замкнені: пропущене стає вказівкою, а не забороною."""
+    """Кроки не замкнені: пропущене стає вказівкою, а не забороною. Коли пізніший крок питає про те саме, двічі не нагадуємо."""
     out = []
+    asks = {n: [expr.names(m.when) for m in steps[n].minimum] for n in range(1, step_n + 1)}
     for n in range(1, step_n):
-        lack = [m.text for m in steps[n].minimum if not expr.true(m.when, facts)]
+        again = [a for k in range(n + 1, step_n + 1) for a in asks[k]]
+        lack = [m.text for m, about in zip(steps[n].minimum, asks[n]) if about not in again and not expr.true(m.when, facts)]
         if lack:
             h = Hint(id=f"Ш.{n}", by="code", level="warn", cost=4 + (n == 2) * 3, when="True", to=f"step:{n}", do="Повернутися до кроку",
                      text=f"На кроці «{steps[n].title}» бракує: {', '.join(lack)}. Те, що далі, стоїть і на цьому.",
@@ -59,8 +61,11 @@ def _gaps(step_n: int, steps: dict[int, Step], facts: dict) -> list[dict]:
 
 def materials(s: Session, project_id: int, step: Step) -> list[dict]:
     """Усе, що модель може прочитати про крок. Закритих відповідей тут немає."""
-    docs = []
+    docs, made = [], {d.topic_id for d in current(s, project_id) if d.outcome != "later"}
+    talked = {q for t in step.topics if t.id in made for q in t.questions}  # домовились — далі читаємо рішення, а не чернетки до нього
     for qid, rows in answers.visible(s, project_id, step, None).items():
+        if qid in talked:
+            continue
         for a in rows:
             if not a["unknown"]:
                 docs.append({"title": f"{a['who']} засновник, «{step.question(qid).text}»", "text": a["text"]})
@@ -100,8 +105,15 @@ def for_step(s: Session, project_id: int, n: int, viewer_id: int | None = None, 
     return sorted(alive, key=lambda h: (LEVELS[h["level"]][1], -h["cost"], h["code"]))
 
 
-def stops_for(s: Session, project_id: int, n: int, topic_id: str) -> list[dict]:
-    return [h for h in for_step(s, project_id, n) if h["level"] == "stop" and h["blocks"] == topic_id]
+def stops_for(s: Session, project_id: int, n: int, topic_id: str, statement: str = "") -> list[dict]:
+    """Що не дає ухвалити рішення. Якщо нове формулювання саме усуває причину, «стоп» не заважає його записати."""
+    mine = lambda facts=None: [h for h in for_step(s, project_id, n, None, facts) if h["level"] == "stop" and h["blocks"] == topic_id]  # noqa: E731
+    now = mine()
+    topic = project_steps(s, project_id)[n].topic(topic_id)
+    if not now or not statement or topic is None:
+        return now
+    after = {h["code"] for h in mine(gather(s, project_id, None, {topic.slot: statement}))}
+    return [h for h in now if h["code"] in after]
 
 
 def dismiss(s: Session, project_id: int, n: int, code: str, user_id: int, reason: str) -> None:

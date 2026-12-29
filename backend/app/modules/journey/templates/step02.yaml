@@ -48,7 +48,7 @@ sheets:
       - {id: seen, label: "Що видно", hint: "6 пар, носить 2"}
       - {id: consent, label: "Людина погодилась", kind: tick, must: true}
       - {id: clean, label: "Особистих даних не видно", kind: tick, must: true}
-work: [people, words, links, portraits, competitors, prices, literature, "sheet:traces", "sheet:field_notes"]
+work: [people, heard, words, links, portraits, competitors, prices, literature, "sheet:traces", "sheet:field_notes"]
 minimum:
   - {text: "почуто незнайомих", when: "strangers >= 5"}
   - {text: "хоча б один портрет із цитатами", when: "portraits > 0"}

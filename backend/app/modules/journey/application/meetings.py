@@ -169,6 +169,20 @@ def close(s: Session, project_id: int, n: int) -> None:
     s.commit()
 
 
+def near_archetypes(step: Step, topic: Topic, shown: dict[str, list[dict]]) -> list[dict]:
+    """Три найближчі архетипи і вибори, які до них привели. Рахує код: скільки натяків дали відповіді."""
+    led: dict[str, list[dict]] = {}
+    for q in (step.question(x) for x in topic.questions):
+        if q is None or q.kind != "choice":
+            continue
+        for o in q.options:
+            who = [a["who"] for a in shown.get(q.id, []) if o.id in (a["value"] or [])]
+            for name in o.a if who else []:
+                led.setdefault(name, []).append({"text": o.t, "who": who})
+    order = sorted(led.items(), key=lambda x: (-sum(len(r["who"]) for r in x[1]), x[0]))
+    return [{"name": n, "about": step.archetypes.get(n, ""), "because": because} for n, because in order[:3]]
+
+
 def _topic(s: Session, project_id: int, step: Step, t: Topic, m: MeetingRow, user_id: int, shown: dict, step_hints: list[dict]) -> dict:
     people = participants(s, project_id)
     decided = next((d for d in decisions.current(s, project_id, step.n) if d.topic_id == t.id), None)
@@ -177,7 +191,8 @@ def _topic(s: Session, project_id: int, step: Step, t: Topic, m: MeetingRow, use
            "sheet": sheets.view(s, project_id, t.sheet) if t.sheet else None,
            "answers": [{"question": step.question(q).text, "question_id": q, "items": shown.get(q, [])} for q in t.questions if shown.get(q)],
            "view": m.views.get(t.id), "hints": [h for h in step_hints if h["topic"] == t.id][:hints.ON_SCREEN],
-           "decision": decisions.out(decided, names) if decided else None, "point": t.decision, "options": [{"id": o.id, "text": o.t} for o in t.options]}
+           "decision": decisions.out(decided, names) if decided else None, "point": t.decision, "options": [{"id": o.id, "text": o.t} for o in t.options],
+           "archetypes": near_archetypes(step, t, shown) if t.helper == "archetypes" else []}
     if t.decision:
         given = decisions.opinions(s, project_id, step.n, t.id)
         mine = next((a for a in answers.rows_of(s, project_id, step.n, user_id) if a.question_id == f"opinion:{t.id}"), None)
@@ -239,6 +254,11 @@ def object_to(s: Session, project_id: int, n: int, topic_id: str) -> list[dict]:
     m.views = {**m.views, t.id: {**(m.views.get(t.id) or {"verdict": "unknown", "quotes": [], "only_one": [], "note": ""}), "objections": found}}
     s.commit()
     return found
+
+
+def objections_to(s: Session, project_id: int, n: int, topic_id: str) -> list[dict]:
+    m = last(s, project_id, n)
+    return ((m.views.get(topic_id) or {}).get("objections") or []) if m else []
 
 
 def summary(s: Session, project_id: int, n: int) -> dict:
