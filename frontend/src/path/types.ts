@@ -17,6 +17,8 @@ export interface Hint {
   note?: string
   /** тримається на закритій відповіді, тож видно її лише автору */
   only_you?: boolean
+  /** чого бракує попередньому кроку: такі вказівки стоять одним переліком */
+  gap?: { title: string; lack: string[] }
 }
 
 export interface OpenQuestion {
@@ -46,6 +48,8 @@ export interface StepShort {
   state_words: string
   current: boolean
   future: boolean
+  /** кроки 9–11: черга до них доходить після рішення про партію */
+  later: boolean
 }
 
 export interface PathOverview {
@@ -55,6 +59,24 @@ export interface PathOverview {
   participant: boolean
   people: { name: string; label: string; me: boolean }[]
   steps: StepShort[]
+}
+
+/** Вміст кроку. Він той самий до кроку, під час і після: змінюються лише позначки «є». */
+export interface Contents {
+  minutes: number
+  parts: Record<string, string>
+  questions: { id: string; part: number; text: string; why: string; host: boolean; private: boolean; can: boolean; done: boolean }[]
+  deeper_list: { id: string; text: string; done: boolean }[]
+  topics: { id: string; title: string; ask: string; point: boolean; night: boolean; options: string[]; outcome: Decision['outcome'] | null }[]
+  work: string[]
+  sheets: { id: string; title: string; note: string; fields: string[]; filled: boolean }[]
+  bring: { text: string; ok: boolean; do: string; how: string; to: string }[]
+  minimum: { text: string; ok: boolean }[]
+  after: { out: string; back: string; enough: string; early: string | null }
+}
+
+export interface PathMap extends Omit<PathOverview, 'steps'> {
+  steps: (StepShort & Contents & { heading: string; goal: string })[]
 }
 
 export interface Decision {
@@ -82,7 +104,7 @@ export interface Objection {
   quote?: string
 }
 
-export interface StepView {
+export interface StepView extends Contents {
   n: number
   key: string
   title: string
@@ -92,14 +114,10 @@ export interface StepView {
   glossary: string
   state: string
   state_words: string
-  now: { title: string; text: string; button: string | null; to: string | null; other?: { text: string; to: string } }
-  questions_count: number
-  minutes: number
+  now: { title: string; text: string; button: string | null; to: string | null; ahead?: boolean; other?: { text: string; to: string } }
   hints: Hint[]
   dismissed: { code: string; text: string; reason: string; by: string; only_you: boolean }[]
   model: { needed: boolean; price: number }
-  minimum: { text: string; ok: boolean }[]
-  bring: { text: string; ok: boolean; do: string; how: string; to: string }[]
   people: { name: string; sent: boolean }[]
   me: { participant: boolean; host: boolean; sent: boolean }
   meeting: { open: boolean; at: string } | null
@@ -108,11 +126,7 @@ export interface StepView {
   decisions: Decision[]
   returns: { topic_id: string; title: string; step: number; note: string }[]
   open_questions: OpenQuestion[]
-  after: { out: string; back: string; enough: string; early: string }
-  before: StepView['after'] | null
-  topics: { id: string; title: string; point: boolean }[]
-  work: string[]
-  sheets: { id: string; title: string; filled: boolean }[]
+  before: Contents['after'] | null
   deeper: number
   /** записане до появи шляху: матеріал для першої зустрічі */
   had: { title: string; text: string }[]

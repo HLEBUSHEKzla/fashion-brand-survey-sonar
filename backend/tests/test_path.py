@@ -201,13 +201,43 @@ def test_skipped_step_is_a_hint_not_a_lock(client, team):
     assert four["state"] == "ready" and {"Ш.1", "Ш.2", "Ш.3"} <= {h["code"] for h in four["hints"]}
 
 
-def test_steps_after_eight_open_with_the_batch(client, team):
-    path = lambda: [x["n"] for x in client.get(team["url"], headers=team["first"]).json()["steps"]]  # noqa: E731
-    assert path() == list(range(1, 9))
+def test_whole_path_is_seen_before_it_begins(client, team):
+    """Порожній проєкт: ще ніхто нічого не робив, а вміст усіх одинадцяти кроків уже видно."""
+    m = client.get(f"{team['url']}/map", headers=team["first"]).json()
+    assert [x["n"] for x in m["steps"]] == list(range(1, 12)) and m["current"] == 1
+    for x in m["steps"]:
+        assert x["goal"] and x["questions"] and x["topics"] and x["work"] and x["minimum"] and x["after"]["out"], x["n"]
+        assert all(q["text"] and q["why"] and not q["done"] for q in x["questions"]) and all(t["ask"] and t["outcome"] is None for t in x["topics"])
+        same = step(client, team, n=x["n"])
+        assert [q["id"] for q in same["questions"]] == [q["id"] for q in x["questions"]] and same["topics"] == x["topics"]
+    host_only = [q for x in client.get(f"{team['url']}/map", headers=team["second"]).json()["steps"] for q in x["questions"] if q["host"]]
+    assert host_only and not any(q["can"] for q in host_only), "запитання ведучого видно всім, а відповідає лише ведучий"
+
+
+def test_step_ahead_points_to_where_the_team_is(client, team):
+    six = step(client, team, n=6)["now"]
+    assert six["ahead"] and six["to"] == "step:1" and six["other"]["to"] == "prepare", "головне зараз на іншому кроці, але почати тут не заборонено"
+    assert "партію" in step(client, team, n=9)["now"]["title"]
+    assert step(client, team, n=1)["now"]["to"] == "prepare"
+    fill(client, team, "first", {"q6.2": "Переправа"}, step=6, send=False)
+    assert step(client, team, n=6)["now"]["button"] == "Продовжити", "розпочате не ховаємо"
+
+
+def test_map_marks_only_own_answers(client, team):
+    fill(client, team, "first", {"q1.3": "Дощовики для побачення."}, send=False)
+    done = lambda who: [q["id"] for q in client.get(f"{team['url']}/map", headers=team[who]).json()["steps"][0]["questions"] if q["done"]]  # noqa: E731
+    assert done("first") == ["q1.3"] and done("second") == []
+    assert "Дощовики для побачення" not in client.get(f"{team['url']}/map", headers=team["second"]).text
+
+
+def test_steps_after_eight_wait_for_the_batch(client, team):
+    menu = lambda: client.get(team["url"], headers=team["first"]).json()["steps"]  # noqa: E731
+    assert [x["n"] for x in menu()] == list(range(1, 12))
+    assert [x["n"] for x in menu() if x["later"]] == [9, 10, 11]
     with SessionLocal() as s:
         s.add(DecisionRow(project_id=team["id"], step=8, topic_id="t8.5", slot="batch_decision", outcome="agreed", statement="замовляємо", option="order", refs=[], objections=[], stale=[]))
         s.commit()
-    assert path() == list(range(1, 12))
+    assert not any(x["later"] for x in menu())
 
 
 def test_idea_must_survive_a_night(client, team):

@@ -423,7 +423,7 @@ function Materials({ n, view, put, answers }: { n: number; view: PrepareView; pu
   const [used, setUsed] = useState<string[]>([])
   const known = new Set(view.questions.map((q) => q.id))
   return (
-    <More title="У нас уже є документ із відповідями">
+    <More fold title="У нас уже є документ із відповідями">
       <p className="text-muted-foreground">Презентація, нотатки, бриф: docx, pdf, md або txt. Нічого не запишеться, доки ти не підтвердиш.</p>
       <input type="file" accept=".docx,.pdf,.md,.txt" aria-label="Документ" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       {file && (

@@ -9,15 +9,15 @@ import { cn } from '@/lib/utils'
 import { whereTo } from './links'
 import type { Hint } from './types'
 
-/** Розкривається натисканням: докази, пояснення, приклади. */
-export function More({ title, children, open }: { title: string; children: ReactNode; open?: boolean }) {
+/** Частина екрана під власною назвою. Те, що читають, відкрите одразу; fold — форми змін і архіви. */
+export function More({ title, children, fold }: { title: string; children: ReactNode; fold?: boolean }) {
   return (
-    <details open={open} className="group">
+    <details open={!fold} className="group">
       <summary className="w-fit cursor-pointer list-none font-bold [&::-webkit-details-marker]:hidden">
         <span aria-hidden className="mr-2 inline-block group-open:rotate-90">
           ▸
         </span>
-        <span className="underline decoration-1 underline-offset-4">{title}</span>
+        <span className="underline decoration-1 underline-offset-4 group-open:no-underline">{title}</span>
       </summary>
       <div className="mt-3 flex flex-col gap-3 pl-6">{children}</div>
     </details>
@@ -34,10 +34,10 @@ export function Said({ quote, who }: { quote: string; who?: string }) {
 }
 
 /** Головна дія екрана. Рамка й колір акценту значать одне: «зараз твоя дія». */
-export function Now({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
+export function Now({ title, text, ahead, children }: { title: string; text?: string; ahead?: boolean; children?: ReactNode }) {
   return (
-    <section aria-label="Зараз" className="flex max-w-2xl flex-col items-start gap-4 rounded-lg border-2 border-primary p-6">
-      <p className="label-caps text-primary">Зараз</p>
+    <section aria-label={ahead ? 'Попереду' : 'Зараз'} className={cn('flex max-w-2xl flex-col items-start gap-4 rounded-lg border-2 p-6', ahead ? 'border-border' : 'border-primary')}>
+      <p className={cn('label-caps', ahead ? 'text-muted-foreground' : 'text-primary')}>{ahead ? 'Попереду' : 'Зараз'}</p>
       <h2 className="font-serif text-2xl">{title}</h2>
       {text && <p className="text-muted-foreground">{text}</p>}
       {children}
@@ -49,13 +49,10 @@ export function MainButton(props: React.ComponentProps<typeof Button>) {
   return <Button {...props} className={cn('bg-primary text-primary-foreground hover:bg-primary/90 max-sm:w-full', props.className)} />
 }
 
-/** Вказівка: спершу думка, а чому й звідки це відомо — натисканням. */
+/** Вказівка: спершу думка, під нею чому це важить і звідки відомо. */
 export function HintCard({ hint, step, onDismiss, onSeen, here }: { hint: Hint; step: number; onDismiss?: (reason: string) => Promise<void>; onSeen?: () => void; here?: boolean }) {
   const { id } = useProject()
   const [asking, setAsking] = useState(false)
-  const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
-  const field = useId()
   return (
     <li className="flex gap-3">
       <span aria-hidden className="font-serif text-2xl leading-none">
@@ -73,6 +70,10 @@ export function HintCard({ hint, step, onDismiss, onSeen, here }: { hint: Hint; 
           </div>
         )}
         {hint.note && <p className="text-muted-foreground">{hint.note}</p>}
+        <p className="text-muted-foreground">
+          {hint.why}
+          {hint.source && ` Звідки це: ${hint.source}.`}
+        </p>
         {hint.only_you && <p className="text-muted-foreground">Це бачиш лише ти: вказівка спирається на твою закриту відповідь.</p>}
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
           {!here && hint.to && hint.to !== 'step' && (
@@ -80,10 +81,6 @@ export function HintCard({ hint, step, onDismiss, onSeen, here }: { hint: Hint; 
               {hint.do || 'Подивитися'}
             </Link>
           )}
-          <More title="Чому це важливо">
-            <p>{hint.why}</p>
-            {hint.source && <p className="text-muted-foreground">Звідки це: {hint.source}</p>}
-          </More>
           {hint.to === 'step' && onSeen && (
             <button type="button" onClick={onSeen} className="cursor-pointer font-bold underline underline-offset-4">
               {hint.do || 'Зрозуміло'}
@@ -95,55 +92,85 @@ export function HintCard({ hint, step, onDismiss, onSeen, here }: { hint: Hint; 
             </button>
           )}
         </div>
-        {asking && onDismiss && (
-          <form
-            className="flex max-w-xl flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              onDismiss(reason).then(
-                () => setAsking(false),
-                (x: Error) => setError(x.message),
-              )
-            }}
-          >
-            <label htmlFor={field}>{hint.only_you ? 'Чому? Причину теж бачитимеш лише ти.' : 'Чому? Запис лишиться в книзі, і за пів року ви згадаєте, як думали.'}</label>
-            <Textarea id={field} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
-            <InlineError message={error} />
-            <div className="flex gap-3">
-              <Button type="submit" size="sm" variant="outline">
-                Прибрати вказівку
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-                Лишити
-              </Button>
-            </div>
-          </form>
-        )}
+        {asking && onDismiss && <Why alone={hint.only_you} onCancel={() => setAsking(false)} onSend={(r) => onDismiss(r).then(() => setAsking(false))} />}
       </div>
     </li>
   )
 }
 
-export const HINTS_ON_SCREEN = 3
+type Dismiss = (code: string, reason: string) => Promise<void>
 
-/** Не більше трьох на екрані. Решта чекає під посиланням, бо довгий перелік ніхто не читає. */
-export function Hints({ hints, step, onDismiss, onSeen, here, max = HINTS_ON_SCREEN }: { hints: Hint[]; step: number; onDismiss?: (code: string, reason: string) => Promise<void>; onSeen?: (code: string) => void; here?: boolean; max?: number }) {
-  const [all, setAll] = useState(false)
+/** Усі вказівки одразу, найважливіша перша. Нестачі попередніх кроків стоять одним коротким переліком. */
+export function Hints({ hints, step, onDismiss, onSeen, here }: { hints: Hint[]; step: number; onDismiss?: Dismiss; onSeen?: (code: string) => void; here?: boolean }) {
+  const gaps = hints.filter((h) => h.gap).sort((a, b) => Number(a.code.split('.')[1]) - Number(b.code.split('.')[1]))
+  const own = hints.filter((h) => !h.gap)
   if (!hints.length) return null
-  const shown = all ? hints : hints.slice(0, max)
   return (
-    <section aria-label="Вказівки" className="flex flex-col gap-6">
-      <ul className={cn('flex flex-col gap-6', !shown.length && 'hidden')}>
-        {shown.map((h) => (
-          <HintCard key={h.code + h.text} hint={h} step={step} here={here} onDismiss={onDismiss && ((r) => onDismiss(h.code, r))} onSeen={onSeen && (() => onSeen(h.code))} />
+    <section aria-label="Вказівки" className="flex flex-col gap-8">
+      {own.length > 0 && (
+        <ul className="flex flex-col gap-6">
+          {own.map((h) => (
+            <HintCard key={h.code + h.text} hint={h} step={step} here={here} onDismiss={onDismiss && ((r) => onDismiss(h.code, r))} onSeen={onSeen && (() => onSeen(h.code))} />
+          ))}
+        </ul>
+      )}
+      {gaps.length > 0 && <Gaps gaps={gaps} step={step} onDismiss={onDismiss} />}
+    </section>
+  )
+}
+
+function Gaps({ gaps, step, onDismiss }: { gaps: Hint[]; step: number; onDismiss?: Dismiss }) {
+  const { id } = useProject()
+  const [asking, setAsking] = useState('')
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-serif text-2xl">Чого ще бракує на попередніх кроках</h2>
+      <p className="text-muted-foreground">Цей крок спирається й на них. Дивитися наперед це не заважає.</p>
+      <ul className="flex flex-col gap-2">
+        {gaps.map((h) => (
+          <li key={h.code}>
+            <Link to={whereTo(id, step, h.to)} className="font-bold underline underline-offset-4">
+              {h.gap!.title}
+            </Link>
+            : {h.gap!.lack.join(', ')}.{' '}
+            {onDismiss && asking !== h.code && (
+              <button type="button" onClick={() => setAsking(h.code)} className="cursor-pointer text-muted-foreground underline underline-offset-4">
+                Нам так добре<span className="sr-only">: {h.gap!.title}</span>
+              </button>
+            )}
+            {onDismiss && asking === h.code && <Why onCancel={() => setAsking('')} onSend={(r) => onDismiss(h.code, r).then(() => setAsking(''))} />}
+          </li>
         ))}
       </ul>
-      {hints.length > shown.length && (
-        <button type="button" onClick={() => setAll(true)} className="w-fit cursor-pointer font-bold underline underline-offset-4">
-          {shown.length ? 'Ще' : 'Ще вказівок:'} {hints.length - shown.length}
-        </button>
-      )}
     </section>
+  )
+}
+
+/** Чому лишаємо як є. Без причини вказівка не зникає. */
+function Why({ onSend, onCancel, alone }: { onSend: (reason: string) => Promise<void>; onCancel: () => void; alone?: boolean }) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const field = useId()
+  return (
+    <form
+      className="mt-2 flex max-w-xl flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSend(reason).catch((x: Error) => setError(x.message))
+      }}
+    >
+      <label htmlFor={field}>{alone ? 'Чому? Причину теж бачитимеш лише ти.' : 'Чому? Запис лишиться в книзі, і за пів року ви згадаєте, як думали.'}</label>
+      <Textarea id={field} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <InlineError message={error} />
+      <div className="flex gap-3">
+        <Button type="submit" size="sm" variant="outline">
+          Прибрати вказівку
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          Лишити
+        </Button>
+      </div>
+    </form>
   )
 }
 

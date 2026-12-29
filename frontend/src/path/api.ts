@@ -1,6 +1,6 @@
 import { downloadAuthed, request, tokens } from '@/lib/api'
 import type { Loose } from '@/lib/utils'
-import type { Answer, Hint, Meeting, Objection, OpenQuestion, Pack, PathOverview, PrepareView, Sheet, StepView, Summary } from './types'
+import type { Answer, Hint, Meeting, Objection, OpenQuestion, Pack, PathMap, PathOverview, PrepareView, Sheet, StepView, Summary } from './types'
 
 /** Усе, що потрібно екранам шляху. Адреси зібрано тут, щоб екрани про них не знали. */
 export function pathApi(pid: string) {
@@ -23,6 +23,7 @@ export function pathApi(pid: string) {
     download: (path: string, name: string) => downloadAuthed(`${p}${path}`, name),
 
     overview: () => request<PathOverview>(j),
+    map: () => request<PathMap>(`${j}/map`),
     step: (n: number) => request<StepView>(`${j}/steps/${n}`),
     prepare: (n: number) => request<PrepareView>(`${j}/steps/${n}/prepare`),
     answer: (n: number, q: string, body: Partial<Pick<Answer, 'text' | 'value' | 'unknown'>>) => request<Answer>(`${j}/steps/${n}/answers/${q}`, { method: 'PUT', json: body }),

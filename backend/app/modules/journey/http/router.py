@@ -91,6 +91,11 @@ def get_path(project_id: int, user=Look, s: Session = Db):
     return state.overview(s, project_id, user.id)
 
 
+@router.get("/map")
+def get_map(project_id: int, user=Look, s: Session = Db):
+    return state.whole_path(s, project_id, user.id)
+
+
 @router.get("/steps/{n}")
 def get_step(project_id: int, n: int, user=Look, s: Session = Db):
     return _guard(state.step_view, s, project_id, n, user.id)

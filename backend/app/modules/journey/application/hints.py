@@ -56,7 +56,7 @@ def _gaps(step_n: int, steps: dict[int, Step], facts: dict) -> list[dict]:
             h = Hint(id=f"Ш.{n}", by="code", level="warn", cost=4 + (n == 2) * 3, when="True", to=f"step:{n}", do="Повернутися до кроку",
                      text=f"На кроці «{steps[n].title}» бракує: {', '.join(lack)}. Те, що далі, стоїть і на цьому.",
                      why="Пропущене зазвичай повертається, коли виправляти вже дорого.", source=f"мінімум кроку {n}")
-            out.append(_out(h, h.text, digest(lack)))
+            out.append(_out(h, h.text, digest(lack), {"gap": {"title": steps[n].title, "lack": lack}}))
     return out
 
 

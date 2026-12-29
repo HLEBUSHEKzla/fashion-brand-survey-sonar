@@ -4,7 +4,7 @@ import { useProject } from '@/lib/project'
 import { cn } from '@/lib/utils'
 import { pathApi } from './api'
 
-const PATH = /^\/projects\/[^/]+(\/(steps\/.*|book(\/.*)?|ask|open-questions))?\/?$/
+const PATH = /^\/projects\/[^/]+(\/(map|steps\/.*|book(\/.*)?|ask|open-questions))?\/?$/
 
 /** Чи належить адреса шляху. Решта екранів відкривається в режимі дослідника. */
 export const isPath = (pathname: string) => PATH.test(pathname)
@@ -18,6 +18,9 @@ export function PathNav({ onGo }: { onGo: () => void }) {
   const row = ({ isActive }: { isActive: boolean }) => cn('flex items-baseline gap-3 py-2 focus-visible:outline-2 focus-visible:outline-ring', isActive ? 'font-bold text-foreground' : 'hover:text-foreground')
   return (
     <nav aria-label="Шлях бренду" className="flex flex-col gap-6">
+      <NavLink to={`/projects/${id}/map`} onClick={onGo} className={row}>
+        Увесь шлях
+      </NavLink>
       <ol className="flex flex-col">
         {steps.map((s) => (
           <li key={s.n}>
@@ -27,7 +30,7 @@ export function PathNav({ onGo }: { onGo: () => void }) {
               </span>
               <span className="flex-1">
                 {s.title}
-                {!s.future && <span className="block font-normal text-muted-foreground">{s.state_words}</span>}
+                {(!s.future || s.later) && <span className="block font-normal text-muted-foreground">{s.later ? 'після рішення про партію' : s.state_words}</span>}
               </span>
               <span aria-hidden className={cn(s.current && 'text-primary')}>
                 {s.state === 'done' ? '✓' : s.current ? '●' : ''}

@@ -9,12 +9,13 @@ import { useApi } from '@/lib/useApi'
 import type { Loose } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { pathApi } from './api'
-import { Grow, Hints, HINTS_ON_SCREEN, Lines, MainButton, ModelButton, More, Said, small, Trouble } from './bits'
+import { Grow, Hints, Lines, MainButton, ModelButton, More, Said, small, Trouble } from './bits'
 import { Block } from './blocks'
 import { TRUST, whereTo } from './links'
 import { SheetEditor } from './SheetEditor'
 import { StartMeeting } from './StartMeeting'
-import type { Evidence, Meeting, Topic } from './types'
+import { OUTCOME, Topics } from './StepContents'
+import type { Contents, Evidence, Meeting, Topic } from './types'
 
 const EVERY = 4000
 
@@ -52,7 +53,7 @@ export function MeetingPage() {
   }, [])
 
   const status = (q.error as { status?: number } | undefined)?.status
-  if (!m && status === 409) return <Locked n={n} text={q.error!.message} joins={!!step.data?.me.participant} />
+  if (!m && status === 409) return <Locked n={n} text={q.error!.message} joins={!!step.data?.me.participant} topics={step.data?.topics ?? []} />
   if (q.error && !m && status !== 404) return <Trouble error={q.error} onRetry={q.reload} />
   if (q.loading && !m) return <Spinner />
   if (!m)
@@ -65,6 +66,12 @@ export function MeetingPage() {
             Розпочати зустріч
           </StartMeeting>
         )}
+        {step.data && (
+          <section className="flex flex-col gap-4">
+            <h2 className="font-serif text-2xl">Про що говоритимете</h2>
+            <Topics items={step.data.topics} />
+          </section>
+        )}
       </div>
     )
   if (m.closed) return <Closed n={n} m={m} wanted={wanted} onStarted={started} />
@@ -72,7 +79,7 @@ export function MeetingPage() {
 }
 
 /** Чужі відповіді відкриваються після власних. Екран каже це прямо, а не показує помилку. */
-function Locked({ n, text, joins }: { n: number; text: string; joins: boolean }) {
+function Locked({ n, text, joins, topics }: { n: number; text: string; joins: boolean; topics: Contents['topics'] }) {
   const { id } = useProject()
   return (
     <div className="flex max-w-2xl flex-col items-start gap-6">
@@ -87,11 +94,15 @@ function Locked({ n, text, joins }: { n: number; text: string; joins: boolean })
           До кроку
         </Link>
       )}
+      {topics.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <h2 className="font-serif text-2xl">Про що говоритимете</h2>
+          <Topics items={topics} />
+        </section>
+      )}
     </div>
   )
 }
-
-const OUTCOME: Record<string, string> = { agreed: 'домовились', check: 'перевіримо', later: 'повернемось' }
 
 /** Зустріч завершено, але до будь-якої теми можна повернутися. Рішення й порівняння лишаються. */
 function Closed({ n, m, wanted, onStarted }: { n: number; m: Meeting; wanted: string | null; onStarted: (m: Meeting) => void }) {
@@ -186,7 +197,7 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
           {t.view.note}
         </p>
       )}
-      <Hints hints={t.hints.filter((h) => !stops.some((s) => s.code === h.code))} step={n} max={open ? Math.max(0, HINTS_ON_SCREEN - stops.length) : HINTS_ON_SCREEN} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
+      <Hints hints={t.hints.filter((h) => !stops.some((s) => s.code === h.code))} step={n} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
 
       {t.helper && <Block name={t.helper} step={n} topic={t} />}
       {t.sheet && <SheetEditor key={t.sheet.id} sheetKey={t.sheet.id} onSaved={reload} />}
@@ -199,7 +210,7 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
           {stops.length > 0 && (
             <section className="flex flex-col gap-4 border-l-4 border-foreground pl-6">
               <h2 className="font-serif text-2xl">Спершу це</h2>
-              <Hints hints={stops} step={n} max={stops.length} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
+              <Hints hints={stops} step={n} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
             </section>
           )}
           {note ? <Changed note={note} n={n} onGo={() => (last ? void close() : void move(m.position + 1))} last={last} /> : canTake && <Decide n={n} t={t} onDecided={onDecided} last={last} />}

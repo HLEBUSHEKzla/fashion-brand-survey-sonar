@@ -8,10 +8,11 @@ import { useProject } from '@/lib/project'
 import { useTitle } from '@/lib/title'
 import { useApi } from '@/lib/useApi'
 import { pathApi } from './api'
-import { Hints, Lines, MainButton, ModelButton, More, Now, small, Trouble } from './bits'
-import { SHARED_SHEETS, WORK_TITLES, whereTo } from './links'
+import { Hints, Lines, MainButton, ModelButton, Now, Trouble } from './bits'
+import { whereTo } from './links'
 import { Packs } from './Packs'
 import { StartMeeting } from './StartMeeting'
+import { After, StepContents, StepIndex } from './StepContents'
 import type { Decision, OpenQuestion, StepView } from './types'
 
 /** Своє «Не знаю» людина закриває сама, чуже обговорюють разом. */
@@ -40,18 +41,21 @@ export function StepPage() {
         <h1 className="display-1 [&_em]:text-inherit">
           <AccentText text={d.heading} />
         </h1>
-        <p className="text-lg text-muted-foreground">{d.goal}</p>
+        <p className="text-lg">{d.goal}</p>
+        <Lines text={d.lesson} />
+        {d.glossary && <p className="text-muted-foreground">{d.glossary}</p>}
       </header>
 
       <NowCard d={d} pid={id} viewer={!canAct && project?.role === 'viewer'} reload={step.reload} />
+
+      <StepIndex d={d} />
 
       <Hints hints={d.hints} step={n} onDismiss={canAct ? (code, reason) => api.dismiss(n, code, reason).then(step.reload) : undefined} onSeen={(code) => void api.seen(n, code).then(step.reload)} />
 
       {d.state === 'after' && (
         <section className="flex flex-col gap-3">
           <h2 className="font-serif text-2xl">Що зробити поза Сонаром</h2>
-          <p className="text-lg">{d.after.out}</p>
-          <p className="text-muted-foreground">Повернутися з цим: {small(d.after.back)}</p>
+          <After d={d.after} />
         </section>
       )}
 
@@ -98,30 +102,42 @@ export function StepPage() {
 
       <Decisions items={d.decisions} step={n} canAct={canAct} onKept={step.reload} />
 
-      {d.bring.length > 0 && (
+      {d.had.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-serif text-2xl">З чим повертаєтеся</h2>
-          <ul className="flex flex-col gap-2">
-            {d.bring.map((b) => (
-              <li key={b.text} className="flex gap-3">
-                <span aria-hidden>{b.ok ? '✓' : '○'}</span>
-                <span>
-                  <span className="sr-only">{b.ok ? 'Є: ' : 'Бракує: '}</span>
-                  {b.ok ? (
-                    b.text
-                  ) : (
-                    <Link className="underline underline-offset-4" to={whereTo(id, n, b.to)}>
-                      {b.do}
-                    </Link>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <h2 className="font-serif text-2xl">Що ви вже писали про бренд</h2>
+          <p className="text-muted-foreground">Це записано в проєкті раніше. Візьміть за матеріал для розмови, а вирішите на зустрічі.</p>
+          {d.had.map((x) => (
+            <div key={x.title} className="flex flex-col gap-1">
+              <p className="font-bold">{x.title}</p>
+              <Lines text={x.text} />
+            </div>
+          ))}
         </section>
       )}
 
-      <Tables d={d} pid={id} />
+      <StepContents d={d} pid={id} />
+
+      {n === 1 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-serif text-2xl">У нас особлива ситуація</h2>
+          <p className="text-muted-foreground">Позначте, що про вас, і Сонар додасть кілька запитань до потрібних кроків.</p>
+          <Packs kind="situation" />
+        </section>
+      )}
+      {d.dismissed.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-serif text-2xl">Що ви лишили як є</h2>
+          {d.dismissed.map((x, i) => (
+            <div key={i}>
+              <p>{x.text}</p>
+              <p className="text-muted-foreground">
+                {x.by}: {x.reason}
+                {x.only_you && ' (бачиш лише ти)'}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
 
       <footer className="flex flex-col gap-4 border-t border-border pt-6">
         {d.next && (
@@ -132,56 +148,9 @@ export function StepPage() {
             </Link>
           </p>
         )}
-        {d.deeper > 0 && d.me.participant && (
-          <Link to={whereTo(id, n, `step:${n}/prepare?q=deeper`)} className="w-fit font-bold underline underline-offset-4">
-            Копнути глибше
-          </Link>
-        )}
-        {d.had.length > 0 && (
-          <More title="Що ви вже писали про бренд">
-            <p className="text-muted-foreground">Це записано в проєкті раніше. Візьміть за матеріал для розмови, а вирішите на зустрічі.</p>
-            {d.had.map((x) => (
-              <div key={x.title} className="flex flex-col gap-1">
-                <p className="font-bold">{x.title}</p>
-                <Lines text={x.text} />
-              </div>
-            ))}
-          </More>
-        )}
-        {n === 1 && (
-          <More title="У нас особлива ситуація">
-            <p className="text-muted-foreground">Позначте, що про вас, і Сонар додасть кілька запитань до потрібних кроків.</p>
-            <Packs kind="situation" />
-          </More>
-        )}
-        <More title="Навіщо цей крок">
-          <Lines text={d.lesson} />
-          {d.glossary && <p className="text-muted-foreground">{d.glossary}</p>}
-        </More>
-        <More title="Коли його досить">
-          <ul className="flex flex-col gap-1">
-            {d.minimum.map((m) => (
-              <li key={m.text}>
-                <span aria-hidden>{m.ok ? '✓ ' : '○ '}</span>
-                <span className="sr-only">{m.ok ? 'є: ' : 'бракує: '}</span>
-                {m.text}
-              </li>
-            ))}
-          </ul>
-        </More>
-        {d.dismissed.length > 0 && (
-          <More title={`Що ви лишили як є (${d.dismissed.length})`}>
-            {d.dismissed.map((x, i) => (
-              <div key={i}>
-                <p>{x.text}</p>
-                <p className="text-muted-foreground">
-                  {x.by}: {x.reason}
-                  {x.only_you && ' (бачиш лише ти)'}
-                </p>
-              </div>
-            ))}
-          </More>
-        )}
+        <Link to={`/projects/${id}/map`} className="w-fit underline underline-offset-4">
+          Увесь шлях на одній сторінці
+        </Link>
         {d.open_questions.length > 0 && (
           <Link to={`/projects/${id}/open-questions`} className="w-fit underline underline-offset-4">
             Усі запитання без відповіді
@@ -198,7 +167,7 @@ function NowCard({ d, pid, viewer, reload }: { d: StepView; pid: string; viewer:
   const still = now.to?.startsWith('still:') ? now.to.slice(6) : ''
   if (viewer) return <p className="text-lg">{d.state_words}. Відповідають засновники, а тобі видно, що вони вже вирішили.</p>
   return (
-    <Now title={now.title} text={now.text}>
+    <Now title={now.title} text={now.text} ahead={now.ahead}>
       {now.to === 'review' && (
         <MainButton asChild>
           <a href="#still-ours">Глянути рішення</a>
@@ -257,7 +226,7 @@ function Decisions({ items, step, canAct, onKept }: { items: Decision[]; step: n
   return (
     <>
       {stale.length > 0 && (
-        <section id="still-ours" className="flex scroll-mt-6 flex-col gap-6">
+        <section id="still-ours" className="flex scroll-mt-52 flex-col gap-6 sm:scroll-mt-32">
           <h2 className="font-serif text-2xl">Чи це ще ваше рішення?</h2>
           {stale.map((d) => (
             <Stale key={d.id} d={d} step={step} canAct={canAct} onKept={onKept} />
@@ -323,41 +292,5 @@ function Stale({ d, step, canAct, onKept }: { d: Decision; step: number; canAct:
         </form>
       )}
     </div>
-  )
-}
-
-/** Робочі екрани кроку: згорнуті, доки не знадобляться. */
-function Tables({ d, pid }: { d: StepView; pid: string }) {
-  const sheets = Object.fromEntries(d.sheets.map((s) => [s.id, s]))
-  const link = (to: string, title: string, note = '') => (
-    <li key={to}>
-      <Link to={whereTo(pid, d.n, to)} className="underline underline-offset-4">
-        {title}
-      </Link>
-      {note && <span className="text-muted-foreground"> {note}</span>}
-    </li>
-  )
-  const known = new Set(d.work.filter((w) => w.startsWith('sheet:')).map((w) => w.slice(6)))
-  return (
-    <More title="Усе, з чого складається цей крок">
-      <ul className="flex flex-col gap-2">
-        {d.work.map((w) => {
-          const [kind, key] = w.split(':')
-          if (kind !== 'sheet') return link(`work:${w}`, WORK_TITLES[w] ?? w)
-          const own = sheets[key]
-          return link(w, own?.title ?? SHARED_SHEETS[key] ?? key, own && !own.filled ? '· ще порожньо' : '')
-        })}
-        {d.sheets.filter((s) => !known.has(s.id)).map((s) => link(`sheet:${s.id}`, s.title, s.filled ? '' : '· ще порожньо'))}
-      </ul>
-      {d.extra.maker_questions && d.extra.maker_questions.length > 0 && (
-        <More title="Що запитати у виробника">
-          <ul className="list-disc pl-6">
-            {d.extra.maker_questions.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ul>
-        </More>
-      )}
-    </More>
   )
 }

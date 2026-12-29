@@ -39,6 +39,7 @@ const ReportPage = page(() => import('@/modules/reports/ReportPage'), 'ReportPag
 const InsightsPage = page(() => import('@/modules/insights/InsightsPage'), 'InsightsPage')
 const MethodsPage = page(() => import('@/modules/methods/MethodsPage'), 'MethodsPage')
 const HomePage = page(() => import('@/path/HomePage'), 'HomePage')
+const MapPage = page(() => import('@/path/MapPage'), 'MapPage')
 const StepPage = page(() => import('@/path/StepPage'), 'StepPage')
 const PreparePage = page(() => import('@/path/PreparePage'), 'PreparePage')
 const MeetingPage = page(() => import('@/path/MeetingPage'), 'MeetingPage')
@@ -108,6 +109,7 @@ export default function App() {
             <Route path="/projects/:projectId" element={<ProjectLayout />}>
               {/* шлях */}
               <Route index element={<HomePage />} />
+              <Route path="map" element={<MapPage />} />
               <Route path="steps/:n" element={<StepPage />} />
               <Route path="steps/:n/prepare" element={<PreparePage />} />
               <Route path="steps/:n/meeting" element={<MeetingPage />} />

@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.modules.journey.application import answers, decisions, facts, hints, meetings, sheets
+from app.modules.journey.application import answers, contents, decisions, facts, hints, meetings
 from app.modules.journey.application.setup import is_host, participants, project_steps
 from app.modules.journey.domain import expr
 from app.modules.journey.domain.template import Step
@@ -12,7 +12,7 @@ from app.modules.projects.api import get_context
 
 WORDS = {"not_prepared": "ще не готувались", "data": "чекаємо на дані", "waiting": "чекаємо на відповіді", "ready": "можна зустрічатися", "meeting": "зустріч триває", "more": "є нове запитання",
          "after": "зустріч була, дечого бракує", "done": "готово", "review": "варто переглянути"}
-OPENING = 8  # після рішення про партію відкриваються кроки 9–11
+OPENING = 8  # кроки 9–11 видно завжди, а черга до них доходить після рішення про партію
 
 
 def missing(step: Step, known: dict, owed: list[dict]) -> list[dict]:
@@ -63,13 +63,17 @@ def overview(s: Session, project_id: int, user_id: int, known: dict | None = Non
     owed = answers.open_questions(s, project_id, viewer_id=user_id)
     states = {n: step_state(s, project_id, x, known, user_id, owed) for n, x in steps.items()}
     opened = bool(known.get("batch_confirmed"))
-    shown = {n: x for n, x in steps.items() if n <= OPENING or opened}
-    current = min(_active(s, project_id, shown, states), max(shown))
+    ready = {n: x for n, x in steps.items() if n <= OPENING or opened}
+    current = min(_active(s, project_id, ready, states), max(ready))
     return {"current": current, "opened": opened, "host": is_host(s, project_id, user_id),
             "participant": user_id in {p["user_id"] for p in participants(s, project_id)},
             "people": [{"name": p["name"], "label": p["label"], "me": p["user_id"] == user_id} for p in participants(s, project_id)],
             "steps": [{"n": n, "key": x.key, "title": x.title, "state": states[n], "state_words": WORDS[states[n]],
-                       "current": n == current, "future": n > current and states[n] == "not_prepared"} for n, x in shown.items()]}
+                       "current": n == current, "future": n > current and states[n] == "not_prepared", "later": n not in ready} for n, x in steps.items()]}
+
+
+def whole_path(s: Session, project_id: int, user_id: int) -> dict:
+    return contents.whole_path(s, project_id, user_id, overview(s, project_id, user_id))
 
 
 def _now(s: Session, project_id: int, step: Step, state: str, known: dict, user_id: int, owed: list[dict]) -> dict:
@@ -114,6 +118,17 @@ def _now(s: Session, project_id: int, step: Step, state: str, known: dict, user_
     return {"title": "Крок готовий", "text": step.after.out, "button": f"Далі: {after.title}" if after else None, "to": f"step:{step.n + 1}" if after else None}
 
 
+def _ahead(step: Step, menu: dict) -> dict | None:
+    """До кроку ще не дійшли: головне зараз в іншому місці. Почати тут теж можна, це не замок."""
+    rows = {x["n"]: x for x in menu["steps"]}
+    now = rows[menu["current"]]
+    if not rows[step.n]["future"]:
+        return None
+    return {"title": "Сюди ви дійдете після рішення про партію" if rows[step.n]["later"] else "До цього кроку ще дійдете",
+            "text": f"Зараз ви на кроці {now['n']}, «{now['title']}». А тут уже видно все, що буде.", "button": f"До кроку «{now['title']}»", "to": f"step:{now['n']}", "ahead": True,
+            "other": {"text": "Почати цей крок уже зараз", "to": "prepare"}}
+
+
 def step_view(s: Session, project_id: int, n: int, user_id: int) -> dict:
     steps = project_steps(s, project_id)
     if n not in steps:
@@ -129,23 +144,23 @@ def step_view(s: Session, project_id: int, n: int, user_id: int) -> dict:
     differ = [titles[t] for t, v in (m.views if m and sees else {}).items() if v.get("verdict") == "differ" and t in titles][:3]
     previous = steps.get(n - 1)
     results_open = n != 2 or forecast_made(s, project_id, user_id)
+    now = _now(s, project_id, step, state, known, user_id, owed)
+    if state == "not_prepared" and now["button"] == "Почати":
+        now = _ahead(step, overview(s, project_id, user_id, known)) or now
     return {"n": n, "key": step.key, "title": step.title, "heading": step.heading, "goal": step.goal, "lesson": step.lesson, "glossary": step.glossary,
-            "state": state, "state_words": WORDS[state], "now": _now(s, project_id, step, state, known, user_id, owed),
-            "questions_count": sum(q.part == 1 and not q.host for q in step.questions), "minutes": step.minutes,
+            "state": state, "state_words": WORDS[state], "now": now,
+            **contents.of_step(s, project_id, step, user_id, known, is_host(s, project_id, user_id)),
             "hints": hints.for_step(s, project_id, n, user_id, known), "dismissed": hints.dismissed(s, project_id, n, user_id), "model": hints.model_state(s, project_id, n),
             "minimum": [{"text": x.text, "ok": expr.true(x.when, known)} for x in step.minimum] + [{"text": _owed(x)["text"], "ok": False} for x in owed if x["needed_at"] == n],
-            "bring": [{"text": b.text, "ok": expr.true(b.when, known), "do": b.do, "how": b.how, "to": b.to} for b in step.bring],
             "people": [{"name": p["name"], "sent": answers.has_sent(s, project_id, step, p["user_id"])} for p in participants(s, project_id)],
             "me": {"participant": user_id in names, "host": is_host(s, project_id, user_id), "sent": answers.has_sent(s, project_id, step, user_id)},
             "meeting": {"open": m.closed_at is None, "at": m.started_at.isoformat()} if m else None, "meeting_price": meetings.price(s, project_id, n),
             "differ": differ, "decisions": [{**decisions.out(d, names), "title": titles.get(d.topic_id, "")} for d in rows],
             "returns": decisions.returns(s, project_id, n), "open_questions": owed,
-            "after": step.after.model_dump(), "before": previous.after.model_dump() if previous else None,
-            "topics": [{"id": t.id, "title": t.title, "point": bool(t.decision)} for t in step.topics],
-            "work": step.work, "sheets": [{"id": x.id, "title": x.title, "filled": bool(sheets.get(s, project_id, x.id))} for x in step.sheets],
+            "before": previous.after.model_dump() if previous else None,
             "deeper": len(step.deeper), "had": _had(s, project_id, n, rows), "results_open": results_open,
             "extra": {"funding": step.funding, "maker_questions": step.maker_questions, "sensitive_check": step.sensitive_check},
-            "next": {"n": n + 1, "title": steps[n + 1].title, "heading": steps[n + 1].heading} if n + 1 in steps and (n < OPENING or known.get("batch_confirmed")) else None}
+            "next": {"n": n + 1, "title": steps[n + 1].title, "heading": steps[n + 1].heading} if n + 1 in steps else None}
 
 
 def _had(s: Session, project_id: int, n: int, made: list) -> list[dict]:
