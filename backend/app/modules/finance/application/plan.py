@@ -1,9 +1,9 @@
 """Бізнес-план, дві хвилини про бренд і заявка на грант складаються з уже вирішеного. Порожнє місце лишається порожнім."""
 from sqlalchemy.orm import Session
 
-from app.modules.finance.application.commands import current, solved
-from app.modules.finance.application.path_facts import words
-from app.modules.journey.api import current_decisions, decision_out, number, project_steps, sheet
+from app.modules.finance.application.commands import current, with_real
+from app.modules.finance.application.path_facts import from_samples, words
+from app.modules.journey.api import current_decisions, decision_out, gather_facts, number, project_steps, sheet
 from app.modules.projects.api import get_context
 from app.shared.events import collect
 from app.shared.word import build
@@ -25,7 +25,7 @@ def _agreed(s: Session, project_id: int) -> dict[str, dict]:
 def business_plan(s: Session, project_id: int) -> dict:
     done, where = _agreed(s, project_id), {t.slot: (t.title, n) for n, st in project_steps(s, project_id).items() for t in st.topics}
     row = current(s, project_id)
-    got = solved(row) if row else None
+    got = with_real(s, project_id, row) if row else None
     pages: dict[str, list] = {}
     for part in collect(s, "BookPages", {"project_id": project_id}):
         for k, blocks in part.items():
@@ -37,11 +37,27 @@ def business_plan(s: Session, project_id: int) -> dict:
             parts += [{k: b.get(k) for k in ("title", "text", "table", "ground", "ground_label")} for b in pages.get("collection", []) if b["key"] == "items_table"]
         if title == "Фінанси" and got:
             parts += [{"title": a, "text": b, **CALC} for a, b in words(got)]
+            parts += [{"title": "Звідки собівартість", "text": note, **CALC}] if (note := from_samples(s, project_id)) else []
         lack = [{"title": where[x][0], "step": where[x][1]} for x in slots if x not in done and x in where]
         if title == "Фінанси" and not got:
             lack.append({"title": "розрахунок грошей", "step": 5})
         sections.append({"title": title, "parts": parts, "lacking": lack})
-    return {"sections": sections, "speech": speech(s, project_id, done, got)}
+    return {"sections": sections, "speech": speech(s, project_id, done, got), "sides": sides(done, got, gather_facts(s, project_id), bool(row and row.numbers.get("target_markup")))}
+
+
+def sides(done: dict[str, dict], got: dict | None, known: dict, own_target: bool) -> list[dict]:
+    """Сильне, слабке, можливості й загрози: лише те, що вже видно з рішень і чисел. Головне обирає команда."""
+    say = lambda slot: done[slot]["statement"] + (" (поки здогад)" if done[slot]["ground"] == "assumption" else "") if slot in done else ""  # noqa: E731
+    slow = got["scenarios"]["slow"] if got else {}
+    found = {
+        "Сильне": [say("proposition"), got and slow["lowest"] >= 0 and "Удвічі повільніші продажі ви витримаєте.", got and got["markup"] and not got["markup"]["below"] and f"Націнка {number(got['markup']['markup'], '.1f')} не нижча за {number(got['markup']['target'], '.1f')}: {'так ви вирішили' if own_target else 'це досвід курсу'}."],
+        "Слабке": [known.get("cost_guess") and "Собівартість поки здогад.", known.get("missing_costs") and f"Не враховано: {known['missing_costs']}.", known.get("makers") == 1 and "Виробник лише один.",
+                   (known.get("role_load") or 0) >= 0.8 and f"Майже за все відповідає одна людина: {known['role_top']}."],
+        "Можливості": [say("niche"), say("open_need")],
+        "Загрози": [got and slow["negative_month"] and f"Якщо продажі підуть удвічі повільніше, гроші скінчаться на {slow['negative_month']}-й місяць.", known.get("losing_channels") and f"Збиткові канали: {known['losing_channels']}.",
+                    known.get("driver_effect") and f"Помилка на 10% у числі «{known['driver']}» змінює заробіток з речі на {number(known['driver_effect'], '%')}."],
+    }
+    return [{"title": k, "items": items} for k, xs in found.items() if (items := [x for x in xs if x])]
 
 
 def speech(s: Session, project_id: int, done: dict[str, dict], got: dict | None) -> dict:
@@ -73,7 +89,7 @@ def grant(s: Session, project_id: int) -> list[dict]:
     """Кожне твердження з місцем, звідки воно взялося. Чого ще немає, те й написано."""
     done, own = _agreed(s, project_id), sheet(s, project_id, "grant")
     row = current(s, project_id)
-    got = solved(row) if row else None
+    got = with_real(s, project_id, row) if row else None
     roles = [f"{r['area']}: {r['who']}" for r in sheet(s, project_id, "roles") if r.get("who")]
     out = []
     for key, title, slots in GRANT:

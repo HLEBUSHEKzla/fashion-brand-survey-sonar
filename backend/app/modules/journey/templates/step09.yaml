@@ -11,10 +11,10 @@ questions:
   - {id: q9.2, part: 1, kind: list, text: "Про що розповісте першим? Три думки.", why: "Перші дописи задають, за що вас запам'ятають.", weak: "Що ми відкрились.", strong: "Чому шов збоку, а не позаду.", used_in: "про що говоримо першими", topic: t9.7}
 topics:
   - {id: t9.1, title: "Зйомка", ask: "Ідея і підпис до кожного кадру.", questions: [], needs: [platform, concept], ground: we_decided, slot: shoot, sheet: shots}
-  - {id: t9.2, title: "Картка товару", ask: "Розмірна сітка, догляд, відповіді на сумніви людей.", ground: people_said, slot: card, helper: doubts}
+  - {id: t9.2, title: "Картка товару", ask: "Розмірна сітка, догляд, відповіді на сумніви людей.", ground: people_said, slot: card, helper: doubts, sheet: size_care}
   - {id: t9.3, title: "Обмін і повернення", ask: "Що кажемо, хто платить за доставку, за скільки днів?", ground: we_decided, slot: returns}
   - {id: t9.4, title: "Від кліку до розпакування", ask: "Пройдіть цей шлях самі.", questions: [q9.1], needs: [platform], ground: we_decided, slot: unboxing}
-  - {id: t9.5, title: "Канали", ask: "Чи готові ми до кожного?", needs: [price, cost], ground: we_decided, slot: channels, helper: channels}
+  - {id: t9.5, title: "Канали", ask: "Чи готові ми до кожного?", needs: [price, cost], ground: we_decided, slot: channels, helper: channels, sheet: channel_ready}
   - {id: t9.6, title: "Якщо криза", ask: "Хто відповідає і що каже в першу годину?", ground: we_decided, slot: crisis}
   - {id: t9.7, title: "Про що говоримо першими", ask: "Партія готова? Тоді можна обіцяти.", questions: [q9.2], needs: [platform], ground: we_decided, slot: first_posts, sheet: launch}
 sheets:
@@ -32,6 +32,27 @@ sheets:
     fields:
       - {id: doubt, label: "Сумнів людей"}
       - {id: answer, label: "Що написано в картці"}
+  - id: size_care
+    title: Розміри й догляд
+    note: "Мірки знімайте з готової речі, а не з лекала. Догляд пишіть так, як перевірили самі."
+    rows: true
+    fields:
+      - {id: item, label: "Річ"}
+      - {id: size, label: "Розмір"}
+      - {id: body, label: "На кого: зріст, груди, талія, стегна, см"}
+      - {id: measures, label: "Мірки самої речі, см"}
+      - {id: wash, label: "Як прати"}
+      - {id: dry, label: "Як сушити, прасувати, зберігати"}
+  - id: channel_ready
+    title: Готовність каналів
+    note: "Канал готовий, коли покупець може купити, отримати й повернути без ваших вибачень."
+    rows: true
+    fields:
+      - {id: channel, label: "Канал"}
+      - {id: goods, label: "Є фото, описи й розміри", kind: tick}
+      - {id: stock, label: "Залишки і ціни справжні", kind: tick}
+      - {id: pay, label: "Пробна покупка й повернення пройшли", kind: tick}
+      - {id: who, label: "Хто відповідає покупцям"}
   - id: features
     title: Особливості матеріалів
     note: "Те, що показали тести: катишки, усадка, відтінок."
@@ -45,7 +66,7 @@ sheets:
       - {id: ads, label: "Рекламу вже починаємо", kind: tick}
       - {id: batch, label: "Партія готова", kind: tick}
       - {id: launch_day, label: "День запуску", kind: date}
-work: [doubts, channels, "sheet:shots", "sheet:answers", "sheet:features", "sheet:launch"]
+work: [doubts, "sheet:size_care", material_notes, channels, "sheet:channel_ready", check, "sheet:shots", "sheet:launch", "sheet:weak_rule"]
 minimum:
   - {text: "відповідь на головний сумнів", when: "doubts_left == 0"}
   - {text: "партія готова", when: "batch_ready"}
@@ -56,10 +77,10 @@ after:
   enough: "Минуло кілька тижнів, є що порівняти."
   early: null
 hints:
-  - {id: В9.1, by: code, level: warn, topic: t9.2, cost: 8, when: "doubts_left > 0", text: "{doubt_top_people} із {doubt_people} вагалися через «{doubt_top}». На сторінці про це нічого.", why: "Непочутий сумнів — це кинутий кошик.", source: "сумніви зі шляху клієнта", do: "Дописати відповідь", to: "sheet:answers", shows: {doubts_left: 1, doubt_top: "не вгадаю розмір", doubt_top_people: 9, doubt_people: 23}, hides: {doubts_left: 0}}
+  - {id: В9.1, by: code, level: warn, topic: t9.2, cost: 8, when: "doubts_left > 0", text: "{doubt_top_people} із {doubt_people} вагалися через «{doubt_top}». На сторінці про це нічого.", why: "Непочутий сумнів — це кинутий кошик.", source: "сумніви зі шляху клієнта", do: "Дописати відповідь", to: "work:doubts", shows: {doubts_left: 1, doubt_top: "не вгадаю розмір", doubt_top_people: 9, doubt_people: 23}, hides: {doubts_left: 0}}
   - {id: В9.2, by: code, level: warn, topic: t9.1, cost: 3, when: "shots_without_idea > 0", text: "Кадрів без пояснення: {shots_without_idea}. Фотограф зрозуміє їх по-своєму.", why: "На майданчику пояснювати дорого.", source: "перелік кадрів", do: "Підписати", to: "sheet:shots", shows: {shots_without_idea: 2}, hides: {shots_without_idea: 0}}
-  - {id: В9.3, by: model, level: warn, topic: t9.1, cost: 6, check: "текст або опис кадру порушує межу чи правило платформи", text: "Це не схоже на те, про що ви домовились у платформі.", why: "Перше враження буде саме з цього кадру.", source: "тексти запуску і платформа", do: "Перевірити", to: "work:doubts"}
-  - {id: В9.4, by: code, level: warn, topic: t9.2, cost: 6, when: "features_untold > 0", text: "Матеріал має особливість, про яку мовчите: {features_untold_names}. Краще сказати самим, ніж прочитати у відгуку.", why: "Попереджений покупець не ображається.", source: "тести матеріалів", do: "Написати про це", to: "sheet:features", shows: {features_untold: 1, features_untold_names: "катишки"}, hides: {features_untold: 0}}
+  - {id: В9.3, by: model, level: warn, topic: t9.1, cost: 6, check: "текст або опис кадру порушує межу чи правило платформи", text: "Це не схоже на те, про що ви домовились у платформі.", why: "Перше враження буде саме з цього кадру.", source: "тексти запуску і платформа", do: "Перевірити", to: "work:check"}
+  - {id: В9.4, by: code, level: warn, topic: t9.2, cost: 6, when: "features_untold > 0", text: "Матеріал має особливість, про яку мовчите: {features_untold_names}. Краще сказати самим, ніж прочитати у відгуку.", why: "Попереджений покупець не ображається.", source: "тести матеріалів", do: "Написати про це", to: "work:material_notes", shows: {features_untold: 1, features_untold_names: "катишки"}, hides: {features_untold: 0}}
   - {id: В9.6, by: code, level: warn, topic: t9.5, cost: 7, when: "losing_channels is not None", text: "Канал збитковий: {losing_channels}. З однієї речі тут лишається {losing_left} грн.", why: "Більше продажів тут означає більше збитку.", source: "числа за каналами", do: "Подивитись канали", to: "work:channels", shows: {losing_channels: "маркетплейс", losing_left: -40}, hides: {losing_channels: null}}
   - {id: В9.7, by: code, level: stop, blocks: t9.7, topic: t9.7, cost: 9, when: "ads_started and not batch_ready", text: "Рекламу починають, а партія не готова. Спершу річ, потім обіцянка.", why: "Зацікавлена людина двічі не приходить.", source: "готовність до запуску", do: "Перевірити готовність", to: "sheet:launch", shows: {ads_started: true, batch_ready: false}, hides: {ads_started: true, batch_ready: true}}
   - {id: В9.8, by: code, level: warn, topic: t9.7, cost: 5, when: "start_sensitive_day is not None", text: "Дата припадає на чутливий день: {start_sensitive_day}. Перевірте календар.", why: "У такі дні святкова реклама ображає.", source: "готовність до запуску", do: "Змінити день", to: "sheet:launch", shows: {start_sensitive_day: "26 квітня"}, hides: {start_sensitive_day: null}}

@@ -1,10 +1,10 @@
 """Що колекція повідомляє шляху: числа для вказівок, картки для моделі, картина для рішення ③, сторінки книги."""
 from sqlalchemy.orm import Session
 
-from app.modules.collection.application import board, items, needs, sales, trials
+from app.modules.collection.application import board, items, needs, reviews, sales, trials
 from app.modules.collection.domain.cards import AMOUNTS, ROLES, TEXTS, VERDICTS, lacking
 from app.modules.finance.api import agreed_plan, half_sold, solved
-from app.modules.journey.api import number, short_list, votes
+from app.modules.journey.api import everyone_voted, number, short_list, votes
 from app.modules.methods.api import demand_test_size
 from app.shared.events import answer
 
@@ -39,8 +39,7 @@ def _half(s: Session, pid: int, rows: list) -> dict | None:
     """Якщо продасться половина. Беремо речі, які йдуть у партію, а поки не вирішено — усі."""
     plan = agreed_plan(s, pid)
     got = solved(plan) if plan else None
-    batch = [i for i in rows if i.verdict == "batch"] or [i for i in rows if not i.verdict]
-    ready = [i for i in batch if items.best_cost(i) and i.numbers.get("quantity")]
+    ready = [i for i in items.in_batch(rows) if items.best_cost(i) and i.numbers.get("quantity")]
     if got is None or not ready:
         return None
     keep = got["net"] / got["price"]
@@ -71,7 +70,7 @@ def facts(s: Session, payload: dict) -> dict:
     cold = [i for i in rows if i.id in shown and liked(i) and i.demand.get("orders") == 0]
     clicks = [i for i in rows if i.id in shown and liked(i) and "orders" not in i.demand]
     photo = [i for i in rows if i.id in shown and i.demand.get("how") == "photo" and (liked(i) or i.demand.get("orders"))]
-    split = [i for i in rows if (v := ballots.get(str(i.id))) and v["yes"] and v["no"]]
+    split = [i for i in rows if (v := ballots.get(str(i.id))) and v["yes"] and v["no"]] if everyone_voted(s, pid) else []
     rate = lambda xs: [shown[i.id]["rate"] for i in xs if i.id in shown and shown[i.id]["measured"]]  # noqa: E731
     half = _half(s, pid, rows)
     heavy = max((x for x in sums["items"] if x["money"]), key=lambda x: (x["id"] in ours_ids, x["money"]), default=None)
@@ -128,6 +127,8 @@ def texts(s: Session, payload: dict) -> dict:
         out.append({"title": f"Знімок продажів на {snap.day}", "text": "\n".join(f"{r['name']}: продано {r['sold']:g}, лишилося {r['stock']:g}" for r in snap.rows[:40])})
         if snap.asked_for:
             out.append({"title": "Що питали, а в нас не було", "text": snap.asked_for})
+    if n in (10, 11) and (said := reviews.texts_of(s, pid)):
+        out.append({"title": "Відгуки покупців", "text": "\n".join(said)[:4000]})
     return {"texts": out}
 
 
@@ -176,7 +177,7 @@ def pages(s: Session, payload: dict) -> dict:
     out, sums = [], items.totals(s, pid)
     pics = [i for i in board.images_of(s, pid) if i.kind == "mood" and not i.archived and i.caption]
     if pics:
-        out.append({"key": "moodboard", "title": "Мудборд: що важливо в кожному зображенні", **we, "items": [i.caption for i in pics]})
+        out.append({"key": "moodboard", "title": "Мудборд: що важливо в кожному зображенні", **we, "images": [{"id": i.id, "caption": i.caption, **({"data": i.data} if payload.get("files") else {})} for i in pics]})
     if rows:
         out.append({"key": "items_table", "title": "Речі та їхні ролі", **we, "table": {"head": ["Річ", "Роль", "Для кого й навіщо", "Чому вона є"],
                     "rows": [[i.name, ROLES[i.role], i.card.get("about", ""), links[i.id][0] if i.id in links else f"Наше рішення{': ' + i.ours if i.ours else ''}"] for i in rows]}})
@@ -202,6 +203,18 @@ def pages(s: Session, payload: dict) -> dict:
     return {k: v for k, v in (("collection", out), ("batch", batch), ("lessons", lessons)) if v}
 
 
+def real_cost(s: Session, payload: dict) -> dict:
+    """Справжні числа партії для бізнес-плану. Де справжньої собівартості ще немає, стоїть пропозиція виробника."""
+    rows = [i for i in items.in_batch(items.items_of(s, payload["project_id"])) if items.best_cost(i)]
+    known = [i for i in rows if i.numbers.get("cost_real")]
+    if not known:
+        return {}
+    priced = all(i.numbers.get("price") for i in rows)
+    return {"items": len(known), "of": len(rows), "cost": _average(rows, items.best_cost), "price": _average(rows, lambda i: i.numbers["price"]) if priced else None,
+            "batch": sum(i.numbers["quantity"] for i in rows) if all(i.numbers.get("quantity") for i in rows) else None}
+
+
+answer("RealCost", real_cost)
 answer("JourneyFacts", facts)
 answer("JourneyTexts", texts)
 answer("JourneyEvidence", evidence)

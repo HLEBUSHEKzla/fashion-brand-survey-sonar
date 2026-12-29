@@ -1,7 +1,7 @@
 """Що гроші повідомляють шляху: числа для вказівок, картина для рішення ②, сторінка книги."""
 from sqlalchemy.orm import Session
 
-from app.modules.finance.application.commands import chances, current, discount, missing, solved, values, wholesale
+from app.modules.finance.application.commands import chances, current, discount, missing, real, solved, values, wholesale, with_real
 from app.modules.finance.domain.inputs import BY_ID, PRECISION
 from app.modules.journey.api import number, sheet, short_list
 from app.shared.events import answer
@@ -46,7 +46,7 @@ def words(got: dict) -> list[tuple[str, str]]:
 
 def texts(s: Session, payload: dict) -> dict:
     row = current(s, payload["project_id"])
-    got = solved(row) if row and payload["step"] in (5, 8, 11) else None
+    got = (with_real(s, payload["project_id"], row) if payload["step"] > 5 else solved(row)) if row and payload["step"] in (5, 8, 11) else None
     return {"texts": [{"title": "Розрахунок грошей", "text": "\n".join(f"{a}: {b}" for a, b in words(got))}]} if got else {}
 
 
@@ -83,14 +83,22 @@ def evidence(s: Session, payload: dict) -> dict:
     return out
 
 
+def from_samples(s: Session, project_id: int) -> str:
+    """Одне речення про те, звідки собівартість, коли її вже дали зразки."""
+    got = real(s, project_id)
+    if not got:
+        return ""
+    return "Собівартість справжня, зі зразків." if got["items"] == got["of"] else f"Справжню собівартість знаємо для {got['items']} з {got['of']} речей, для решти взято пропозицію виробника."
+
+
 def pages(s: Session, payload: dict) -> dict:
     row = current(s, payload["project_id"])
-    got = solved(row) if row else None
+    got = with_real(s, payload["project_id"], row) if row else None
     if got is None:
         return {}
     told = {"ground": "calculated", "ground_label": "порахували"}
     numbers = [[BY_ID[k].title, f"{number(n['value'])} {BY_ID[k].unit}", PRECISION[n["precision"]], n.get("source", "")] for k in BY_ID if (n := row.numbers.get(k))]
-    out = [{"key": "result", "title": "Що вийшло", **told, "table": {"head": ["Питання", "Відповідь"], "rows": [list(x) for x in words(got)]}},
+    out = [{"key": "result", "title": "Що вийшло", **told, "table": {"head": ["Питання", "Відповідь"], "rows": [list(x) for x in words(got)]}, "note": from_samples(s, payload["project_id"])},
            {"key": "numbers", "title": "На яких числах це стоїть", **told, "table": {"head": ["Число", "Скільки", "Точність", "Звідки"], "rows": numbers}, "note": f"Версія {row.version}."}]
     roles = [r for r in sheet(s, payload["project_id"], "roles") if r.get("who")]
     if roles:

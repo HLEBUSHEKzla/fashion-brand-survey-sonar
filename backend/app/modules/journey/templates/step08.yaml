@@ -15,11 +15,19 @@ bring:
 topics:
   - {id: t8.1, title: "Річ за річчю", ask: "Тести, носіння, попит, голоси. Рішення.", questions: [q8.1], needs: [items], gives: test, ground: we_decided, slot: item_verdicts, helper: samples}
   - {id: t8.2, title: "Гроші заново", ask: "Уже зі справжньою собівартістю.", needs: [cost, price, test], ground: calculated, slot: money_again, helper: "money:again"}
-  - {id: t8.3, title: "Чи зможе виробництво", ask: "Скільки штук за місяць? Що буде, якщо попит виявиться уп'ятеро більшим?", ground: we_decided, slot: capacity, sheet: makers}
+  - {id: t8.3, title: "Чи зможе виробництво", ask: "Скільки штук за місяць? Що буде, якщо попит виявиться уп'ятеро більшим?", ground: we_decided, slot: capacity, helper: fivefold, sheet: makers}
   - {id: t8.4, title: "Скільки заморозимо", ask: "Якщо продасться половина.", needs: [cost, price, items], ground: calculated, slot: frozen, helper: "money:half"}
   - {id: t8.5, title: "Чи замовляти", ask: "Замовляти, замовити менше, повернутися до зразків чи зупинитися?", needs: [cost, price, items, test], ground: we_decided, slot: batch_decision, decision: 3, options: [{id: order, t: "замовляємо", opens: true}, {id: less, t: "замовляємо менше", opens: true}, {id: back, t: "повертаємось до зразків"}, {id: stop, t: "зупиняємось"}]}
-sheets: []
-work: [samples, matrix, "sheet:makers"]
+sheets:
+  - id: contract
+    title: Запитання до договору з виробником
+    note: "Запишіть, що відповів виробник. Договір краще показати юристу."
+    rows: true
+    preset: [{ask: "Скільки речей, яких і за якою ціною?"}, {ask: "Коли партія готова і що буде, якщо строк зірвуть?"}, {ask: "Який зразок вважаємо взірцем і де він зберігається?"}, {ask: "Скільки браку допускаємо і хто за нього платить?"}, {ask: "Хто купує тканину і чиї залишки?"}, {ask: "Коли й частинами чи одразу платимо?"}, {ask: "Чи може виробник шити за нашими лекалами для інших?"}]
+    fields:
+      - {id: ask, label: "Що запитати"}
+      - {id: said, label: "Що відповіли"}
+work: [samples, matrix, fivefold, "sheet:makers", "sheet:contract", batch_ordered]
 minimum:
   - {text: "рішення про кожну річ", when: "items_count > 0 and items_undecided == 0"}
   - {text: "рішення про партію", when: "decision_3"}
@@ -36,7 +44,7 @@ hints:
   - {id: В8.4, by: code, level: warn, topic: t8.1, cost: 5, when: "many_rounds > 0", text: "Більше трьох кіл правок: {many_rounds_names}. Розробка вже коштує {dev_per_unit} грн на штуку. Чи варта річ цього?", why: "Кожне коло тягне за собою наступне.", source: "записи правок", do: "Подивитись", to: "work:samples", shows: {many_rounds: 1, many_rounds_names: "сукня", dev_per_unit: 90}, hides: {many_rounds: 0}}
   - {id: В8.5, by: code, level: warn, topic: t8.1, cost: 7, when: "demand_few > 0", text: "Побачило замало людей: {demand_few_names}. Замовлень {demand_few_did} з {demand_few_seen} — ще не відповідь. Треба близько {demand_needed}.", why: "На малій кількості і провал, і успіх можуть бути випадком.", source: "перевірка попиту", do: "До попиту", to: "work:samples", shows: {demand_few: 1, demand_few_names: "сукня", demand_few_did: 2, demand_few_seen: 60, demand_needed: 391}, hides: {demand_few: 0}}
   - {id: В8.6, by: code, level: warn, topic: t8.1, cost: 6, when: "likes_no_orders > 0", text: "Лайки є, замовлень немає: {likes_no_orders_names}. Подобається ≠ купують.", why: "Вподобання слабко пов'язані з продажами.", source: "перевірка попиту", do: "Попросити заплатити", to: "work:samples", shows: {likes_no_orders: 1, likes_no_orders_names: "сукня"}, hides: {likes_no_orders: 0}}
-  - {id: В8.7, by: code, level: warn, topic: t8.2, cost: 7, when: "markup_real < markup_plan", text: "Справжня собівартість вища. Націнка впала з {markup_plan:.2f} до {markup_real:.2f}.", why: "Тепер це факт, а не здогад.", source: "зразки й бізнес-план", do: "Перерахувати", to: "work:matrix", shows: {markup_plan: 3.3, markup_real: 2.7}, hides: {markup_plan: 3.3, markup_real: 3.4}}
+  - {id: В8.7, by: code, level: warn, topic: t8.2, cost: 7, when: "markup_real < markup_plan", text: "Справжня собівартість вища, ніж казав виробник. Націнка впала з {markup_plan:.2f} до {markup_real:.2f}.", why: "Тепер це факт, а не здогад.", source: "зразки й бізнес-план", do: "Перерахувати", to: "work:matrix", shows: {markup_plan: 3.3, markup_real: 2.7}, hides: {markup_plan: 3.3, markup_real: 3.4}}
   - {id: В8.8, by: code, level: warn, topic: t8.1, cost: 5, when: "votes_split > 0", text: "Голоси розділилися: {votes_split_names}. Сумніваєтесь — шийте найменшу партію. {small_batch_note}", why: "Доплата за малу партію — ціна запитання до ринку.", source: "таємні голоси", do: "Подивитись", to: "work:samples", shows: {votes_split: 1, votes_split_names: "сукня", small_batch_note: "Вона дорожча на 40 грн за штуку, але ризик менший на 20 000 грн."}, hides: {votes_split: 0}}
   - {id: В8.9, by: code, level: stop, blocks: t8.5, topic: t8.3, cost: 8, when: "makers > 0 and makers_confirmed == 0", text: "Виробник не підтвердив матеріал для великої партії. Один зразок і сто штук поводяться по-різному.", why: "Рулон із іншої партії має інший колір і усадку.", source: "перелік виробників", do: "Запитати й позначити", to: "sheet:makers", shows: {makers: 2, makers_confirmed: 0}, hides: {makers: 2, makers_confirmed: 1}}
   - {id: В8.10, by: code, level: stop, blocks: t8.5, topic: t8.4, cost: 9, when: "half_sold_result < 0 and reserve_share <= 0", text: "Якщо продасться половина, бракуватиме {half_sold_gap} грн, а запасу немає. Другої партії не буде.", why: "Половина партії за сезон — звичайний початок.", source: "матриця і бізнес-план", do: "Зменшити партію", to: "work:matrix", shows: {half_sold_result: -20000, half_sold_gap: 20000, reserve_share: 0}, hides: {half_sold_result: -20000, half_sold_gap: 20000, reserve_share: 0.25}}
@@ -44,6 +52,7 @@ hints:
   - {id: В8.12, by: reminder, level: warn, topic: t8.5, cost: 3, when: "items_count > 0 and not batch_confirmed", text: "Поки партію не підтверджено, рекламу не починайте. Спершу річ, потім обіцянка.", why: "Зірваний строк пам'ятають довше за гарну зйомку.", source: "досвід курсу", do: "Зрозуміло", to: "step", shows: {items_count: 4, batch_confirmed: false}, hides: {items_count: 4, batch_confirmed: true}}
   - {id: В8.13, by: code, level: warn, topic: t8.1, cost: 7, when: "demand_only_clicks > 0", text: "Попит перевірено лише кліками чи записами: {demand_only_clicks_names}. Клік нічого не коштує. Чи готовий хтось заплатити?", why: "Гроші — єдина сходинка, яку не роблять із ввічливості.", source: "перевірка попиту", do: "Додати передзамовлення", to: "work:samples", shows: {demand_only_clicks: 1, demand_only_clicks_names: "сукня"}, hides: {demand_only_clicks: 0}}
   - {id: В8.14, by: code, level: warn, topic: t8.1, cost: 5, when: "judged_by_photo > 0", text: "Хвалять ті, хто бачив річ на фото: {judged_by_photo_names}. Фото не тисне й не сповзає. Дайте вибрати з двох справжніх.", why: "Вибір між справжніми речами точніший за оцінку картинки.", source: "перевірка попиту", do: "Показати наживо", to: "work:samples", shows: {judged_by_photo: 1, judged_by_photo_names: "сукня"}, hides: {judged_by_photo: 0}}
+  - {id: В8.15, by: code, level: warn, topic: t8.5, cost: 6, when: "items_count > 0 and not batch_confirmed and (audience_state == 'none' or audience_state == 'unknown')", text: "Ви от-от замовите партію, а хто купить її першим, ще не записано.", why: "Досі можна було не знати. Тепер незнання коштує стільки, скільки партія.", source: "хто з опитаних ваші", do: "Записати здогад", to: "work:ours", shows: {items_count: 4, batch_confirmed: false, audience_state: unknown}, hides: {items_count: 4, batch_confirmed: false, audience_state: guess}}
 deeper:
   - {id: Г8.1, text: "Проба кольору і тестовий відріз: що замовите до партії?"}
   - {id: Г8.2, text: "Як матеріал поводиться на фабриці: крій, шви, прасування?"}

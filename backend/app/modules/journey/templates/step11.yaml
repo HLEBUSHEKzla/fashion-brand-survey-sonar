@@ -15,7 +15,7 @@ topics:
   - {id: t11.3, title: "Універмаг або партнер", ask: "Чи час? Що запитають?", needs: [price, cost], ground: we_decided, slot: partner, sheet: partner}
   - {id: t11.4, title: "Гроші ззовні", ask: "Під яку зміну, а не під яку суму?", ground: we_decided, slot: grant, sheet: grant}
   - {id: t11.5, title: "Нова категорія чи ринок", ask: "Що про них знаємо зі слів людей, а не з уяви?", needs: [audience], gives: audience, ground: assumption, slot: new_market, sheet: market}
-  - {id: t11.6, title: "Чи змінилися люди", ask: "Повтор короткого опитування.", ground: we_decided, slot: repeat, helper: portraits}
+  - {id: t11.6, title: "Чи змінилися люди", ask: "Повтор короткого опитування.", ground: we_decided, slot: repeat, helper: over_time}
 sheets:
   - id: partner
     title: Розмова з партнером
@@ -41,7 +41,7 @@ sheets:
       - {id: after, label: "Життя після гранту", long: true}
       - {id: budget, label: "Бюджет"}
       - {id: team, label: "Команда"}
-work: [need_matrix, sales, "sheet:partner", "sheet:market", "sheet:grant", grant]
+work: [need_matrix, sales, over_time, "sheet:partner", "sheet:market", "sheet:grant", grant]
 minimum:
   - {text: "що лишаємо і що прибираємо", when: "decided_next_items"}
   - {text: "яку потребу беремо далі", when: "decided_open_need"}
@@ -56,7 +56,7 @@ hints:
   - {id: В11.2, by: code, level: warn, topic: t11.3, cost: 7, when: "wholesale_left < wholesale_half", text: "Після частки партнера з речі лишається {wholesale_left} грн.", why: "Гурт дає обсяг, але забирає внесок, з якого шиють наступну партію.", source: "частка партнера і числа бізнес-плану", do: "Перерахувати", to: "sheet:partner", shows: {wholesale_left: 40, wholesale_half: 260}, hides: {wholesale_left: 400, wholesale_half: 260}}
   - {id: В11.3, by: code, level: stop, blocks: t11.5, topic: t11.5, cost: 9, when: "new_market is not None and new_market_people == 0", text: "«{new_market}»: ці люди вам нічого не казали. Усе знову припущення.", why: "Висновки про одних людей не переїжджають до інших.", source: "новий ринок", do: "Запланувати розмови", to: "sheet:market", shows: {new_market: "Польща", new_market_people: 0}, hides: {new_market: "Польща", new_market_people: 12}}
   - {id: В11.4, by: model, level: warn, topic: t11.4, cost: 5, check: "заявка описує потребу бренду в грошах, а не проблему людей", text: "Почніть із проблеми: масштаб, кому шкодить, чому зараз, що зміниться.", why: "Дають гроші під зміну, а не під рахунок.", source: "чернетка заявки", do: "Переписати", to: "sheet:grant"}
-  - {id: В11.5, by: code, level: note, topic: t11.6, cost: 4, when: "portrait_months > 12", text: "Портретам {portrait_months} міс. Люди змінюються. Запитайте ще раз.", why: "За рік змінюються і гроші, і звички.", source: "дата портретів", do: "Запитати ще раз", to: "work:need_matrix", shows: {portrait_months: 14}, hides: {portrait_months: 3}}
+  - {id: В11.5, by: code, level: note, topic: t11.6, cost: 4, when: "portrait_months > 12", text: "Портретам {portrait_months} міс. Люди змінюються. Запитайте ще раз.", why: "За рік змінюються і гроші, і звички.", source: "дата портретів", do: "Запитати ще раз", to: "work:over_time", shows: {portrait_months: 14}, hides: {portrait_months: 3}}
 deeper:
   - {id: Г11.1, text: "Що показати універмагу: портфоліо, обсяги, умови, конкуренти поруч."}
   - {id: Г11.2, text: "Види донорів та інвесторів, їхні цілі, звітність."}

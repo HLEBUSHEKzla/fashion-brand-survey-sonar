@@ -6,7 +6,7 @@ import pytest
 from docx import Document
 from openpyxl import load_workbook
 
-from app.modules.journey.application import facts
+from app.modules.journey.application import facts, forecasts
 from app.shared.db import SessionLocal
 from tests.test_path import decide, team  # noqa: F401
 
@@ -105,6 +105,8 @@ def test_plan_shows_what_is_missing(client, money):
     assert "Ще не вирішено" in text and "Підстава" in text
     client.put(f"{money['url']}/sheets/grant", json={"data": {"problem": "Дощовиків, у яких видно, не шиють."}}, headers=money["first"])
     g = client.get(f"{money['money']}/grant", headers=money["first"]).json()
+    sides = {x["title"]: x["items"] for x in p["sides"]}
+    assert any("повільніші" in x for x in sides["Сильне"]) and any("10%" in x for x in sides["Загрози"]) and "Можливості" not in sides, "порожнього боку не показуємо"
     assert g[0]["parts"][0]["source"] == "ви написали для заявки" and g[1]["parts"] == [] and g[4]["parts"][0]["source"] == "розрахунок"
     assert client.get(f"{money['money']}/grant.docx", headers=money["first"]).status_code == 200
 
@@ -151,3 +153,62 @@ def test_xlsx_counts_the_same(client, money):
         assert [x.cell(sheet, f"G{i}") for i in range(4, 16)] == pytest.approx([r["balance"] for r in v["scenarios"][key]["rows"]]), sheet
         assert x.cell(sheet, "B17") == pytest.approx(v["scenarios"][key]["lowest"])
     assert x.wb["Одна річ"]["A9"].value == "'=майданчик"
+
+
+def agree(client, t, option="go"):
+    for who in ("first", "second"):
+        client.post(f"{t['url']}/steps/5/topics/t5.10/opinion", json={"text": "Можна", "option": option}, headers=t[who])
+    client.put(f"{t['url']}/sheets/agreements", json={"data": {"stop_limit": "залишок нижче 80 000 грн"}}, headers=t["first"])
+    r = decide(client, t, "t5.10", n=5, option=option, reason="Числа такі")
+    assert r.status_code == 200, r.text
+
+
+def promised(t):
+    with SessionLocal() as s:
+        return {f["about"]: f for f in forecasts.listing(s, t["id"]) if f["step"] == 5}
+
+
+def test_money_decision_becomes_forecasts(client, money):
+    fill_all(client, money)
+    agree(client, money)
+    f = promised(money)
+    assert set(f) == {"money:sales", "money:zero"} and "90 шт." in f["money:sales"]["statement"] and f["money:sales"]["probability"] == 0.5, "без трьох оцінок шансу не вигадуємо"
+    put(client, money, "sales", 90, bad=20, good=130)
+    agree(client, money)
+    f = promised(money)
+    assert len(f) == 2 and f["money:sales"]["probability"] == pytest.approx(1 - 70 ** 2 / (110 * 70)) and f["money:zero"]["probability"] > f["money:sales"]["probability"]
+
+
+def test_stopping_is_not_a_forecast(client, money):
+    fill_all(client, money)
+    agree(client, money, "stop")
+    assert promised(money) == {}
+
+
+def test_discount_and_own_markup_can_be_entered(client, money):
+    fill_all(client, money)
+    v = put(client, money, "discount", 20)
+    assert set(v["later"]) == {"discount", "target_markup"} and v["discount"]["discount"] == 0.2 and v["discount"]["times"] > 1 and known(money)["discount_times"] > 1
+    v = put(client, money, "target_markup", 2.5)
+    assert v["result"]["markup"]["target"] == 2.5 and known(money)["markup_target"] == 2.5
+    assert client.put(f"{money['money']}/numbers/discount", json={"value": 100}, headers=money["first"]).status_code == 422
+
+
+def test_real_cost_changes_the_plan(client, money):
+    fill_all(client, money)
+    agree(client, money)
+    col = f"/api/projects/{money['id']}/collection"
+    ids = []
+    for name, numbers in (("Дощовик", {"cost": 440, "price": 1200, "quantity": 150}), ("Плащ", {"cost": 500, "price": 1500, "quantity": 50})):
+        ids.append(client.post(f"{col}/items", json={"name": name}, headers=money["first"]).json()["items"][-1]["id"])
+        client.patch(f"{col}/items/{ids[-1]}", json={"numbers": numbers}, headers=money["first"])
+    assert client.get(money["money"], headers=money["first"]).json()["again"] is None, "без зразків перераховувати нічого"
+    client.patch(f"{col}/items/{ids[0]}", json={"numbers": {"cost_real": 520}}, headers=money["first"])
+    v = client.get(money["money"], headers=money["first"]).json()
+    rows = {r["key"]: r for r in v["again"]["rows"]}
+    assert (v["again"]["items"], v["again"]["of"]) == (1, 2)
+    assert rows["cost"]["was"] == pytest.approx(437.5) and rows["cost"]["now"] == pytest.approx((520 * 150 + 500 * 50) / 200) and rows["price"]["now"] == 1275
+    assert v["result"]["cost"] == pytest.approx(437.5), "план лишається планом"
+    p = client.get(f"{money['money']}/plan", headers=money["first"]).json()
+    told = {x["title"]: x.get("text") for x in p["sections"][-1]["parts"]}
+    assert told["Скільки коштує річ"].startswith("515") and "1 з 2" in told["Звідки собівартість"]

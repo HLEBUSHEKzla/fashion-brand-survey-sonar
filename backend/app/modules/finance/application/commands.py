@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 from app.modules.finance.domain.inputs import BY_ID, LATER, NUMBERS, PRECISION, described
 from app.modules.finance.domain.plan import PERCENTS, lowest_when_slow, solve
 from app.modules.finance.infrastructure.models import FinanceModelRow
-from app.modules.journey.api import mark_changed, sheet
-from app.modules.methods.api import discount_effect, simulate, unit_net
+from app.modules.journey.api import add_forecast, by_slot, mark_changed, number, sheet
+from app.modules.methods.api import chance_at_least, discount_effect, simulate, unit_net
 from app.shared.db import SessionLocal
-from app.shared.events import subscribe
+from app.shared.events import collect, subscribe
 
 CHANNEL_NUMBERS = {"share": "частка продажів", "commission": "комісія", "delivery": "доставка", "cod": "післяплата"}
 
@@ -110,6 +110,31 @@ def solved(row: FinanceModelRow, **replace: float) -> dict | None:
     return solve({**v, **replace}, row.channels, (row.numbers.get("target_markup") or {}).get("value"))
 
 
+def real(s: Session, project_id: int) -> dict:
+    """Справжні числа зі зразків: собівартість, ціна й кількість. Хто їх дав, гроші не знають."""
+    return next(iter(collect(s, "RealCost", {"project_id": project_id})), {})
+
+
+def with_real(s: Session, project_id: int, row: FinanceModelRow) -> dict | None:
+    """Той самий розрахунок, але собівартість уже зі зразків. Поки їх немає, рахує за планом."""
+    got = real(s, project_id)
+    return solved(row, **{k: got[k] for k in ("cost", "price", "batch") if got.get(k)})
+
+
+def again(s: Session, project_id: int) -> dict | None:
+    """Гроші заново: що було в плані на момент рішення ② і що стало зі справжньою собівартістю."""
+    rows, got = versions(s, project_id), real(s, project_id)
+    was, now = (solved(agreed_plan(s, project_id)), with_real(s, project_id, rows[0])) if rows and got else (None, None)
+    if not was or not now:
+        return None
+    units = lambda r: r["break_even"]["units"] if r["break_even"] else None  # noqa: E731
+    lines = [("cost", "Собівартість речі", "грн", was["cost"], now["cost"]), ("price", "Ціна речі", "грн", was["price"], now["price"]),
+             ("markup", "Націнка", "", was["markup"]["markup"], now["markup"]["markup"]), ("left", "Лишається з речі", "грн", was["left"], now["left"]),
+             ("zero", "Речей на місяць, щоб вийти в нуль", "шт.", units(was), units(now)), ("launch", "Треба на старт", "грн", was["launch"], now["launch"]),
+             ("lowest", "Найменший залишок, якщо вдвічі повільніше", "грн", was["scenarios"]["slow"]["lowest"], now["scenarios"]["slow"]["lowest"])]
+    return {"items": got["items"], "of": got["of"], "result": now, "rows": [{"key": k, "title": t, "unit": u, "was": a, "now": b} for k, t, u, a, b in lines]}
+
+
 def missing(row: FinanceModelRow) -> list[str]:
     """Що найчастіше забувають. Нуль теж відповідь, якщо поруч записано чому."""
     out = [n.often_forgotten for n in NUMBERS if n.often_forgotten and not (x := row.numbers.get(n.id) or {}).get("value") and not (x.get("value") == 0 and x.get("source"))]
@@ -169,7 +194,7 @@ def view(s: Session, project_id: int) -> dict:
     return {"version": row.version, "closed": row.closed, "asked": described(), "precision": PRECISION, "numbers": row.numbers, "channels": row.channels,
             "next": next((k for k in asked if k not in row.numbers), None), "filled": sum(k in row.numbers for k in asked), "total": len(asked),
             "lacking": [n.title for n in NUMBERS if n.needed and n.id not in row.numbers], "missing": missing(row), "result": solved(row), "chances": chances(row),
-            "discount": discount(row), "wholesale": wholesale(s, project_id, row),
+            "discount": discount(row), "wholesale": wholesale(s, project_id, row), "again": again(s, project_id), "later": LATER,
             "history": [{"version": r.version, "at": r.created_at.isoformat(), "cost": round(g["cost"], 2), "price": g["price"]} for r in rows if (g := solved(r))]}
 
 
@@ -183,12 +208,30 @@ def agreed_plan(s: Session, project_id: int) -> FinanceModelRow | None:
     return next((r for r in rows if r.closed), rows[0] if rows else None)
 
 
+def forecast_money(s: Session, project_id: int, row: FinanceModelRow) -> int:
+    """План продажів і вихід у нуль — це прогнози. Записуємо їх до запуску, щоб потім порівняти з фактом."""
+    got, n = solved(row), row.numbers.get("sales") or {}
+    if got is None:
+        return 0
+    known = all(n.get(k) is not None for k in ("bad", "value", "good"))
+    chance = lambda x: chance_at_least(n["bad"], n["value"], n["good"], x) if known else 0.5  # noqa: E731
+    lines = [("money:sales", n["value"], "Продаватимемо щонайменше {} шт. на місяць")]
+    if got["break_even"]:
+        lines.append(("money:zero", got["break_even"]["units"], "Вийдемо в нуль: щонайменше {} шт. на місяць"))
+    for about, units, text in lines:
+        add_forecast(s, project_id, 5, text.format(number(units)), chance(units), about=about)
+    return len(lines)
+
+
 def _on_decision(payload: dict) -> None:
     if payload["slot"] == "money_decision" and payload["outcome"] == "agreed":
         with SessionLocal() as s:
-            if (row := current(s, payload["project_id"])) and not row.closed:
+            pid = payload["project_id"]
+            if (row := current(s, pid)) and not row.closed:
                 row.closed = True
                 s.commit()
+            if row and (d := by_slot(s, pid, "money_decision")) and d.option != "stop":
+                forecast_money(s, pid, row)
 
 
 subscribe("JourneyDecided", _on_decision)

@@ -6,10 +6,12 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 
 from app.modules.collection.application import needs as thread
+from app.modules.journey.api import everyone_voted
 from app.modules.journey.application import facts, forecasts
 from app.shared.db import SessionLocal
+from app.shared.events import collect
 from tests.test_money import fill_all
-from tests.test_path import decide, fill, team  # noqa: F401
+from tests.test_path import SECOND, decide, fill, team  # noqa: F401
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 SIGNALS = {"signals": [{"key": "a", "claim": "Капюшон закриває огляд", "title": "Огляд", "level": 3, "level_label": "підтверджено", "n_respondents": 12, "review": {}, "evidence": [{"quote": "нічого не бачу збоку", "respondent": "R1"}], "counter_evidence": []},
@@ -49,7 +51,8 @@ def plan(client, t, **numbers):
     for who in ("first", "second"):
         client.post(f"{t['url']}/steps/5/topics/t5.10/opinion", json={"text": "Можна", "option": "go"}, headers=t[who])
     client.put(f"{t['url']}/sheets/agreements", json={"data": {"stop_limit": "нижче 80 000 грн"}}, headers=t["first"])
-    assert decide(client, t, "t5.10", n=5, option="go", reason="Витримуємо").status_code == 200
+    r = decide(client, t, "t5.10", n=5, option="go", reason="Витримуємо")
+    assert r.status_code == 200, r.text
 
 
 def test_cards_check_what_is_written(client, col):
@@ -204,6 +207,34 @@ def test_sales_table_without_people(client, col):
     assert sell(client, col, "Дата;Сума\n1;2\n").status_code == 422 and sell(client, col, day="учора").status_code == 422 and sell(client, col, buyers="2", repeat="5").status_code == 422
 
 
+def test_earlier_ideas_are_seen_next_to_items(client, col):
+    """Записане до появи шляху не губиться: ідея стоїть поруч із речами, доки сама не стане річчю."""
+    client.post(f"/api/projects/{col['id']}/ideas", json={"title": "Плащ-пелерина", "description": "Щоб налазив на рюкзак"}, headers=col["first"])
+    assert call(client, col, "get", "")["ideas"] == [{"title": "Плащ-пелерина", "about": "Щоб налазив на рюкзак"}]
+    got = call(client, col, "post", "/items", json={"name": "Плащ-пелерина", "role": "trial", "about": "Щоб налазив на рюкзак"})
+    assert got["ideas"] == [] and got["items"][-1]["card"]["about"] == "Щоб налазив на рюкзак"
+
+
+def test_split_is_quiet_until_everyone_voted(client, col):
+    """Вказівка про розкол не має підказувати голос тому, хто ще думає."""
+    x = make(client, col, "Плащ", cost=500, quantity=60)
+
+    def vote(who, how):
+        fill(client, col, who, {"q8.1": {"value": {str(x): {"vote": how, "why": ""}}}}, step=8, send=False)
+        client.post(f"{col['url']}/steps/8/answers/send", headers=col[who])
+
+    def all_voted():
+        with SessionLocal() as s:
+            return everyone_voted(s, col["id"])
+
+    assert not all_voted()
+    fill(client, col, "second", SECOND)
+    vote("first", "yes")
+    assert not all_voted() and known(col)["votes_split"] == 0
+    vote("second", "no")
+    assert all_voted() and known(col)["votes_split"] == 1
+
+
 def test_batch_decision_is_a_forecast_that_gets_checked(client, col):
     a, b = make(client, col, "Дощовик", cost=400, quantity=40), make(client, col, "Плащ", "trial", cost=500, quantity=60)
     for i in (a, b):
@@ -247,3 +278,163 @@ def test_xlsx_sales_and_excel_numbers(client, col):
     wb.save(buf)
     r = client.post(f"{col['col']}/sales", files={"file": ("s.xlsx", buf.getvalue())}, headers=col["first"])
     assert r.status_code == 200 and r.json()["positions"][0]["share"] == 0.3
+
+
+def test_one_purchase_is_not_success(client, col):
+    i = make(client, col, "Сукня")
+    call(client, col, "put", f"/items/{i}/demand", json={"p0": 0.02})
+    assert call(client, col, "get", "/samples")["samples"][0]["people_needed"] == 391
+    call(client, col, "put", f"/items/{i}/demand", json={"p0": 0.02, "seen": 1, "orders": 1})
+    r = call(client, col, "get", "/samples")["samples"][0]["demand_result"]
+    assert r["outcome"] == "few" and r["need"] == 391
+    call(client, col, "put", f"/items/{i}/demand", json={"p0": 0.02, "seen": 400, "orders": 30})
+    assert call(client, col, "get", "/samples")["samples"][0]["demand_result"]["outcome"] == "passed"
+    call(client, col, "put", f"/items/{i}/demand", json={"p0": 0.6})
+    assert call(client, col, "get", "/samples")["samples"][0]["people_needed"] > 1
+
+
+def test_votes_open_after_your_own(client, col):
+    i = make(client, col, "Плащ", cost=500, quantity=60)
+    see = lambda who: call(client, col, "get", "/samples", who=who)["samples"][0]  # noqa: E731
+    assert see("first")["votes"] is None and not see("first")["votes_hidden"]
+    fill(client, col, "second", {"q8.1": {"value": {str(i): {"vote": "no", "why": "дорого"}}}}, step=8)
+    assert see("first")["votes"] is None and see("first")["votes_hidden"] and "дорого" not in str(see("first"))
+    assert see("second")["votes"]["no"] == 1 and see("guest")["votes"]["no"] == 1
+    answer = call(client, col, "post", f"/items/{i}/tests", json={"name": "вода"})
+    assert "дорого" not in str(answer)
+    fill(client, col, "first", {"q8.1": {"value": {str(i): {"vote": "yes", "why": ""}}}}, step=8)
+    assert see("first")["votes"] == {"yes": 1, "no": 1, "why": [{"vote": "no", "text": "дорого"}]}
+
+
+JPEG = bytes.fromhex("ffd8ffe000104a46494600010100000100010000ffdb004300" + "08" * 64 + "ffc0000b080001000101011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffda0008010100003f00d2cfffd9")
+
+
+def test_sketch_reaches_the_maker(client, col):
+    a, b = make(client, col, "Дощовик"), make(client, col, "Плащ")
+    for item, data in ((b, JPEG), (a, b"RIFF\x00\x00\x00\x00WEBP")):
+        r = client.post(f"{col['col']}/images", files={"file": ("a", data)}, data={"kind": "sketch", "item_id": str(item), "caption": f"капюшон {item}"}, headers=col["first"])
+        assert r.status_code == 200, r.text
+    assert r.json()["on_board"] == 0, "начерк не займає місця на дошці настрою"
+    doc = Document(io.BytesIO(call(client, col, "get", "/spec.docx").content))
+    lines = [p.text.strip() for p in doc.paragraphs]
+    assert len(doc.inline_shapes) == 1 and lines.index("Плащ") < lines.index(f"капюшон {b}") < lines.index("Запитання до виробника")
+    assert any("Word його не показує" in x for x in lines[lines.index("Дощовик"):lines.index("Плащ")])
+
+
+def test_more_buyers_than_promises_is_explained(client, col, monkeypatch):
+    # сама таблиця належить шляху; тут перевіряємо, що екран продажів не падає
+    from app.modules.collection.application import sales
+    monkeypatch.setattr(sales, "gather_facts", lambda s, pid: {})
+    monkeypatch.setattr(sales, "sheet", lambda s, pid, key: {"promised": 25, "bought": 30} if key == "own_correction" else {})
+    v = call(client, col, "get", "/sales")
+    assert v["kept"] is None and "не може бути більше" in v["kept_wrong"]
+
+
+def test_own_correction_is_told_to_other_screens(client, col):
+    heard = lambda: collect_from(col["id"])  # noqa: E731
+    put = lambda **data: client.put(f"{col['url']}/sheets/own_correction", json={"data": data}, headers=col["first"]).status_code  # noqa: E731
+    assert heard() == []
+    assert put(promised=5, bought=1) == 200 and heard() == [], "п'ять обіцянок ще нічого не кажуть"
+    assert put(promised=25, bought=6) == 200
+    kept = heard()
+    assert len(kept) == 1 and (kept[0]["bought"], kept[0]["promised"], kept[0]["share"]) == (6, 25, 0.24) and kept[0]["low"] < 0.24 < kept[0]["high"]
+
+
+def collect_from(project_id):
+    with SessionLocal() as s:
+        return collect(s, "OwnCorrection", {"project_id": project_id})
+
+
+def test_reviews_stand_next_to_promises_without_people(client, col):
+    client.put(f"{col['url']}/sheets/values", json={"data": [{"name": "чесність", "action": "пишемо, що мнеться"}]}, headers=col["first"])
+    call(client, col, "post", "/reviews", json={"text": "  "}, status=422)
+    v = call(client, col, "post", "/reviews", json={"text": "Капюшон зручний, пишіть на olena@mail.ua\n\nДзвоніть +380 67 123 45 67, рукав короткий", "about": "Дощовик"})
+    assert len(v["reviews"]) == 2 and v["reviews"][0]["about"] == "Дощовик" and "olena" not in str(v) and "123" not in str(v)
+    assert v["promises"] == [{"title": "Цінність «чесність»", "text": "пишемо, що мнеться"}]
+    client.put(f"{col['url']}/sheets/reviews", json={"data": [{"text": "мій нік @marichka_ua"}]}, headers=col["first"])
+    assert "marichka" not in str(call(client, col, "get", "/reviews")), "таблиця шляху теж не зберігає особистого"
+    assert call(client, col, "delete", "/reviews/0")["reviews"] == []
+    call(client, col, "delete", "/reviews/0", status=404)
+    call(client, col, "post", "/reviews", json={"text": "добре"}, who="guest", status=403)
+
+
+def test_ordered_batch_shows_what_it_stands_on(client, col, monkeypatch):
+    from app.modules.collection.application import ordered
+    monkeypatch.setattr(ordered, "signals", lambda s, pid: SIGNALS)
+    assert call(client, col, "get", "/ordered") == {"ready": False}
+    plan(client, col, material=250)
+    a, b = make(client, col, "Дощовик", cost=400, quantity=40), make(client, col, "Плащ", cost=500, quantity=60)
+    call(client, col, "put", "/needs", json={"item_id": a, "need": "Капюшон закриває огляд", "strength": 9})
+    call(client, col, "patch", f"/items/{a}", json={"numbers": {"cost_real": 430}})
+    call(client, col, "put", f"/items/{a}/demand", json={"p0": 0.02, "p1": 0.5})
+    call(client, col, "put", f"/items/{a}/demand", json={"p0": 0.02, "p1": 0.5, "seen": 60, "orders": 40, "how": "real"})
+    for i in (a, b):
+        call(client, col, "put", f"/items/{i}/verdict", json={"verdict": "batch"})
+    for who in ("first", "second"):
+        client.post(f"{col['url']}/steps/8/topics/t8.5/opinion", json={"text": "Замовляємо", "option": "order"}, headers=col[who])
+    assert decide(client, col, "t8.5", n=8, option="order", reason="Числа сходяться").status_code == 200
+    v = call(client, col, "get", "/ordered")
+    one, two = v["items"]
+    assert v["ready"] and v["units"] == 100 and v["money"] == 40 * 430 + 60 * 500
+    assert any("12 людей" in x for x in one["solid"]) and any("40 із 60" in x for x in one["solid"]) and one["guess"] == []
+    assert any("ваше рішення" in x for x in two["guess"]) and any("не перевіряли" in x for x in two["guess"])
+    assert {x["title"] for x in v["path"]} == {"Чи сходяться гроші", "Чи замовляти"} and len(v["forecasts"]) == 4
+
+
+def test_season_and_fivefold_come_from_known_numbers(client, col):
+    make(client, col, "Дощовик", cost=400, price=1200, quantity=100)
+    assert call(client, col, "get", "")["season"] is None
+    plan(client, col)
+    s = call(client, col, "get", "")["season"]
+    assert s["result"] is None and s["discount"] is None and s["all_full"] == pytest.approx(100 * (1200 * 0.77 - 400))
+    client.put(f"{col['money']}/numbers/discount", json={"value": 30}, headers=col["first"])
+    s = call(client, col, "get", "")["season"]
+    assert s["result"] == pytest.approx(100 * (0.7 * 924 + 0.3 * 924 * 0.7 - 400)) and s["share"] == 0.7
+    five = call(client, col, "get", "/samples")["fivefold"]
+    assert (five["units"], five["money"], five["weeks"], five["own"]) == (500, 200000, None, 400000)
+    client.put(f"{col['url']}/sheets/makers", json={"data": [{"name": "Цех", "capacity": 100}]}, headers=col["first"])
+    five = call(client, col, "get", "/samples")["fivefold"]
+    assert five["maker"] == "Цех" and five["weeks"] == pytest.approx(5 * 52 / 12)
+
+
+def test_money_forecasts_are_checked_by_sales(client, col):
+    make(client, col, "Дощовик")
+    plan(client, col)
+    slow = "Позиція;Продано;Залишок;Тижнів\nДощовик;8;90;4\n"
+    sell(client, col, slow, season_weeks="12")
+    with SessionLocal() as s:
+        mine = {f["about"]: f["came_true"] for f in forecasts.listing(s, col["id"])}
+    assert mine == {"money:sales": None, "money:zero": None}, "поки сезон триває, «не справдилося» не пишемо"
+    sell(client, col, "Позиція;Продано;Залишок;Тижнів\nДощовик;60;10;4\n", season_weeks="4")
+    with SessionLocal() as s:
+        mine = {f["about"]: f["came_true"] for f in forecasts.listing(s, col["id"])}
+    assert mine == {"money:sales": False, "money:zero": True}
+
+
+def test_why_shows_money_at_stake(client, col):
+    i = make(client, col, "Дощовик", cost=400, quantity=50)
+    assert call(client, col, "get", f"/items/{i}/why")["stake"] == {"quantity": 50, "cost": 400, "money": 20000}
+
+
+def test_question_about_variants_brings_the_block(client, col):
+    q = next(x for x in client.get(f"{col['url']}/steps/3/prepare", headers=col["first"]).json()["questions"] if x["id"] == "q3.4")
+    assert q["helper"] == "propositions"
+
+
+def test_share_sold_without_discount(client, col):
+    make(client, col, "Дощовик")
+    assert call(client, col, "get", "/sales")["full_price"] is None
+    sell(client, col, "Позиція;Продано;Залишок;Тижнів;За повною ціною\nДощовик;40;10;4;30\nПлащ;10;10;4;10\n")
+    f = call(client, col, "get", "/sales")["full_price"]
+    assert f == {"share": 0.8, "goal": 0.7, "positions": 2}
+
+
+def test_doubt_is_answered_where_it_is_read(client, col):
+    rows = [{"doubt": "Чи не затісна", "answer": "Мірки знято з готової речі"}]
+    assert client.put(f"{col['url']}/sheets/answers", json={"data": rows}, headers=col["first"]).status_code == 200
+    assert client.get(f"{col['url']}/sheets/answers", headers=col["first"]).json()["data"] == rows
+
+
+def test_new_sheets_open(client, col):
+    for key in ("place", "essence", "contract", "size_care", "channel_ready", "reviews", "weak_rule"):
+        assert client.get(f"{col['url']}/sheets/{key}", headers=col["first"]).status_code == 200, key

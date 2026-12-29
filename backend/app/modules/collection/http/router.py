@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.modules.collection.application import board, items, needs, papers, path_facts, sales, trials
+from app.modules.collection.application import board, items, needs, ordered, papers, path_facts, reviews, sales, trials
 from app.modules.collection.domain import cards
 from app.modules.identity.api import Role, project_access
 from app.modules.methods.api import batch_quantity
@@ -88,9 +88,14 @@ class ImagePatch(BaseModel):
     archived: bool | None = None
 
 
+class ReviewIn(BaseModel):
+    text: str = Field(max_length=20000)
+    about: str = Field(default="", max_length=120)
+
+
 def _all(s: Session, project_id: int, user_id: int | None = None) -> dict:
     return {"items": [items.out(i) for i in items.items_of(s, project_id, dropped=True)], "totals": items.totals(s, project_id), "roles": cards.ROLES, "role_help": cards.ROLE_HELP, "verdicts": cards.VERDICTS, "after": cards.AFTER,
-            "fields": {"texts": cards.TEXTS, "choices": cards.CHOICES, "ticks": cards.TICKS, "amounts": cards.AMOUNTS}, "min_batch": items.min_batch(s, project_id), "sizes": needs.size_hint(s, project_id), "board": board.board(s, project_id, user_id)}
+            "fields": {"texts": cards.TEXTS, "choices": cards.CHOICES, "ticks": cards.TICKS, "amounts": cards.AMOUNTS}, "min_batch": items.min_batch(s, project_id), "sizes": needs.size_hint(s, project_id), "season": items.season(s, project_id), "ideas": items.noted(s, project_id), "board": board.board(s, project_id, user_id)}
 
 
 @router.get("")
@@ -166,37 +171,37 @@ def get_quantity(project_id: int, item_id: int, expect: float, spread: float, le
 @router.post("/items/{item_id}/tests")
 def post_test(project_id: int, item_id: int, body: TestIn, user=Take, s: Session = Db):
     _guard(trials.add_test, s, project_id, item_id, body.name, body.threshold, body.must)
-    return trials.samples(s, project_id)
+    return trials.samples(s, project_id, user.id)
 
 
 @router.post("/items/{item_id}/tests/usual")
 def post_usual(project_id: int, item_id: int, user=Take, s: Session = Db):
     _guard(trials.add_usual, s, project_id, item_id)
-    return trials.samples(s, project_id)
+    return trials.samples(s, project_id, user.id)
 
 
 @router.put("/tests/{test_id}/threshold")
 def put_threshold(project_id: int, test_id: int, body: ThresholdIn, user=Take, s: Session = Db):
     _guard(trials.set_threshold, s, project_id, test_id, body.threshold, body.must, body.why)
-    return trials.samples(s, project_id)
+    return trials.samples(s, project_id, user.id)
 
 
 @router.put("/tests/{test_id}/result")
 def put_result(project_id: int, test_id: int, body: ResultIn, user=Take, s: Session = Db):
     _guard(trials.set_result, s, project_id, test_id, body.result, body.passed)
-    return trials.samples(s, project_id)
+    return trials.samples(s, project_id, user.id)
 
 
 @router.delete("/tests/{test_id}")
 def delete_test(project_id: int, test_id: int, user=Take, s: Session = Db):
     _guard(trials.remove_test, s, project_id, test_id)
-    return trials.samples(s, project_id)
+    return trials.samples(s, project_id, user.id)
 
 
 @router.get("/samples")
 def get_samples(project_id: int, user=Look, s: Session = Db):
     rows = items.items_of(s, project_id)
-    return {"samples": trials.samples(s, project_id), "how": trials.HOW, "saw": trials.SAW, "half": path_facts._half(s, project_id, rows), "tests_usual": items.test_ideas(s, project_id)}
+    return {"samples": trials.samples(s, project_id, user.id), "fivefold": items.fivefold(s, project_id), "how": trials.HOW, "saw": trials.SAW, "half": path_facts._half(s, project_id, rows), "tests_usual": items.test_ideas(s, project_id)}
 
 
 @router.get("/needs")
@@ -258,6 +263,29 @@ async def post_sales(project_id: int, file: UploadFile = File(...), day: str = F
 def delete_sales(project_id: int, snapshot_id: int, user=Take, s: Session = Db):
     _guard(sales.remove, s, project_id, snapshot_id)
     return sales.view(s, project_id)
+
+
+@router.get("/ordered")
+def get_ordered(project_id: int, user=Look, s: Session = Db):
+    """Сторінка «Партія замовлена». Поки рішення немає, ready = false."""
+    return ordered.ordered(s, project_id)
+
+
+@router.get("/reviews")
+def get_reviews(project_id: int, user=Look, s: Session = Db):
+    return reviews.view(s, project_id)
+
+
+@router.post("/reviews")
+def post_reviews(project_id: int, body: ReviewIn, user=Take, s: Session = Db):
+    _guard(reviews.add, s, project_id, body.text, body.about, user.id)
+    return reviews.view(s, project_id)
+
+
+@router.delete("/reviews/{at}")
+def delete_review(project_id: int, at: int, user=Take, s: Session = Db):
+    _guard(reviews.remove, s, project_id, at, user.id)
+    return reviews.view(s, project_id)
 
 
 @router.get("/spec.docx")

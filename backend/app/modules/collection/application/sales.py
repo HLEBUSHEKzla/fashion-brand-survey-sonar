@@ -11,11 +11,12 @@ from app.modules.collection.application import trials
 from app.modules.collection.application.needs import links_of
 from app.modules.collection.domain.cards import read_columns
 from app.modules.collection.infrastructure.models import SnapshotRow
+from app.modules.finance.api import agreed_plan, solved, values
 from app.modules.journey.api import add_forecast, by_slot, forecasts, gather_facts, settle_forecast, sheet, votes
-from app.modules.methods.api import abc_classes, own_correction, true_demand, weeks_left
+from app.modules.methods.api import FULL_PRICE, abc_classes, own_correction, true_demand, weeks_left
 from app.modules.prioritization.api import signals
 from app.shared.db import SessionLocal
-from app.shared.events import subscribe
+from app.shared.events import answer, subscribe
 
 MAX_ROWS = 500
 
@@ -122,14 +123,28 @@ def sold_of(s: Session, project_id: int, item_id: int) -> str:
     return f"Продано {sum(r['sold'] for r in rows):g}, лишилося {sum(r['stock'] for r in rows):g} (на {snap.day})" if rows else ""
 
 
+def kept_words(s: Session, project_id: int) -> tuple[dict | None, str]:
+    """Скільки обіцянок стали покупками. Замало даних — None, числа не сходяться — пояснення замість підрахунку."""
+    c = sheet(s, project_id, "own_correction")
+    bought, promised = (int(c.get(k) or 0) for k in ("bought", "promised")) if c else (0, 0)
+    if bought > promised:
+        return None, f"Купили {bought}, а обіцяли {promised}. Рахуємо лише тих, хто обіцяв, тож покупців не може бути більше. Виправте таблицю «Обіцяли й купили»."
+    return own_correction(bought, promised), ""
+
+
+def full_price(snap: SnapshotRow | None) -> dict | None:
+    """Частка проданого без знижки. Рахуємо лише речі, де таблиця її називає."""
+    rows = [r for r in snap.rows if r["full"] is not None and r["sold"]] if snap else []
+    return {"share": sum(r["full"] for r in rows) / sum(r["sold"] for r in rows), "goal": FULL_PRICE, "positions": len(rows)} if rows else None
+
+
 def view(s: Session, project_id: int) -> dict:
     snap = latest(s, project_id)
     known = gather_facts(s, project_id)
-    c = sheet(s, project_id, "own_correction")
-    kept = own_correction(int(c.get("bought", 0)), int(c.get("promised", 0))) if c else None
+    kept, wrong = kept_words(s, project_id)
     return {"snapshot": {"id": snap.id, "day": snap.day, "season_weeks": snap.season_weeks, "buyers": snap.buyers, "repeat": snap.repeat, "asked_for": snap.asked_for} if snap else None,
             "history": [{"id": x.id, "day": x.day, "positions": len(x.rows), "sold": sum(r["sold"] for r in x.rows)} for x in snapshots(s, project_id)],
-            "positions": positions(s, project_id, known.get("production_weeks")), "production_weeks": known.get("production_weeks"), "rule": known.get("weak_rule"), "kept": kept}
+            "positions": positions(s, project_id, known.get("production_weeks")), "production_weeks": known.get("production_weeks"), "rule": known.get("weak_rule"), "full_price": full_price(snap), "kept": kept, "kept_wrong": wrong}
 
 
 HALF = "за сезон продасться щонайменше половина партії"
@@ -153,6 +168,25 @@ def forecast_batch(s: Session, project_id: int) -> int:
     return n
 
 
+MONTH, FROM_WEEKS = 52 / 12, 4  # темп міряємо щонайменше за місяць продажів
+
+
+def settle_money(s: Session, project_id: int, snap: SnapshotRow) -> int:
+    """Прогнози бізнес-плану: скільки штук на місяць і чи досить цього, щоб вийти в нуль."""
+    rows, plan = [r for r in snap.rows if r["weeks"]], agreed_plan(s, project_id)
+    got = solved(plan) if plan else None
+    if got is None or not rows or max(r["weeks"] for r in rows) < FROM_WEEKS:
+        return 0
+    pace = sum(r["sold"] / r["weeks"] for r in rows) * MONTH
+    over = snap.season_weeks and all(r["weeks"] >= snap.season_weeks for r in rows)
+    aim, done = {"money:sales": values(plan)["sales"], "money:zero": (got["break_even"] or {}).get("units")}, 0
+    for f in forecasts(s, project_id):
+        if (want := aim.get(f["about"] or "")) is not None and (pace >= want or over):
+            settle_forecast(s, project_id, f["id"], pace >= want, f"Виходить {pace:.0f} шт. на місяць станом на {snap.day}")
+            done += 1
+    return done
+
+
 def settle(s: Session, project_id: int) -> int:
     """Звіряє прогнози про речі зі знімком. Поки сезон триває, «не справдилося» не пишемо."""
     snap = latest(s, project_id)
@@ -171,6 +205,7 @@ def settle(s: Session, project_id: int) -> int:
         if share >= 0.5 or over:
             settle_forecast(s, project_id, f["id"], share >= 0.5, f"Продано {share:.0%} партії на {snap.day}")
             done += 1
+    settle_money(s, project_id, snap)
     return done
 
 
@@ -183,3 +218,4 @@ def _on_decision(payload: dict) -> None:
 
 
 subscribe("JourneyDecided", _on_decision)
+answer("OwnCorrection", lambda s, payload: kept_words(s, payload["project_id"])[0])

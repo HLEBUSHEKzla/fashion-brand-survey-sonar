@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.modules.collection.domain.cards import AMOUNTS, CHOICES, COMMON_TESTS, ROLES, TEXTS, TICKS, VERDICTS, AFTER, lacking
 from app.modules.collection.infrastructure.models import ImageRow, ItemRow, ItemTestRow, NeedLinkRow
-from app.modules.finance.api import agreed_plan, solved, values
-from app.modules.ideas.api import add as add_idea
+from app.modules.finance.api import agreed_plan, current, solved, values
+from app.modules.ideas.api import add as add_idea, listing as ideas
 from app.modules.journey.api import all_packs, mark_changed, pack_ids, sheet
+from app.modules.methods.api import bigger_order, season_result
 from app.shared.db import utcnow
 
 LIMIT = 40
@@ -22,6 +23,13 @@ def find(s: Session, project_id: int, item_id: int) -> ItemRow:
     if row is None or row.project_id != project_id:
         raise KeyError(item_id)
     return row
+
+
+def noted(s: Session, project_id: int) -> list[dict]:
+    """Ідеї, записані ще до речей. Те, що вже стало річчю, вдруге не показуємо."""
+    known = {i.name.strip().lower() for i in items_of(s, project_id, dropped=True)}
+    rows = [{"title": x["title"].strip()[:120], "about": x["description"].strip()[:2000]} for x in ideas(s, project_id)]
+    return [x for x in rows if x["title"].lower() not in known]
 
 
 def add(s: Session, project_id: int, name: str, role: str = "base", about: str = "") -> ItemRow:
@@ -184,6 +192,36 @@ def totals(s: Session, project_id: int) -> dict:
     limit = budget(s, project_id)
     return {"items": out, "money": money, "budget": limit, "over": max(0.0, money - limit) if limit is not None and rows else None, "borrowed": borrowed and bool(rows),
             "unknown": [x["name"] for x in out if x["money"] is None]}
+
+
+def in_batch(rows: list[ItemRow]) -> list[ItemRow]:
+    """Речі, які йдуть у партію, а поки не вирішено — усі, про які ще думають."""
+    return [i for i in rows if i.verdict == "batch"] or [i for i in rows if not i.verdict]
+
+
+def season(s: Session, project_id: int) -> dict | None:
+    """Що лишиться від партії, якщо 70% продати за повною ціною, а решту зі знижкою. Знижку називає команда."""
+    plan = agreed_plan(s, project_id)
+    got = solved(plan) if plan else None
+    ready = [i for i in in_batch(items_of(s, project_id)) if best_cost(i) and i.numbers.get("quantity")]
+    if got is None or not ready:
+        return None
+    cut = ((current(s, project_id).numbers.get("discount") or {}).get("value") or 0) / 100
+    net = lambda i: (i.numbers.get("price") or got["price"]) * got["net"] / got["price"]  # noqa: E731
+    parts = [season_result(i.numbers["quantity"], best_cost(i), net(i), net(i) * (1 - cut)) for i in ready]
+    return {"discount": cut or None, "share": parts[0]["share"], "result": sum(p["result"] for p in parts) if cut else None, "all_full": sum(p["all_full"] for p in parts), "items": len(ready)}
+
+
+def fivefold(s: Session, project_id: int) -> dict | None:
+    """Попит уп'ятеро більший: скільки це грошей і скільки тижнів у цеху, який шиє найбільше."""
+    rows = in_batch(items_of(s, project_id))
+    known = [x for x in totals(s, project_id)["items"] if x["money"] and x["id"] in {i.id for i in rows}]
+    if not known:
+        return None
+    shop = max((m for m in sheet(s, project_id, "makers") if m.get("capacity")), key=lambda m: m["capacity"], default={})
+    row = current(s, project_id)
+    v = values(row) if row else None
+    return {**bigger_order(sum(x["quantity"] for x in known), sum(x["money"] for x in known), shop.get("capacity")), "maker": shop.get("name") or "", "capacity": shop.get("capacity"), "own": v["own"] if v else None}
 
 
 def test_ideas(s: Session, project_id: int) -> list[dict]:

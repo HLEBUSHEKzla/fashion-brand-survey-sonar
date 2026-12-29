@@ -1,12 +1,15 @@
 """Файли для виробництва: завдання на зразки у Word і матриця в xlsx із формулами."""
 import io
+import re
 
+from docx import Document
+from docx.shared import Cm
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from sqlalchemy.orm import Session
 
-from app.modules.collection.application import items, trials
+from app.modules.collection.application import board, items, trials
 from app.modules.collection.domain.cards import CHOICES, ROLES, TEXTS
 from app.modules.finance.api import safe
 from app.modules.journey.api import project_steps
@@ -33,7 +36,37 @@ def spec_docx(s: Session, project_id: int) -> bytes:
         pages.append({"title": i.name, "note": f"Роль у колекції: {ROLES[i.role]}." + (f" Бракує: {lack}." if lack else ""), "blocks": blocks})
     ask = project_steps(s, project_id)[7].maker_questions
     pages.append({"title": "Запитання до виробника", "blocks": [{"items": ask}]})
-    return build(get_context(s, project_id).name, "Завдання на зразки", pages)
+    return _with_sketches(build(get_context(s, project_id).name, "Завдання на зразки", pages), sketches(s, project_id), [i.id for i in rows])
+
+
+def sketches(s: Session, project_id: int) -> dict[int, list]:
+    out: dict[int, list] = {}
+    for x in board.images_of(s, project_id):
+        if x.kind == "sketch" and x.item_id and not x.archived:
+            out.setdefault(x.item_id, []).append(board.get_image(s, project_id, x.id))
+    return out
+
+
+def _with_sketches(data: bytes, pics: dict[int, list], ids: list[int]) -> bytes:
+    """Начерки стають одразу під назвою речі. Розділи документа йдуть у тому ж порядку, що й речі."""
+    if not pics:
+        return data
+    doc = Document(io.BytesIO(data))
+    heads = [p for p in doc.paragraphs if p.style.name == "Heading 1"]
+    for head, item in zip(heads, ids):
+        after = head
+        for x in pics.get(item, []):
+            p, note = doc.add_paragraph(), f"\n{x.caption}" if x.caption else ""
+            try:
+                p.add_run().add_picture(io.BytesIO(x.data), width=Cm(8))
+            except Exception:  # Word не читає WebP і пошкоджені файли: хай майстер знає, що начерк є
+                note = f"Начерк є на екрані речі, але Word його не показує. {x.caption}".strip()
+            p.add_run(re.sub(r"[\x00-\x08\x0b-\x1f]", "", note))
+            after._p.addnext(p._p)
+            after = p
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
 
 
 def trials_lack(i) -> str:

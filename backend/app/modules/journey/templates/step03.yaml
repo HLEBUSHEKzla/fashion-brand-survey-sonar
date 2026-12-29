@@ -14,13 +14,30 @@ questions:
   - {id: q3.5, part: 1, text: "Як бренд відповість на образливий коментар? А на прохання повернути зіпсовану річ?", why: "Тон перевіряється не на компліментах.", weak: "Ввічливо.", strong: "Дякуємо, що написали. Шов не мав розійтися. Замінимо або повернемо гроші, оберіть, як зручніше.", used_in: "як ми говоримо, кризова картка", topic: t3.5, fact: crisis_answers}
 topics:
   - {id: t3.1, title: "Чому саме ми", ask: "Що змінюється в людини, а не що вміє річ.", questions: [q3.4], needs: [idea, audience], gives: platform, ground: assumption, slot: proposition, helper: propositions}
-  - {id: t3.2, title: "Позиціонування", ask: "Хто клієнт, чому це йому важливо, що він відчуває, у чому справжня перевага, чи перевершуємо очікування?", needs: [idea, audience], gives: platform, ground: we_decided, slot: positioning}
+  - {id: t3.2, title: "Позиціонування", ask: "Хто клієнт, чому це йому важливо, що він відчуває, у чому справжня перевага, чи перевершуємо очікування?", needs: [idea, audience], gives: platform, ground: we_decided, slot: positioning, sheet: place}
   - {id: t3.3, title: "Цінності", ask: "Три-п'ять головних. До кожної дія, яку видно клієнтові.", questions: [q3.1], gives: platform, ground: we_decided, slot: values, sheet: values}
   - {id: t3.4, title: "Місія і бачення", ask: "В остаточному вигляді.", questions: [q3.2], needs: [idea], gives: platform, ground: we_decided, slot: final_mission}
   - {id: t3.5, title: "Як ми говоримо", ask: "Тон, слова «так» і «ні», два-три тексти на типові ситуації, відповідь на критику.", questions: [q3.5], gives: platform, ground: we_decided, slot: voice, sheet: voice}
   - {id: t3.6, title: "Де нас відчують", ask: "Сім видів дотику. До кожного одне правило.", gives: platform, ground: we_decided, slot: touch, sheet: touch}
-  - {id: t3.7, title: "Як підсумок", ask: "Асоціації, слоган, п'ять-сім стандартів якості.", questions: [q3.3], gives: platform, ground: we_decided, slot: summary}
+  - {id: t3.7, title: "Як підсумок", ask: "Асоціації, слоган, п'ять-сім стандартів якості.", questions: [q3.3], gives: platform, ground: we_decided, slot: summary, sheet: essence}
 sheets:
+  - id: place
+    title: П'ять запитань про ваше місце
+    note: "Потім складіть із відповідей одне речення."
+    touch: platform
+    fields:
+      - {id: client, label: "Хто клієнт"}
+      - {id: matters, label: "Чому це йому важливо"}
+      - {id: feels, label: "Що він відчуває"}
+      - {id: edge, label: "У чому наша справжня перевага"}
+      - {id: beyond, label: "Чим перевершуємо очікування"}
+  - id: essence
+    title: Коротко про нас
+    touch: platform
+    fields:
+      - {id: associations, label: "Асоціації", hint: "дощ, місто, спокій"}
+      - {id: slogan, label: "Слоган"}
+      - {id: standards, label: "П'ять-сім стандартів якості, кожен з нового рядка", long: true}
   - id: values
     title: Цінності з діями
     note: "Дія — те, що ви зробите, навіть коли це невигідно."

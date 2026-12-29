@@ -25,6 +25,13 @@ sheets:
     fields:
       - {id: share, label: "Прибираємо, якщо за сезон продано менше, %", kind: number}
       - {id: words, label: "Словами"}
+  - id: reviews
+    title: Відгуки покупців
+    note: "Без імен, телефонів і адрес. Якщо щось проскочить, Сонар прибере сам."
+    rows: true
+    fields:
+      - {id: text, label: "Що написала людина", long: true}
+      - {id: about, label: "Про яку річ"}
   - id: own_correction
     title: Обіцяли й купили
     note: "Лише ті люди, про чиї покупки ви знаєте. Рахуємо від двадцяти обіцянок."

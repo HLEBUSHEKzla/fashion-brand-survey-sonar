@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.modules.collection.application.items import best_cost, find, items_of, test_ideas
 from app.modules.collection.infrastructure.models import ItemRow, ItemTestRow
 from app.modules.finance.api import agreed_plan, solved
-from app.modules.journey.api import mark_changed, sheet, votes
+from app.modules.journey.api import mark_changed, participants, sheet, values_of, votes
 from app.modules.methods.api import check_price_limit, demand_test_size, test_outcome
 from app.shared.db import utcnow
 
@@ -118,14 +118,20 @@ def save_demand(s: Session, project_id: int, item_id: int, body: dict) -> ItemRo
     return i
 
 
+def people_needed(d: dict) -> int:
+    """Скільки людей має побачити річ. Якщо межу успіху не записано, беремо вдвічі вищу за поріг."""
+    p0 = d.get("p0") or 0.02
+    return demand_test_size(p0, d.get("p1") or min(max(0.04, 2 * p0), (1 + p0) / 2))
+
+
 def demand_result(i: ItemRow) -> dict | None:
     """Рахує лише замовлення. Поріг, дописаний після показу, нічого не доводить."""
     d = i.demand or {}
     if not d.get("seen"):
         return None
     p0, p1 = (None, None) if d.get("late") or d.get("changed") else (d.get("p0"), d.get("p1"))
-    r = test_outcome(d.get("orders", 0), d["seen"], p0, p1)
-    need = r["planned"] or (demand_test_size(d.get("p0") or 0.02, d.get("p1") or max(0.04, 2 * (d.get("p0") or 0.02))))
+    need = people_needed(d)  # без розрахованої кількості людей одна покупка з одного показу здалася б успіхом
+    r = test_outcome(d.get("orders", 0), d["seen"], p0, p1, need)
     return {**r, "label": OUTCOMES[r["outcome"]], "need": need, "rate": d.get("orders", 0) / d["seen"], "measured": "orders" in d}
 
 
@@ -141,9 +147,17 @@ def small_batch(s: Session, project_id: int, i: ItemRow) -> str:
     return "За штуку вона зазвичай дорожча, зате ризикуєте меншим. Запитайте у виробника обидві ціни."
 
 
-def samples(s: Session, project_id: int) -> list[dict]:
+def may_see_votes(s: Session, project_id: int, user_id: int | None) -> bool:
+    """Чужі голоси відкриваються після власного. Хто не голосує, той ні на що не вплине."""
+    if user_id is None or user_id not in {p["user_id"] for p in participants(s, project_id)}:
+        return True
+    return any(x["user_id"] == user_id for x in values_of(s, project_id, "q8.1", private=True))
+
+
+def samples(s: Session, project_id: int, user_id: int | None = None) -> list[dict]:
     """Усе, що відомо про кожен зразок, перед рішенням про нього."""
-    ballots, plan = votes(s, project_id), agreed_plan(s, project_id)
+    ballots, plan, open_ = votes(s, project_id), agreed_plan(s, project_id), may_see_votes(s, project_id, user_id)
+    hidden, ballots = bool(ballots) and not open_, ballots if open_ else {}
     got = solved(plan) if plan else None
     out = []
     for i in items_of(s, project_id):
@@ -154,7 +168,7 @@ def samples(s: Session, project_id: int) -> list[dict]:
             net = got["net"] * (i.numbers["price"] / got["price"] if i.numbers.get("price") else 1)
             # скільки щонайбільше варто витратити на ще одну перевірку, якщо вірити голосам
             spare = check_price_limit(v["yes"] / said, max(0.0, (net - cost) * qty), cost * qty) or None
-        out.append({"id": i.id, "tests": [test_out(t) for t in ts], "demand_result": demand_result(i), "votes": {"yes": v["yes"], "no": v["no"], "why": v["why"]} if v else None,
+        out.append({"id": i.id, "tests": [test_out(t) for t in ts], "demand_result": demand_result(i), "people_needed": people_needed(i.demand or {}), "votes": {"yes": v["yes"], "no": v["no"], "why": v["why"]} if v else None, "votes_hidden": hidden,
                     "small_batch": small_batch(s, project_id, i) if v and v["yes"] and v["no"] else None, "spent": sum(r["spent"] for r in i.rounds), "check_worth": spare,
                     "worn_strangers": sum(w["audience"] == "strangers" for w in i.worn)})
     return out

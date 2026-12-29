@@ -5,7 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.modules.collection.application import trials
-from app.modules.collection.application.items import base_sizes, best_cost, budget, find, items_of, min_batch
+from app.modules.collection.application.items import base_sizes, best_cost, budget, find, items_of, min_batch, totals
 from app.modules.collection.infrastructure.models import NeedLinkRow
 from app.modules.finance.api import agreed_plan, solved
 from app.modules.ideas.api import listing as ideas
@@ -87,7 +87,7 @@ def why(s: Session, project_id: int, item_id: int) -> dict:
     hyps = {k: h for h in signals(s, project_id)["hypotheses"] for k in h["signal_keys"]} if sig else {}
     hyp = hyps.get(sig["key"]) if sig else None
     tie("Припущення", hyp["text"] if hyp else "")
-    tie("Потреба", sig["claim"] if sig else (mine[0].need if mine else ""), label=sig["level_label"] if sig else "", people=sig["n_respondents"] if sig else 0,
+    tie("Потреба", sig["claim"] if sig else (mine[0].need if mine else ""), label=sig["level_label"] if sig else "", level=sig["level"] if sig else 0, people=sig["n_respondents"] if sig else 0,
         quotes=[{"quote": e["quote"], "who": e["respondent"]} for e in sig["evidence"][:3]] if sig else [], against=[{"quote": e["quote"], "who": e["respondent"]} for e in sig["counter_evidence"][:2]] if sig else [])
     checks = [t for t in behavior_tests(s, project_id) if sig and t["claim"] == sig["claim"]]
     value = next((x.value for x in mine if x.value), "")
@@ -100,7 +100,8 @@ def why(s: Session, project_id: int, item_id: int) -> dict:
     tie("Тест", "; ".join(f"{t.name}: {'пройдено' if t.passed else 'не пройдено' if t.passed is False else 'ще не робили'}" for t in done))
     from app.modules.collection.application.sales import sold_of  # знімок продажів залежить від цього файла
     tie("Продаж", sold_of(s, project_id, item_id))
-    return {"id": i.id, "name": i.name, "ours": i.ours if not mine else "", "from_people": bool(mine), "chain": chain, "needs": [{"need": x.need, "strength": STRENGTH[x.strength]} for x in mine], "deeds": len(checks)}
+    cost = next((x for x in totals(s, project_id)["items"] if x["id"] == i.id), {})
+    return {"id": i.id, "name": i.name, "stake": {k: cost.get(k) for k in ("quantity", "cost", "money")}, "ours": i.ours if not mine else "", "from_people": bool(mine), "chain": chain, "needs": [{"need": x.need, "strength": STRENGTH[x.strength]} for x in mine], "deeds": len(checks)}
 
 
 def combos(s: Session, project_id: int, seed: int | None = None) -> dict:
