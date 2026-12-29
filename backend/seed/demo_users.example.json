@@ -18,6 +18,18 @@
       "name": "Глядач",
       "role": "viewer",
       "password": "задайте-свій-пароль"
+    },
+    {
+      "email": "founder2@sonar.local",
+      "name": "Друга засновниця",
+      "role": "founder",
+      "password": "задайте-свій-пароль"
+    },
+    {
+      "email": "founder3@sonar.local",
+      "name": "Третя засновниця",
+      "role": "founder",
+      "password": "задайте-свій-пароль"
     }
   ]
 }

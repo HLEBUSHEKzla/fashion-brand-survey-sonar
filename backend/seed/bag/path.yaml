@@ -1,0 +1,286 @@
+# Другий вигаданий бренд: сумки, двоє засновників. Перевіряє, що шлях не прив'язаний до одягу.
+# Помилок закладено менше, ніж у першого бренду, зате вони з іншої категорії.
+project: "Клямка"
+category: "сумки й рюкзаки"
+people: {A: owner, B: founder}
+
+steps:
+  1:
+    answers:
+      A:
+        q1.1: "Щоб сумку несли в ремонт, а не на смітник. Провал — якщо сама викидатиму залишки."
+        q1.2: "Людина носить одну річ десять років. Без нас купить третю за п'ять."
+        q1.3: "Сумки, у яких можна поміняти кожну деталь."
+        q1.4: "Для тих, хто щодня носить ноутбук і ключі."
+        q1.5: "Сумка ціла, а зламалась одна блискавка."
+        q1.6: {value: ["не клеїмо те, що можна зшити", "не ховаємо, де відшивали"]}
+        q1.7: {value: ["Ремінець: показує майстерню"]}
+        q1.8: "Сім років чиню сумки, знаю, де вони рвуться."
+        q1.p1: {value: ["відвертий і простий", "турботливий"]}
+        q1.m2: {value: 6}
+        q1.h2: {value: 2}
+      B:
+        q1.1: "Власна майстерня на шістьох. Провал — позика, яку не віддати."
+        q1.2: "Для всіх, хто втомився від сміття."
+        q1.3: "Рюкзак, який лагодиш викруткою."
+        q1.4: "Для людей із речами."
+        q1.5: "У сумці нічого не знайти."
+        q1.6: {value: ["не ховаємо, де відшивали"]}
+        q1.7: {value: ["Повсть і Ко: простота"]}
+        q1.8: "Проєктую меблі, умію рахувати вузли й кріплення."
+        q1.p1: {value: ["відвертий і простий"]}
+        q1.m2: {value: 5}
+    before:
+      - {put: /journey/sheets/sources, json: {data: [{name: "підписники бренду", audience: own, thanks: "наліпка"}, {name: "коворкінг", audience: strangers, thanks: "кава"}, {name: "майстерня з ремонту взуття", audience: strangers, thanks: "набійки"}]}}
+      - {put: /plan, plan: survey_plan.json}
+    planted: [В1.1]
+    fair: [В1.9, В1.10, В1.13]
+    stays: [В1.9]
+    fix: []
+    decide:
+      t1.1: {statement: "Місія: щоб сумку лагодили, а не викидали.\nБачення: у кожному місті є де поміняти блискавку."}
+      t1.2: {statement: "Сумки, у яких можна поміняти кожну деталь.", ground: assumption}
+      t1.3: {statement: "Відвертий і простий. Додатковий — турботливий."}
+      t1.4: {outcome: check, statement: "Сумку міняють через одну зламану деталь\nНосять дві, бо в одній нічого не знайти\nЗаплатять за ремонт замість нової"}
+      t1.5: {statement: "Не клеїмо те, що можна зшити\nНе ховаємо, де відшивали"}
+      t1.6: {statement: "40 анкет, з них 26 від незнайомих, і дві розмови."}
+
+  2:
+    answers:
+      A: {q2.1: {value: [{statement: "Найчастіше ламається блискавка", probability: 75}]}, q2.2: {value: 2400}, q2.3: {value: ["схожі: Ремінець", "не ми: Вантаж"]}, q2.s1: "Блискавка, потім шов біля ручки."}
+      B: {q2.1: {value: [{statement: "Половина носить дві сумки", probability: 50}]}, q2.2: {value: 2600}, q2.3: {value: ["схожі: Повсть і Ко"]}}
+    before:
+      - {post: /files, file: forms.csv}
+      - {post: "/files?audience=strangers", file: interviews/M01.txt}
+      - {post: "/files?audience=strangers", file: interviews/M02.txt}
+      - {post: /competitors/import, file: competitors.csv}
+      - {pipeline: true}
+      - {post: /book/people}
+      - {put: /journey/sheets/niche, json: {data: {pay: "Дев'ятеро незнайомих купили схоже за пів року.", rare: "Жоден із трьох не міняє деталі.", able: ""}}}
+      - {forecast: "ламається блискавка", json: {came_true: true, happened: "Блискавку згадують найчастіше"}}
+    planted: [В2.6, В2.10]
+    fair: [В2.2, В2.7, В2.8, В2.15, В2.19, В2.22]
+    stays: [В2.2, В2.6]
+    fix:
+      - {put: /journey/sheets/niche, json: {data: {pay: "Дев'ятеро незнайомих купили схоже за пів року.", rare: "Жоден із трьох не міняє деталі.", able: "Сім років ремонту і власні вузли кріплення."}}}
+    opinions: {t2.7: {A: [keep, "Ламається одна деталь, як ми й думали."], B: [keep, "Ремонт справді дешевший за нову."]}}
+    decide:
+      t2.1: {statement: "Блискавка й ручка ламаються раніше за тканину."}
+      t2.2: {statement: "Та, що щодня носить ноутбук і не встигає до майстра."}
+      t2.3: {statement: "Прийшли ті, хто працює поза домом. Батьків майже немає."}
+      t2.4: {statement: "Зламалося → майстер каже «дешевше нова» → купує таку саму."}
+      t2.5: {statement: "Ремінець лагодить свої, але деталей окремо не продає."}
+      t2.6: {statement: "Сумки поруч коштують 1700–2300 грн, рюкзак 3400."}
+      t2.7: {option: keep, statement: "Сумка, у якій міняєш зламане, а не всю річ.", reason: "Про зламану деталь говорять незнайомі, а конкуренти її не продають."}
+
+  3:
+    answers:
+      A: {q3.1: {value: ["Лагодити: віддала сумку за ремонт без черги"]}, q3.2: "Щотижня приносили сумки, цілі на вигляд, з однією мертвою блискавкою.", q3.3: {value: ["ремонт", "ясність"]}, q3.4: "Бо в нас міняється блискавка.", q3.5: "Перепросити й надіслати деталь того ж дня."}
+      B: {q3.1: {value: ["Лагодити", "Показувати, як зроблено"]}, q3.2: "Меблі розбирають, а сумки чомусь ні.", q3.3: {value: ["ремонт", "майстерня"]}, q3.4: "Ми пропонуємо якісні сумки для стильних людей.", q3.5: "Спитати, що зламалося."}
+    before:
+      - {put: /journey/sheets/values, json: {data: [{name: "Лагодити", action: "продаємо кожну деталь окремо", touchpoint: product}, {name: "Показувати, як зроблено", action: "", touchpoint: digital}]}}
+      - {put: /journey/sheets/voice, json: {data: {tone: "Коротко, як майстер клієнтові", yes_words: "деталь, шов, поміняти", no_words: "преміальний, вау", samples: "Зламалася? Напишіть, яка сторона."}}}
+      - {post: /book/propositions}
+    planted: [В3.1, В3.10, В3.11]
+    fair: []
+    fix:
+      - {put: /journey/sheets/values, json: {data: [{name: "Лагодити", action: "продаємо кожну деталь окремо", touchpoint: product}, {name: "Показувати, як зроблено", action: "знімаємо кожен вузол зблизька", touchpoint: digital}, {name: "Рахувати чесно", action: "пишемо, скільки коштує ремонт після першого року", touchpoint: after}]}}
+      - {put: /journey/sheets/voice, json: {data: {tone: "Коротко, як майстер клієнтові", yes_words: "деталь, шов, поміняти", no_words: "преміальний, вау", samples: "Зламалася? Напишіть, яка сторона.", crisis: "Бачимо, де тріснуло. Деталь поїде до вас завтра."}}}
+      - {put: /journey/sheets/touch, json: {data: [{touchpoint: product, rule: "Кожен вузол на гвинтах або нитці", limit: "Не клеїмо те, що можна зшити"}, {touchpoint: before, rule: "Показуємо людей на роботі й у дорозі", limit: ""}, {touchpoint: digital, rule: "Під фото — де відшито", limit: "Не ховаємо, де відшивали"}, {touchpoint: after, rule: "У пакунку запасна собачка", limit: ""}]}}
+    decide:
+      t3.1: {statement: "Ламається деталь — міняєш деталь, а сумка лишається твоєю.", ground: assumption}
+      t3.2: {statement: "Для тих, хто щодня носить із собою роботу."}
+      t3.3: {statement: "Лагодити. Показувати, як зроблено."}
+      t3.4: {statement: "Щоб сумки доживали до старості."}
+      t3.5: {statement: "Коротко, як майстер клієнтові."}
+      t3.6: {statement: "Правила для речі, фото й пакунка."}
+      t3.7: {statement: "Ремонт, ясність. Слоган: «Міняй блискавку»."}
+
+  4:
+    answers:
+      A: {q4.1: {value: [{name: "Клямка", meaning: "Деталь, яка тримає двері"}, {name: "Собачка", meaning: "Язичок блискавки"}]}}
+      B: {q4.1: {value: [{name: "Рюкзачок", meaning: "Зрозуміло, що продаємо"}, {name: "Клямка", meaning: "Клацає"}]}}
+    before:
+      - {patch: "/book/names/{name:Клямка}", json: {status: main}}
+      - {put: /journey/sheets/criteria, json: {data: [{name: "про ремонт", from: "цінність"}, {name: "легко сказати телефоном", from: "здоровий глузд"}]}}
+      - {put: "/book/names/{name:Клямка}/checks/exact", json: {result: free, classes: "18"}}
+    planted: [В4.2, В4.3, В4.6, В4.7]
+    fair: [В4.10]
+    fix:
+      - {put: "/book/names/{name:Клямка}/checks/exact", json: {result: free, classes: "18, 25, 35"}}
+      - {put: "/book/names/{name:Клямка}/checks/similar", json: {result: free, classes: "18, 25, 35"}}
+      - {put: "/book/names/{name:Клямка}/checks/domain", json: {result: free, note: "адреса вільна"}}
+      - {patch: "/book/names/{name:Рюкзачок}", json: {status: out}}
+      - {put: "/book/names/{name:Собачка}/checks/exact", json: {result: taken, classes: "18"}}
+      - {put: "/book/names/{name:Собачка}/checks/similar", json: {result: taken, classes: "18"}}
+      - {post: "/book/names/{name:Клямка}/heard", json: {who: К1, words: "двері, ремонт"}}
+      - {post: "/book/names/{name:Клямка}/heard", json: {who: К2, words: "замок"}}
+      - {post: "/book/names/{name:Клямка}/heard", json: {who: К3, words: "ремонт, бабусина хата"}}
+      - {post: "/book/names/{name:Клямка}/heard", json: {who: К4, words: "ремонт"}}
+      - {post: "/book/names/{name:Клямка}/heard", json: {who: К5, words: "майстерня"}}
+      - {put: /journey/sheets/ownership, json: {data: {owner: "товариство", leaving: "Знак лишається бренду.", shares: "60/40", input: "Перша дає верстат, другий — гроші.", pause: "Пів року без виплат."}}}
+      - {put: /journey/sheets/brief, json: {data: {mood: "Верстак зранку", colors: "латунь, повсть, крейда", type: "вузький гротеск", carriers: "металева бірка", good: "інструкція на пів сторінки", bad: "золоті вензелі"}}}
+    decide:
+      t4.1: {statement: "Про ремонт. Легко сказати телефоном."}
+      t4.2: {statement: "Лишаємо «Клямку» і «Собачку»."}
+      t4.3: {statement: "У «Клямці» чують ремонт."}
+      t4.4: {statement: "Клямка", reason: "Чують ремонт, збігів у потрібних класах немає."}
+      t4.5: {statement: "Латунь, повсть, крейда."}
+      t4.6: {statement: "Знак належить товариству."}
+
+  5:
+    answers:
+      A: {q5.1: "Сорок годин, крій і пошиття.", q5.2: {value: 9}, q5.3: {value: 120000}, q5.4: "Коли шитиму ночами другий місяць."}
+      B: {q5.1: "Двадцять годин, вузли, сайт, гроші.", q5.2: {value: 6}, q5.3: {value: 300000}, q5.4: "Коли доведеться продати машину."}
+    before:
+      - {numbers: {material: 610, work: 420, packaging: 60, defects: 5, inflation: 5, price: 2300, tax: 5, acquiring: 2, ads: 14, batch: 90, samples: 16000, shoot: 14000, trademark: 12000, fixed: 14000, own: 420000, sales: 26, payout: 0}, precision: offer}
+      - {put: /money/channels, json: {channels: [{name: "сайт", share: 80, commission: 0, delivery: 0}, {name: "ярмарки", share: 20, commission: 10, delivery: 0}]}}
+      - {put: /journey/sheets/roles, json: {data: [{area: "продукт", who: "Перша"}, {area: "гроші", who: "Другий"}, {area: "продажі", who: "Другий"}]}}
+    planted: [В5.2, В5.3, В5.8]
+    fair: [В5.12]
+    stays: [В5.2, В5.3]  # дорожче, ніж називали люди: засновники знають це і йдуть свідомо
+    fix:
+      - {numbers: {material: 560, work: 380, price: 2900}, precision: offer}
+      - {put: /journey/sheets/agreements, json: {data: {stop_limit: "залишок нижче 60 000 грн", next_batch: 50, reserve: 40, owners: 10, review: "щокварталу"}}}
+    opinions: {t5.10: {A: [go, "Вистачає на дві партії."], B: [go, "Повільний рік теж переживемо."]}}
+    decide:
+      t5.1: {statement: "Собівартість за пропозицією майстерні."}
+      t5.2: {statement: "2900 грн за рюкзак."}
+      t5.4: {statement: "Партія, зразки, зйомка, знак."}
+      t5.6: {statement: "Удвічі повільніше витримуємо."}
+      t5.7: {statement: "Річ — перша, гроші й продажі — другий."}
+      t5.8: {statement: "Зупиняємось на залишку 60 000 грн."}
+      t5.10: {option: go, statement: "Йдемо з партією 90 штук.", reason: "Повільний сценарій вище нуля."}
+
+  6:
+    answers:
+      A: {q6.1: "Старий верстак і бляшанка з гвинтами.", q6.2: {value: ["верстак: порядок"]}, q6.3: "Річ розібрана на столі. Видно кожну деталь. Збираєш сам.", q6.4: {value: ["рюкзак", "шопер"]}}
+      B: {q6.1: "Каталог меблевих кріплень.", q6.2: {value: ["креслення вузла: лінія"]}, q6.3: "Креслення, яке можна носити.", q6.4: {value: ["ремінь"]}}
+    before:
+      - {put: /journey/sheets/branches, json: {data: [{branch: "верстак", item: "рюкзак"}, {branch: "креслення", item: "шопер"}, {branch: "гвинти", item: "ремінь"}]}}
+      - {put: /journey/sheets/frame, json: {data: {makers_can: "Щільна тканина, прямий шов, люверси", min_batch: 20, timing: 4, launch_day: "+200d", launch_about: "Перед навчальним роком"}}}
+      - {image: "власне фото", captions: ["порядок на верстаку", "лінія креслення"]}
+      - {item: {name: "Рюкзак зі знімною блискавкою", role: base, about: "Для ноутбука щодня"}, card: {fit: "спинка 45 см", color: "повсть"}, numbers: {quantity: 40, colors: 1, cost: 1100, price: 2900}}
+      - {item: {name: "Шопер зі світлим нутром", role: statement, about: "Щоб бачити ключі"}, card: {fit: "38 на 40 см", color: "крейда"}, numbers: {quantity: 50, colors: 1, cost: 640, price: 1900}}
+      - {item: {name: "Ремінь за зростом", role: extra, about: "Щоб сумка не била по стегну"}, card: {color: "латунь"}, numbers: {quantity: 30, colors: 1, cost: 150, price: 500}}
+    planted: [В6.9]
+    fair: []
+    fix:
+      - {need: {item: "Рюкзак зі знімною блискавкою", match: "одна деталь", strength: 9, value: "Лагодити"}}
+      - {need: {item: "Шопер зі світлим нутром", match: "не знайти", strength: 9, value: "Показувати, як зроблено"}}
+    decide:
+      t6.1: {statement: "Розібрана річ. Видно кожну деталь, і її можна поміняти."}
+      t6.2: {statement: "Верстак, креслення, гвинти."}
+      t6.3: {statement: "Порядок і лінія."}
+      t6.4: {statement: "Рюкзак основа, шопер помітний, ремінь додають."}
+      t6.5: {statement: "Рюкзак і шопер відповідають болю, ремінь теж."}
+      t6.7: {statement: "Вкладаємось."}
+
+  7:
+    answers:
+      A: {q7.1: {value: ["Рюкзак: блискавка на гвинтах"]}}
+      B: {q7.1: {value: ["Ремінь: три довжини"]}}
+    before:
+      - {card: "Рюкзак зі знімною блискавкою", card_fields: {material: "канвас 500 г/м²", material_from: seller, mockup: cheap}, numbers: {sizes: {"один": 40}}}
+      - {card: "Шопер зі світлим нутром", card_fields: {material: "бавовна з підкладкою", material_from: label}, numbers: {sizes: {"один": 50}}}
+      - {card: "Ремінь за зростом", card_fields: {material: "стропа", material_from: test, fit: "три довжини"}, numbers: {sizes: {"короткий": 10, "середній": 10, "довгий": 10}}}
+      - {test: "Рюкзак зі знімною блискавкою", name: "міцність шва", must: true}
+      - {put: /journey/sheets/makers, json: {data: [{name: "Швейна дільниця", min_batch: 20, price: 420, weeks: 4, capacity: 150, material_ok: true}, {name: "Галантерейний цех", min_batch: 40, price: 390, weeks: 6, capacity: 400, material_ok: false}]}}
+    planted: [В7.3, В7.8]
+    fair: [В7.11]
+    fix:
+      - {card: "Рюкзак зі знімною блискавкою", card_fields: {material_from: test}, numbers: {}}
+      - {set_threshold: "Рюкзак зі знімною блискавкою", name: "міцність шва", text: "тримає 15 кг"}
+      - {test: "Шопер зі світлим нутром", name: "міцність ручок", must: true, threshold: "тримає 12 кг"}
+      - {test: "Ремінь за зростом", name: "сповзає з плеча", must: false, threshold: "ні разу за день"}
+    decide:
+      t7.1: {statement: "Три картки готові."}
+      t7.2: {statement: "Канвас перевірили на клаптику."}
+      t7.3: {statement: "40, 50 і 30 штук."}
+      t7.4: {statement: "Ціни 500, 1900 і 2900 грн."}
+      t7.5: {statement: "Сума в межах партії."}
+      t7.6: {statement: "Скільки тримає шов, записано до зразка."}
+
+  8:
+    answers:
+      A: {q8.1: {votes: {"Рюкзак зі знімною блискавкою": ["yes", "Носила місяць"], "Шопер зі світлим нутром": ["yes", "Ключі видно"], "Ремінь за зростом": ["yes", "Дрібниця, а питають"]}}}
+      B: {q8.1: {votes: {"Рюкзак зі знімною блискавкою": ["yes", "Вузол тримає"], "Шопер зі світлим нутром": ["yes", "Простий"], "Ремінь за зростом": ["yes", "Дешево перевірити"]}}}
+    before:
+      - {result: "Рюкзак зі знімною блискавкою", name: "міцність шва", json: {result: "тріснув на 9 кг", passed: false}}
+      - {result: "Шопер зі світлим нутром", name: "міцність ручок", json: {result: "тримає 14 кг", passed: true}}
+      - {result: "Ремінь за зростом", name: "сповзає з плеча", json: {result: "не сповзав", passed: true}}
+      - {worn: "Рюкзак зі знімною блискавкою", json: {who: "кур'єр", audience: strangers, days: 14}}
+      - {worn: "Шопер зі світлим нутром", json: {who: "вчителька", audience: strangers, days: 6}}
+      - {worn: "Ремінь за зростом", json: {who: "студент", audience: strangers, days: 5}}
+      - {demand: "Рюкзак зі знімною блискавкою", json: {how: real, seen: 150, likes: 70, orders: 14}}
+    planted: [В8.1]
+    fair: [В8.5, В8.12]
+    fix:
+      - {post: "/collection/items/{item:Рюкзак зі знімною блискавкою}/rounds", json: {what: "подвоїли шов", spent: 1800}}
+      - {result: "Рюкзак зі знімною блискавкою", name: "міцність шва", json: {result: "тримає 17 кг", passed: true}}
+      - {verdict: "Рюкзак зі знімною блискавкою", json: {verdict: batch, reason: "Чотирнадцять замовлень"}}
+      - {verdict: "Шопер зі світлим нутром", json: {verdict: batch, reason: "Ручки витримали"}}
+      - {verdict: "Ремінь за зростом", json: {verdict: batch, reason: "Недорого перевірити"}}
+    opinions: {t8.5: {A: [order, "Шов тримає."], B: [order, "Замовлення є."]}}
+    decide:
+      t8.1: {statement: "Усі три йдуть у партію."}
+      t8.2: {statement: "Собівартість не змінилася."}
+      t8.3: {statement: "150 штук на місяць."}
+      t8.4: {statement: "Половина партії повертає вкладене."}
+      t8.5: {option: order, statement: "Замовляємо 120 речей.", reason: "Обов'язкові перевірки пройдено."}
+
+  9:
+    answers:
+      A: {q9.1: "Викрутку завдовжки з палець.", q9.2: {value: ["запасна собачка", "світле нутро"]}}
+      B: {q9.1: "Креслення вузла.", q9.2: {value: ["як міняється ремінь"]}}
+    before:
+      - {put: /journey/sheets/shots, json: {data: [{shot: "Розібраний рюкзак", idea: "Видно кожну деталь", place: "верстак"}]}}
+      - {put: /journey/sheets/features, json: {data: [{feature: "канвас вигорає на сонці", told: "картка товару"}]}}
+      - {put: /journey/sheets/launch, json: {data: {ads: false, batch: true, launch_day: "+200d"}}}
+    planted: [В9.1]
+    fair: []
+    fix:
+      - {put: /journey/sheets/answers, doubts: "Показано на людях різного зросту, поруч ноутбук і ключі для масштабу."}
+      - {put: /journey/sheets/weak_rule, json: {data: {share: 35, words: "менше ніж 35% за сезон"}}}
+    decide:
+      t9.1: {statement: "Знімаємо на верстаку."}
+      t9.2: {statement: "Розміри поруч із ноутбуком."}
+      t9.3: {statement: "Повернення 14 днів, деталі надсилаємо безплатно перший рік."}
+      t9.5: {statement: "Сайт і ярмарки."}
+      t9.6: {statement: "Відповідає другий засновник того ж дня."}
+      t9.7: {statement: "Починаємо з розібраного рюкзака."}
+
+  10:
+    answers:
+      A: {q10.1: "Шопер пішов повільніше.", q10.2: "Ремінь."}
+      B: {q10.1: "Рюкзак розібрали за шість тижнів.", q10.2: "Жодної."}
+    before:
+      - {post: /collection/sales, file: sales.csv, form: {day: "2027-10-01", season_weeks: 16, buyers: 55, repeat: 9, asked_for: "Чи буде менший рюкзак?"}}
+      - {after: "Шопер зі світлим нутром", value: keep}
+    planted: [В10.1, В10.7]
+    fair: [В10.4]
+    stays: [В10.1]
+    fix:
+      - {after: "Рюкзак зі знімною блискавкою", value: keep}
+      - {after: "Шопер зі світлим нутром", value: rework}
+      - {after: "Ремінь за зростом", value: rework}
+    decide:
+      t10.1: {statement: "Беруть те, що лагодиться."}
+      t10.3: {statement: "Рюкзак дошиваємо."}
+      t10.4: {statement: "Шопер переробляємо, ремінь міряємо ще."}
+      t10.5: {statement: "Переоцінили шопер."}
+      t10.6: {statement: "Пишемо, коли буде менший рюкзак."}
+
+  11:
+    answers:
+      A: {q11.1: "Менший рюкзак.", q11.2: "Замовляти бірки в останній тиждень."}
+      B: {q11.1: "Чохол для ноутбука.", q11.2: "Рахувати доставку на око."}
+    before:
+      - {put: /journey/sheets/market, json: {data: {what: "дитячі рюкзаки", people: 0}}}
+    planted: [В11.3]
+    fair: []
+    fix:
+      - {put: /journey/sheets/market, json: {data: {what: "дитячі рюкзаки", people: 14, rules: "вимоги до дитячих товарів"}}}
+    decide:
+      t11.1: {statement: "Рюкзак лишаємо, шопер переробляємо."}
+      t11.2: {statement: "Куди покласти воду — ще не закрито."}
