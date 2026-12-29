@@ -15,14 +15,15 @@ import { Field } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
+import { ROLE_LABELS } from '@/lib/roles'
 import { BudgetCard } from '../pipeline/BudgetCard'
 
 const ROLES = [
   { value: 'viewer', label: 'Глядач — лише перегляд' },
-  { value: 'analyst', label: 'Аналітик — запуск і правки' },
+  { value: 'founder', label: 'Засновник — запитання й зустрічі' },
+  { value: 'analyst', label: 'Ведучий — ще й дані та розбір' },
   { value: 'owner', label: 'Власник — учасники й видалення' },
 ]
-const ROLE_SHORT: Record<string, string> = { viewer: 'глядач', analyst: 'аналітик', owner: 'власник' }
 
 export function SettingsPage() {
   const { id, project } = useProject()
@@ -194,7 +195,7 @@ function Members({ projectId, isOwner }: { projectId: string; isOwner: boolean }
     }
   }
   return (
-    <Section title="Учасники й ролі" description="Глядач лише переглядає; аналітик запускає конвеєр, править дані й ухвалює рішення; власник керує учасниками й може видалити проєкт. Останнього власника прибрати не можна." id="members-h">
+    <Section title="Учасники й ролі" description="Засновник відповідає на запитання кроків і вирішує на зустрічах. Ведучий бачить ще й режим дослідника: дані, розбір, методики. Власник додає людей і може видалити проєкт. Глядач лише читає. Останнього власника прибрати не можна." id="members-h">
       <InlineError message={err} />
       <DataState loading={m.loading} error={m.error} empty={items.length === 0} onRetry={m.reload} emptyTitle="Учасників не знайдено">
         <Table caption="Учасники проєкту">
@@ -222,7 +223,7 @@ function Members({ projectId, isOwner }: { projectId: string; isOwner: boolean }
                     {isOwner ? (
                       <Select value={str(x, 'role') ?? ''} onValueChange={(v) => changeRole(uid, v)} options={ROLES} ariaLabel={`Роль для ${str(x, 'email')}`} />
                     ) : (
-                      ROLE_SHORT[str(x, 'role') ?? ''] ?? str(x, 'role')
+                      ROLE_LABELS[str(x, 'role') ?? ''] ?? str(x, 'role')
                     )}
                   </TD>
                   <TD className="text-right">
@@ -259,7 +260,7 @@ function Members({ projectId, isOwner }: { projectId: string; isOwner: boolean }
 function AddMember({ projectId, onAdded }: { projectId: string; onAdded: () => void }) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
-  const [role, setRole] = useState('analyst')
+  const [role, setRole] = useState('founder')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string>()
   const [msg, setMsg] = useState<string>()

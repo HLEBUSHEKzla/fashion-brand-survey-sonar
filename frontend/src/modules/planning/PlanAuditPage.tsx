@@ -155,7 +155,7 @@ export function PlanAuditPage() {
             )}
           </Section>
           {hypotheses.length > 0 && (
-            <Section title="Гіпотези команди" description="Аналітик розбирає дані «наосліп», не бачачи гіпотез; порівняння з ними — на екрані «Сигнали»." id="plan-hyp-h">
+            <Section title="Гіпотези команди" description="Модель розбирає дані «наосліп», не бачачи гіпотез; порівняння з ними — на екрані «Сигнали»." id="plan-hyp-h">
               <ul className="space-y-1.5">
                 {hypotheses.map((h, i) => (
                   <li key={i} className="flex gap-3">

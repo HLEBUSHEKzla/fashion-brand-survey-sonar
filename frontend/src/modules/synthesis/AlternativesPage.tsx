@@ -191,7 +191,7 @@ export function AlternativesPage() {
                   submitLabel="Записати вибір"
                 />
               ) : waiting ? (
-                <p className="text-sm text-muted-foreground">Рішення може ухвалити аналітик або власник проєкту.</p>
+                <p className="text-sm text-muted-foreground">Рішення може ухвалити ведучий або власник проєкту.</p>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   Конвеєр зараз не чекає вибору альтернативи. Записати вибір можна, коли він зупиниться на цій точці рішення (екран «Огляд»); щоб переглянути вибір, перезапусти етап «Альтернативи».

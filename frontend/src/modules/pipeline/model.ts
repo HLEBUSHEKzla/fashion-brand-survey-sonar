@@ -279,8 +279,8 @@ export function describeResult(result: unknown): string | undefined {
     } else if (typeof v === 'object' && !Array.isArray(v)) {
       const inner = Object.entries(v as Loose)
         .filter(([, x]) => typeof x === 'number' || typeof x === 'string')
-        .map(([ik, x]) => `${SOURCE_LABELS[ik] ?? ik} ${x}`)
-      if (inner.length) parts.push(inner.join(', '))
+        .map(([ik, x]) => `${SOURCE_LABELS[ik] ?? RESULT_LABELS[ik] ?? ik} ${x}`)
+      if (inner.length) parts.push(`${k === 'widened' ? 'другий прохід: ' : ''}${inner.join(', ')}`)
     } else if (Array.isArray(v)) {
       parts.push(`${RESULT_LABELS[k] ?? k}: ${v.length}`)
     }

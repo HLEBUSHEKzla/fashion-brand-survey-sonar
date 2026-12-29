@@ -369,7 +369,7 @@ function GateBanner({ projectId, gate, title, question, options, canEdit, onDone
         {canEdit ? (
           <DecisionForm projectId={projectId} gate={gate} options={opts} onDone={onDone} />
         ) : (
-          <p className="text-sm text-muted-foreground">Рішення може ухвалити аналітик або власник проєкту.</p>
+          <p className="text-sm text-muted-foreground">Рішення може ухвалити ведучий або власник проєкту.</p>
         )}
       </CardContent>
     </Card>
