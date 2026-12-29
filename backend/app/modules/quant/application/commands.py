@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import JSON, DateTime, Integer, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from app.modules.projects.api import get_context
 from app.modules.analysis.api import insights
 from app.modules.llm.api import ModelRole, get_gateway
 from app.modules.methods.api import (
@@ -82,7 +83,7 @@ def build_questionnaire(s: Session, project_id: int, run_id: int | None = None) 
     alts = [{"key": a["key"], "title": a["title"], "to_validate": a["to_validate"]} for a in alternatives(s, project_id)]
     methods = [{"id": m.method_id, "name": m.name, "purpose": m.purpose}
                for m in map(get_method, ("kano", "maxdiff_counts", "van_westendorp", "opportunity_odi"))]
-    system, version = load_prompt("quant", "questionnaire")
+    system, version = load_prompt("quant", "questionnaire", goods=get_context(s, project_id).goods)
     user = (f"<methods>\n{json.dumps(methods, ensure_ascii=False)}\n</methods>\n"
             f"<signals>\n{json.dumps(sigs, ensure_ascii=False, indent=1)}\n</signals>\n"
             f"<alternatives>\n{json.dumps(alts, ensure_ascii=False, indent=1)}\n</alternatives>\n"

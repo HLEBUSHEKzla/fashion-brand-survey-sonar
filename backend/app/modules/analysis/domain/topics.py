@@ -14,7 +14,7 @@ _STOP = set("""
 але або було буде бути вже все від для його їх як яка які який коли так також тоді тому треба цей ця це ці
 що щоб чи щось там тут ось просто дуже більш менш може можна мені мене мій моя моє мої наш нас вони вона він
 ми ви ти себе свій своя свої тобто ніби навіть ще лише тільки зараз завжди ніколи інколи коли-небудь
-колготки колготи колготок колготах білизна білизни бренд бренду бренди річ річі раз рази
+бренд бренду бренди річ річі раз рази
 """.split())
 
 
@@ -30,14 +30,21 @@ def _lemma(word: str) -> str:
     return _morph().parse(word)[0].normal_form
 
 
-def lemmatize(text: str) -> str:
-    words = [_lemma(w.lower()) for w in _TOKEN.findall(text)]
-    return " ".join(w for w in words if w not in _STOP)
+def lemmatize(text: str, skip: frozenset[str] = frozenset()) -> str:
+    words = [(w.lower(), _lemma(w.lower())) for w in _TOKEN.findall(text)]
+    return " ".join(lemma for w, lemma in words if not {w, lemma} & (_STOP | skip))
 
 
-def nmf_topics(texts: list[str], k: int, top_words: int = 8, seed: int = 0) -> tuple[list[list[str]], list[int]]:
+def goods_words(goods: str) -> frozenset[str]:
+    """Назва самого товару є в кожній відповіді й тем не розрізняє."""
+    low = [w.lower() for w in _TOKEN.findall(goods)]
+    return frozenset([*low, *(_lemma(w) for w in low)])
+
+
+def nmf_topics(texts: list[str], k: int, top_words: int = 8, seed: int = 0, goods: str = "") -> tuple[list[list[str]], list[int]]:
     """Повертає слова кожної теми і домінантну тему для кожного тексту."""
-    docs = [lemmatize(t) for t in texts]
+    skip = goods_words(goods)
+    docs = [lemmatize(t, skip) for t in texts]
     vec = TfidfVectorizer(min_df=2, max_df=0.6, ngram_range=(1, 2), sublinear_tf=True)
     X = vec.fit_transform(docs)
     k = max(2, min(k, X.shape[0] - 1, X.shape[1] - 1))

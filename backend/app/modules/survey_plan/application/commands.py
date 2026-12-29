@@ -81,7 +81,7 @@ def run_audit(s: Session, project_id: int, run_id: int | None = None) -> int:
         raise ValueError("План опитування ще не завантажено")
     findings: list[Finding] = structural_findings(plan)
 
-    system, version = load_prompt("survey_plan", "auditor")
+    system, version = load_prompt("survey_plan", "auditor", goods=get_context(s, project_id).goods)
     questions = [{k: q.get(k) for k in ("id", "text", "type", "options", "scale", "unit", "block") if q.get(k)} for q in plan.get("questions", [])]
 
     def check(start: int) -> list[WordingIssue]:

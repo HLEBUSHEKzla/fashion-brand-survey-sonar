@@ -9,8 +9,16 @@ from pathlib import Path
 MODULES_DIR = Path(__file__).resolve().parents[1] / "modules"
 
 
+def load_prompt(module: str, name: str, **fill: str) -> tuple[str, str]:
+    """fill підставляє в шаблон те, що залежить від проєкту: наприклад {goods} — що саме робить бренд."""
+    text, version = _read(module, name)
+    for key, value in fill.items():
+        text = text.replace(f"{{{key}}}", value)
+    return text, version
+
+
 @lru_cache
-def load_prompt(module: str, name: str) -> tuple[str, str]:
+def _read(module: str, name: str) -> tuple[str, str]:
     folder = MODULES_DIR / module / "prompts"
     versions = []
     for p in folder.glob(f"{name}.v*.md"):

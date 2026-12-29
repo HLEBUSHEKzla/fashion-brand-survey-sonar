@@ -8,7 +8,7 @@ branch_labels = None
 depends_on = None
 
 NEW_TABLES = ["journey_answers", "journey_meetings", "journey_decisions", "journey_hints", "journey_findings", "journey_checks", "journey_sheets",
-              "forecasts", "behavior_tests", "imports"]
+              "forecasts", "behavior_tests", "imports", "external_evidence"]
 NEW_COLUMNS = [
     ("projects", sa.Column("category", sa.String(120), server_default="")),
     ("projects", sa.Column("platform", sa.Text(), server_default="")),
@@ -16,6 +16,7 @@ NEW_COLUMNS = [
     ("respondents", sa.Column("seconds", sa.Float(), nullable=True)),
     ("respondents", sa.Column("versions", sa.JSON(), nullable=True)),
     ("signals", sa.Column("claim_kind", sa.String(12), server_default="")),
+    ("competitors", sa.Column("facts", sa.JSON(), nullable=True)),
     ("signals", sa.Column("kind_by", sa.String(12), server_default="")),
 ]
 # Старі позначки «поведінковий тест пройдено» не мали порога, тому переходять як «даних замало»

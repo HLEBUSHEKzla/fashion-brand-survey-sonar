@@ -70,7 +70,7 @@ def assess(s: Session, project_id: int, idea_id: int) -> dict:
              for c in competitors(s, project_id)]
     # тема могла не дорости до сигналу, а хтось один уже робить таку річ сам, тому потрібні й самі відповіді
     corpus, by_code = corpus_context(s, project_id)
-    system, _ = load_prompt("ideas", "assessor")
+    system, _ = load_prompt("ideas", "assessor", goods=get_context(s, project_id).goods)
     user = (f"<brand_dna>\n{ctx.brand_dna[:4000]}\n</brand_dna>\n"
             f"<signals>\n{json.dumps(sigs, ensure_ascii=False, indent=1)}\n</signals>\n"
             f"<competitors>\n{json.dumps(comps, ensure_ascii=False)}\n</competitors>\n"

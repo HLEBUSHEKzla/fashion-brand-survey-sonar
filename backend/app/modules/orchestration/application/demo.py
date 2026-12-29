@@ -27,7 +27,7 @@ def load_demo(s: Session, project_id: int) -> dict:
         raise FileNotFoundError("Папку demo_data не знайдено")
     brand = (DEMO_DIR / "brand_dna.md").read_text(encoding="utf-8")
     goals = (DEMO_DIR / "research_goals.md").read_text(encoding="utf-8")
-    set_brand(s, project_id, brand, goals)
+    set_brand(s, project_id, brand, goals, "колготки й білизна")
     plan = json.loads((DEMO_DIR / "survey_plan.json").read_text(encoding="utf-8"))
     save_plan(s, project_id, plan)
     qidx = question_index(plan)

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import JSON, DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from app.modules.projects.api import get_context
 from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import ModelRole, documents_block, get_gateway
 from app.modules.methods.api import faithfulness, is_verbatim
@@ -73,7 +74,7 @@ def ask(s: Session, project_id: int, user_id: int, question: str) -> dict:
                                                           ChatMessageRow.user_id == user_id)
                              .order_by(ChatMessageRow.id.desc()).limit(HISTORY_TURNS)))[::-1]
     hist = "".join(f"<turn>\nПитання: {h.question}\nВідповідь: {h.answer}\n</turn>\n" for h in history)
-    system, _ = load_prompt("search", "chat")
+    system, _ = load_prompt("search", "chat", goods=get_context(s, project_id).goods)
     user = (f"<history>\n{hist}</history>\n" if hist else "") + f"<question>\n{question}\n</question>"
     res = get_gateway().run(task="search.chat", system=system, user=user, schema=AnswerOut, effort="low",
                             max_tokens=8000, cached_context=corpus, project_id=project_id)

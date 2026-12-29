@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.modules.projects.api import get_context
 from app.modules.analysis.domain.chance import discovery_curve, overlap_threshold
 from app.modules.analysis.domain.topics import nmf_topics
 from app.modules.analysis.infrastructure.models import SaturationRow, ThemeRow, TopicModelRow
@@ -57,7 +58,7 @@ def build_themes(s: Session, project_id: int, run_id: int | None = None) -> int:
                       "respondents": len(resp_for[c["id"]]), "respondents_against": len(resp_against[c["id"]]),
                       "quotes": quotes[c["id"]], "counter": counters[c["id"]][:4]})
     codes.sort(key=lambda c: -c["respondents"])
-    system, _ = load_prompt("analysis", "themes")
+    system, _ = load_prompt("analysis", "themes", goods=get_context(s, project_id).goods)
     user = (f"<coded_data>\n{json.dumps(codes, ensure_ascii=False, indent=1)}\n</coded_data>\n"
             "Збери з цих кодів 7–14 тем і поверни їх за схемою.")
     res = get_gateway().run(task="analysis.themes", system=system, user=user, schema=ThemesOut, effort="medium",
@@ -85,7 +86,7 @@ def cross_check(s: Session, project_id: int) -> None:
     if len(frags) < 10:
         return
     themes = list(s.query(ThemeRow).filter(ThemeRow.project_id == project_id))
-    words, dominant = nmf_topics([f["text"] for f in frags], k=max(len(themes), 4))
+    words, dominant = nmf_topics([f["text"] for f in frags], k=max(len(themes), 4), goods=get_context(s, project_id).category)
     topic_of = {f["id"]: t for f, t in zip(frags, dominant)}
     frag_by_code = defaultdict(set)
     for a in assignments(s, project_id):

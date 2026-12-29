@@ -10,6 +10,7 @@ from app.modules.coding.api import assignments
 from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import documents_block, get_gateway
 from app.modules.methods.api import Ladder, is_verbatim, value_maps
+from app.shared.events import answer
 from app.shared.prompts import load_prompt
 
 
@@ -157,3 +158,19 @@ def _matrix(s: Session, project_id: int, segments: list[dict]) -> dict:
     return {"themes": [{"key": t.key, "name": t.name} for t in themes],
             "rows": [{"respondent": r, "segment": segment_of.get(r), "cells": {k: len(v) for k, v in sorted(c.items())}}
                      for r, c in sorted(cells.items())]}
+
+
+def _facts(s: Session, payload: dict) -> dict:
+    row = s.scalar(select(InsightsRow).where(InsightsRow.project_id == payload["project_id"]))
+    return {"say_do_gaps": len(row.data.get("say_do_gaps", [])) if row else 0}
+
+
+def _texts(s: Session, payload: dict) -> dict:
+    """Де людина каже одне, а робить інше: дві цитати поруч."""
+    row = s.scalar(select(InsightsRow).where(InsightsRow.project_id == payload["project_id"]))
+    gaps = row.data.get("say_do_gaps", []) if row and payload["step"] == 2 else []
+    return {"texts": [{"title": f"Слова і вчинки ({g['respondent']})", "text": f"Каже: «{g['says']}»\nРобить: «{g['does']}»"} for g in gaps[:5]]}
+
+
+answer("JourneyFacts", _facts)
+answer("JourneyTexts", _texts)

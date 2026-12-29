@@ -17,7 +17,7 @@ from app.modules.orchestration.application import commands as _orchestration  # 
 from app.modules.prioritization.infrastructure import models as _prioritization  # noqa: F401
 from app.modules.projects.infrastructure import models as _projects  # noqa: F401
 from app.modules.quant.application import commands as _quant  # noqa: F401
-from app.modules.research.application import commands as _research  # noqa: F401
+from app.modules.research.application import commands as _research, literature as _literature  # noqa: F401
 from app.modules.search.application import commands as _search  # noqa: F401
 from app.modules.strategy.infrastructure import models as _strategy  # noqa: F401
 from app.modules.survey_plan.infrastructure import models as _survey_plan  # noqa: F401

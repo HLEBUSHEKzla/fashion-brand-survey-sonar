@@ -98,5 +98,23 @@ def kinds(messages, system):
     return {"items": [{"key": c["key"], "kind": "future" if FUTURE.search(c["claim"]) else "cause" if CAUSE.search(c["claim"]) else "experience"} for c in found]}
 
 
-HANDLERS = {"prioritization.kinds": kinds, "journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
+TOPICS = [(r"ціна|ціну|грн|плат", "willingness to pay price consumer goods"), (r"купл|купит|замовл", "purchase intention new product sales"),
+          (r"сповза|розмір|посадк|муля", "clothing fit comfort satisfaction"), (r"реклам|сексуал", "sexualized advertising brand attitude")]
+
+
+def queries(messages, system):
+    out = []
+    for d in _docs(messages):
+        topic = next((t for w, t in TOPICS if re.search(w, d["text"], re.I)), "clothing purchase decision")
+        out.append({"id": d["id"], "topic": "поведінка покупців", "support": topic, "refute": f"{topic} overestimated"})
+    return {"items": out}
+
+
+def literature(messages, system):
+    """Обидві офлайн-праці показують, що слова про покупку перебільшують справжню."""
+    return {"items": [{"id": d["id"], "stance": "contradicts", "finding": "Те, що люди кажуть про майбутню купівлю, перебільшує справжню", "quote": _first(d["text"].split("\n", 1)[1]),
+                       "measured": "deeds", "similar": "medium", "why_similar": "інші речі, але той самий вид рішення"} for d in _docs(messages)]}
+
+
+HANDLERS = {"research.queries": queries, "research.compare": literature, "prioritization.kinds": kinds, "journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
             "journey.objections": objections, "journey.materials": materials}

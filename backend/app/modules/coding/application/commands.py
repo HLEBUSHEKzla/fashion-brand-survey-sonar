@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.modules.projects.api import get_context
 from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import ModelRole, documents_block, get_gateway
 from app.modules.methods.api import cohen_kappa, is_verbatim, krippendorff_alpha_nominal, landis_koch_band, needs_recode
@@ -93,7 +94,7 @@ def build_codebook(s: Session, project_id: int, run_id: int | None = None) -> Co
             break
         sample.append(f)
         size += len(f["text"])
-    system, version = load_prompt("coding", "codebook")
+    system, version = load_prompt("coding", "codebook", goods=get_context(s, project_id).goods)
     user = (documents_block(corpus_documents(sample))
             + "\nСклади кодбук на 12–22 коди за цими фрагментами і поверни його за схемою.")
     res = get_gateway().run(task="coding.codebook", system=system, user=user, schema=CodebookOut,
@@ -139,9 +140,9 @@ def codebook_xml(cb: CodebookRow) -> str:
 
 # ---------- кодування ----------
 
-def _code_batch(project_id: int, run_id: int | None, cb_xml: str, valid: set[str], batch: list[dict],
+def _code_batch(goods: str, project_id: int, run_id: int | None, cb_xml: str, valid: set[str], batch: list[dict],
                 role: ModelRole = ModelRole.MAIN, task: str = "coding.code") -> CodingOut:
-    system, _ = load_prompt("coding", "coder")
+    system, _ = load_prompt("coding", "coder", goods=goods)
     user = documents_block(corpus_documents(batch)) + "\nЗакодуй кожен фрагмент за кодбуком і поверни результат за схемою."
     res = get_gateway().run(task=task, system=system, user=user, schema=CodingOut, role=role, effort="low",
                             max_tokens=16000, cached_context=cb_xml, project_id=project_id, run_id=run_id)
@@ -172,9 +173,10 @@ def code_all(s: Session, project_id: int, run_id: int | None = None, workers: in
     by_code = {f["code"]: f for f in frags}
     valid = {c["id"] for c in cb.codes}
     cb_xml = codebook_xml(cb)
+    goods = get_context(s, project_id).goods
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(lambda b: _code_batch(project_id, run_id, cb_xml, valid, b), _batches(frags)))
+        results = list(pool.map(lambda b: _code_batch(goods, project_id, run_id, cb_xml, valid, b), _batches(frags)))
 
     # ручні кодування людини переживають повторний прогін моделі
     s.execute(delete(CodeAssignmentRow).where(CodeAssignmentRow.project_id == project_id, CodeAssignmentRow.coder != "human"))
@@ -224,8 +226,9 @@ def reliability(s: Session, project_id: int, run_id: int | None = None, workers:
     by_code = {f["code"]: f for f in frags}
     valid = {c["id"] for c in cb.codes}
     cb_xml = codebook_xml(cb)
+    goods = get_context(s, project_id).goods
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        outs = list(pool.map(lambda b: _code_batch(project_id, run_id, cb_xml, valid, b, role=ModelRole.SKEPTIC,
+        outs = list(pool.map(lambda b: _code_batch(goods, project_id, run_id, cb_xml, valid, b, role=ModelRole.SKEPTIC,
                                                    task="coding.reliability"), _batches(frags)))
     second: dict[str, set[tuple[str, str]]] = defaultdict(set)
     quotes: dict[tuple[str, str, str], str] = {}

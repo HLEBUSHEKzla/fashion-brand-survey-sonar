@@ -40,14 +40,14 @@ class AnswersOut(BaseModel):
     answers: list[VerificationQA]
 
 
-def _call(project_id, run_id, task, prompt, user, schema, max_tokens=6000):
-    system, version = load_prompt("strategy", prompt)
+def _call(project_id, run_id, task, prompt, user, schema, max_tokens=6000, goods=""):
+    system, version = load_prompt("strategy", prompt, goods=goods)
     res = get_gateway().run(task=task, system=system, user=user, schema=schema, role=ModelRole.SKEPTIC, effort="low",
                             max_tokens=max_tokens, project_id=project_id, run_id=run_id)
     return res.parsed, version
 
 
-def _skeptic_one(project_id: int, run_id: int | None, sig: dict, questions: list[str]) -> tuple[int, dict]:
+def _skeptic_one(project_id: int, run_id: int | None, sig: dict, questions: list[str], goods: str) -> tuple[int, dict]:
     evidence = {"evidence": [{"id": e["fragment"], "respondent": e["respondent"], "quote": e["quote"],
                               **({"warning": e["weak"]} if e.get("weak") else {})} for e in sig["evidence"][:20]],
                 "counter_evidence": [{"id": e["fragment"], "respondent": e["respondent"], "quote": e["quote"]}
@@ -62,7 +62,7 @@ def _skeptic_one(project_id: int, run_id: int | None, sig: dict, questions: list
                "share_in_sample": sig["share"], **evidence, "independent_answers": qa}
     out, version = _call(project_id, run_id, "strategy.skeptic", "skeptic",
                          f"<claim_with_evidence>\n{json.dumps(payload, ensure_ascii=False, indent=1)}\n</claim_with_evidence>\n"
-                         "Зваж незалежні відповіді й докази та винеси вердикт за схемою.", SkepticOut, 8000)
+                         "Зваж незалежні відповіді й докази та винеси вердикт за схемою.", SkepticOut, 8000, goods)
     d = out.model_dump()
     d["verification"] = qa
     if d["verdict"] not in ("holds", "weakens", "fails"):
@@ -82,9 +82,10 @@ def run_skeptic(s: Session, project_id: int, run_id: int | None = None) -> int:
     asked, _ = _call(project_id, run_id, "strategy.skeptic_questions", "skeptic_questions",
                      f"<claims>\n{claims}\n</claims>\nСклади перевірочні питання до кожного висновку.", QuestionsOut)
     questions = {i.key: i.questions[:5] for i in asked.items}
+    goods = get_context(s, project_id).goods
     default = ["Скільки різних людей кажуть про це і чи є ті, хто каже протилежне?"]
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda sg: _skeptic_one(project_id, run_id, sg, questions.get(sg["key"]) or default), sigs))
+        results = list(pool.map(lambda sg: _skeptic_one(project_id, run_id, sg, questions.get(sg["key"]) or default, goods), sigs))
     for sid, verdict in results:
         apply_skeptic(s, sid, verdict)
     return len(results)
@@ -121,7 +122,7 @@ def build_alternatives(s: Session, project_id: int, run_id: int | None = None, c
     sigs = signal_rows(s, project_id)
     data = [{"key": x.key, "claim": x.claim, "level": x.level_label, "respondents": x.n_respondents,
              "skeptic": (x.skeptic or {}).get("verdict"), "brand_fit": (x.extra or {}).get("brand_fit"), "quotes": [e["quote"] for e in x.evidence[:2]]} for x in sigs]
-    system, _ = load_prompt("strategy", "strategist")
+    system, _ = load_prompt("strategy", "strategist", goods=get_context(s, project_id).goods)
     user = (f"<brand_dna>\n{ctx.brand_dna}\n</brand_dna>\n"
             f"<signals>\n{json.dumps(data, ensure_ascii=False, indent=1)}\n</signals>\n"
             + (f"<closed_answers>\n{digest}\n</closed_answers>\n" if (digest := closed_digest(s, project_id)) else "")
@@ -132,7 +133,7 @@ def build_alternatives(s: Session, project_id: int, run_id: int | None = None, c
     alts = res.parsed.alternatives[:3]
 
     # контраргументи від скептика на іншій моделі
-    sk_system, _ = load_prompt("strategy", "skeptic")
+    sk_system, _ = load_prompt("strategy", "skeptic", goods=get_context(s, project_id).goods)
     sk_user = (f"<alternatives>\n{json.dumps([a.model_dump() for a in alts], ensure_ascii=False, indent=1)}\n</alternatives>\n"
                f"<signals>\n{json.dumps(data, ensure_ascii=False)}\n</signals>\n"
                "Для кожної альтернативи наведи 2–4 найсильніші контраргументи, що спираються на сигнали або на їхню відсутність.")

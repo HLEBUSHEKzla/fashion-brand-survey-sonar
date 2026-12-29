@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import JSON, DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from app.modules.projects.api import get_context
 from app.modules.llm.api import get_gateway
 from app.shared.db import Base, utcnow
 from app.shared.prompts import load_prompt
@@ -42,7 +43,7 @@ class ResearchOut(BaseModel):
 
 
 def search(s: Session, project_id: int, query: str) -> dict:
-    system, _ = load_prompt("research", "searcher")
+    system, _ = load_prompt("research", "searcher", goods=get_context(s, project_id).goods)
     tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": MAX_SEARCHES}]
     user = f"<request>\n{query}\n</request>\nЗнайди джерела, оціни їхню надійність і поверни результат за схемою."
     res = get_gateway().run(task="research.web", system=system, user=user, schema=ResearchOut, effort="low",

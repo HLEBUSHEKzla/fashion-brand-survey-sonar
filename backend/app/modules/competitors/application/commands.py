@@ -24,6 +24,7 @@ class CompetitorRow(Base):
     url: Mapped[str] = mapped_column(String(300), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
+    facts: Mapped[dict | None] = mapped_column(JSON, default=dict)  # ціни за категоріями, що розпродано й коли, критика покупців
 
 
 SCALE = [1, 5]  # обидві осі карти
@@ -59,10 +60,10 @@ def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) 
     ctx = get_context(s, project_id)
     facts, sources = "", []
     if web:
-        found = search(s, project_id, f"Бренд {c.name} {c.url}: асортимент колгот і білизни, ціни в гривнях, позиціонування, для кого, відгуки")
+        found = search(s, project_id, f"Бренд {c.name} {c.url}: асортимент ({ctx.goods}), ціни в гривнях, позиціонування, для кого, відгуки")
         sources = found["sources"]
         facts = f"<web_facts>\n{json.dumps(sources, ensure_ascii=False, indent=1)}\n</web_facts>\n"
-    system, _ = load_prompt("competitors", "analyst")
+    system, _ = load_prompt("competitors", "analyst", goods=ctx.goods)
     user = (f"<brand_dna>\n{ctx.brand_dna[:4000]}\n</brand_dna>\n"
             f'<competitor name="{c.name}" tier="{TIERS[c.tier]}" url="{c.url}">\n{c.notes}\n</competitor>\n{facts}'
             "Склади профіль конкурента за схемою.")
@@ -79,7 +80,7 @@ def analyze(s: Session, project_id: int, competitor_id: int, web: bool = False) 
 
 def out(c: CompetitorRow) -> dict:
     return {"id": c.id, "name": c.name, "tier": c.tier, "tier_label": TIERS.get(c.tier, c.tier), "url": c.url,
-            "notes": c.notes, "profile": c.profile}
+            "notes": c.notes, "profile": c.profile, "facts": {"prices": [], "sold_out": [], "reviews": [], **(c.facts or {})}}
 
 
 def listing(s: Session, project_id: int) -> list[dict]:

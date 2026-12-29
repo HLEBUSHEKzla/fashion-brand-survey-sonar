@@ -45,9 +45,10 @@ def create_project(s: Session, name: str, description: str = "", category: str =
     return p
 
 
-def set_brand(s: Session, project_id: int, brand_dna: str, research_goals: str) -> None:
+def set_brand(s: Session, project_id: int, brand_dna: str, research_goals: str, category: str | None = None) -> None:
     p = s.get(ProjectRow, project_id)
     p.brand_dna, p.research_goals = brand_dna, research_goals
+    p.category = p.category if category is None else category
     s.commit()
 
 
