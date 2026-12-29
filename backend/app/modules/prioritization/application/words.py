@@ -10,6 +10,7 @@ from app.modules.ingestion.api import data_quality, respondents, suspicious
 from app.modules.methods.api import corrected_price, criteria, intent_margin, param, question_versions, repeat_agreement, wilson_interval
 from app.modules.prioritization.application.closed import EXCLUDE, _psm
 from app.modules.survey_plan.api import BOUGHT, get_plan, question_index
+from app.shared.revision import until_written
 
 SURE = param("certainty_filter", "min_certainty")
 NEEDED = 0.05  # частка покупців, якої досить, доки команда не сказала іншої
@@ -29,6 +30,7 @@ def _share(k: int, n: int) -> dict:
     return {"k": k, "n": n, "share": k / n if n else None, "low": low, "high": high}
 
 
+@until_written
 def answer_checks(s: Session, project_id: int, needed: float | None = None) -> dict:
     """Сім перевірок слів. Чого не питали, того й немає: порожнє значення означає «ще не перевіряли»."""
     questions = question_index(get_plan(s, project_id))

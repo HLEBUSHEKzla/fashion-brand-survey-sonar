@@ -13,6 +13,7 @@ from app.modules.journey.infrastructure.templates import sensitive_day
 from app.modules.methods.api import own_correction
 from app.modules.projects.api import get_context
 from app.shared.events import collect
+from app.shared.revision import until_written
 
 NICHE = {"pay": "люди готові платити", "rare": "мало хто це робить", "able": "ми це вміємо"}
 PARTNER = {"rivals": "конкуренти поруч", "volume": "обсяг", "terms": "строки"}
@@ -125,6 +126,15 @@ def own(s: Session, project_id: int, viewer_id: int | None = None, draft: dict |
 
 def gather(s: Session, project_id: int, viewer_id: int | None = None, draft: dict | None = None) -> dict:
     """draft — текст, який саме зараз хочуть ухвалити: {ділянка: формулювання}. Так видно, чи нове рішення знімає вказівку."""
+    return _gather(s, project_id, viewer_id, draft) if draft else _gathered(s, project_id, viewer_id)
+
+
+@until_written
+def _gathered(s: Session, project_id: int, viewer_id: int | None) -> dict:
+    return _gather(s, project_id, viewer_id, None)
+
+
+def _gather(s: Session, project_id: int, viewer_id: int | None, draft: dict | None) -> dict:
     out = own(s, project_id, viewer_id, draft)
     for part in collect(s, "JourneyFacts", {"project_id": project_id, "known": out}):
         out.update(part)
