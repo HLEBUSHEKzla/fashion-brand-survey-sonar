@@ -540,7 +540,7 @@ function Clashes({ d, take, busy, add, drop }: { d: Loose; take: boolean; busy: 
         <Quiet>З відповідей такого не видно. Може, ви помічаєте самі?</Quiet>
       )}
       {take && points.length > 1 && (
-        <More title="Позначити, що дві речі заважають одна одній">
+        <More fold title="Позначити, що дві речі заважають одна одній">
           <form
             className="flex max-w-xl flex-col gap-4"
             onSubmit={(e) => {

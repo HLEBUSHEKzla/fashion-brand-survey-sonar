@@ -7,6 +7,7 @@ import type { PathApi } from '../api'
 import { Grow, ModelButton, More, Said } from '../bits'
 import type { SheetRow } from '../types'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
+import { Soon } from './soon'
 
 const people = (n: number) => `${n} ${plural(n, 'людина', 'людини', 'людей')}`
 
@@ -17,7 +18,7 @@ export function Propositions() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-8">
-          {!d.variants.length && <p>{d.possible ? 'Сонар складе два-три варіанти з того, що сказали люди.' : 'Варіанти складаються з висновків про людей. Спершу треба розібрати відповіді.'}</p>}
+          {!d.variants.length && <Soon of="propositions">{d.possible ? 'Сонар складе два-три варіанти з того, що сказали люди.' : 'Варіанти складаються з висновків про людей. Спершу треба розібрати відповіді.'}</Soon>}
           {d.variants.map((v: Loose, i: number) => (
             <article key={i} className="flex flex-col gap-3 border-t-2 border-foreground pt-4">
               <p className="font-serif text-2xl">{v.text}</p>
@@ -55,7 +56,7 @@ export function Circle() {
     <Loaded q={q}>
       {(d) =>
         !d.circle.length ? (
-          <p>З’явиться, коли ви домовитеся про місію, цінності й пропозицію.</p>
+          <Soon of="circle">З’явиться, коли ви домовитеся про місію, цінності й пропозицію.</Soon>
         ) : (
           <ol className="flex flex-col gap-4">
             {d.circle.map((x: Loose) => (
@@ -80,7 +81,7 @@ export function CheckText() {
       {(d) => (
         <div className="flex flex-col gap-8">
           {!d.rules.length ? (
-            <p>Спершу домовтеся про цінності, межі й те, як ви говорите. Без правил перевіряти немає з чим.</p>
+            <Soon of="check">Спершу домовтеся про цінності, межі й те, як ви говорите. Без правил перевіряти немає з чим.</Soon>
           ) : (
             take && (
               <div className="flex flex-col gap-3">
@@ -153,7 +154,7 @@ export function Names() {
         const out = d.names.filter((x: Loose) => x.status === 'out')
         return (
           <div className="flex flex-col gap-8">
-            {!d.names.length && <p className="text-lg">Варіантів ще немає. Вони з’являться з ваших відповідей на підготовці.</p>}
+            {!d.names.length && <Soon of="names">Варіантів ще немає. Вони з’являться з ваших відповідей на підготовці.</Soon>}
             {d.choice && <Choice c={d.choice} />}
             {alive.map((x: Loose) => (
               <NameCard key={x.id} x={x} d={d} take={take} run={run} api={api} />
@@ -178,7 +179,7 @@ export function Names() {
               </form>
             )}
             {out.length > 0 && (
-              <More title={`Викреслені (${out.length})`}>
+              <More fold title={`Викреслені (${out.length})`}>
                 <ul className="flex flex-col gap-2">
                   {out.map((x: Loose) => (
                     <li key={x.id}>
@@ -245,12 +246,12 @@ function NameCard({ x, d, take, run, api }: { x: Loose; d: Loose; take: boolean;
       )}
       {take && (
         <>
-          <More title="Перевірити">
+          <More fold title="Перевірити цю назву">
             {Object.entries(d.checks as Record<string, Loose>).map(([k, c]) => (
               <NameCheck key={k} c={c} had={x.checks[k]} results={d.results} classes={d.classes} onSave={(b) => run(() => api.put(`/book/names/${x.id}/checks/${k}`, b))} />
             ))}
           </More>
-          <More title="Що чують люди">
+          <More fold title="Записати, що почули люди">
             <Quiet>Скажіть назву вголос і запитайте: які три слова спали на думку? Без пояснень.</Quiet>
             <form
               className="grid gap-3 sm:grid-cols-[1fr_2fr_auto]"
@@ -312,7 +313,7 @@ function NameCheck({ c, had, results, classes, onSave }: { c: Loose; had?: Loose
 function Scores({ x, criteria, onSave }: { x: Loose; criteria: string[]; onSave: (p: Record<string, number>) => void }) {
   const [points, setPoints] = useState<Record<string, number>>(x.my_scores)
   return (
-    <More title="Оцінити наодинці">
+    <More fold title="Оцінити наодинці">
       <Quiet>Кожен оцінює сам. Чужі оцінки не показуємо, доки ти не поставиш свої.</Quiet>
       {criteria.map((c) => (
         <Pick
@@ -338,7 +339,7 @@ export function Doubts() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-6">
-          {!d.doubts.length && <p>Сумніви людей з’являться разом із портретами на кроці 2.</p>}
+          {!d.doubts.length && <Soon of="doubts">Сумніви людей з’являться разом із портретами на кроці 2.</Soon>}
           {d.left > 0 && (
             <p className="text-lg">
               Без відповіді лишилося: {d.left}. Найчастіше бояться одного: «{d.top}».

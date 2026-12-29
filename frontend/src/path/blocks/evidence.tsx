@@ -11,6 +11,7 @@ import { toNumber } from '../AnswerField'
 import { ModelButton, More, Said, share } from '../bits'
 import { TRUST } from '../links'
 import { H, Loaded, Pick, Quiet, useBlock, useDo } from './kit'
+import { Soon } from './soon'
 
 const people = (n: number) => `${n} ${plural(n, 'людина', 'людини', 'людей')}`
 const studies = (c: Loose) => {
@@ -30,7 +31,7 @@ export function Heard() {
     <Loaded q={q}>
       {(d) =>
         !d.signals.length ? (
-          <p className="text-lg">Висновки з’являться, коли відповіді людей розберуть.</p>
+          <Soon of="heard">Висновки з’являться, коли відповіді людей розберуть.</Soon>
         ) : (
           <div className="flex flex-col gap-6">
             {[...d.signals]
@@ -130,7 +131,7 @@ export function Deeds() {
             <Deed key={t.id + (t.done_at ?? '')} t={t} take={take} onSave={(seen, did, note) => run(() => api.put(`/behavior-tests/${t.id}/result`, { seen, did, note }))} />
           ))}
           {take && (
-            <More title="Додати перевірку">
+            <More fold title="Додати перевірку">
               <form
                 className="flex max-w-xl flex-col gap-4"
                 onSubmit={(e) => {
@@ -238,7 +239,7 @@ export function Literature() {
       {(d) => (
         <div className="flex flex-col gap-8">
           <Quiet>{d.note}</Quiet>
-          {!d.ready && <p>Пошук відкриється, коли відповіді людей розібрано й висновки збережено: інакше чужі слова вплинули б на них.</p>}
+          {!d.ready && <Soon of="literature">Пошук відкриється, коли відповіді людей розібрано й висновки збережено: інакше чужі слова вплинули б на них.</Soon>}
           {d.checked.map((c: Loose, i: number) => (
             <article key={i} className="flex flex-col gap-3 border-t-2 border-foreground pt-4">
               <h2 className="text-lg font-bold">{c.target}</h2>
@@ -347,7 +348,7 @@ export function Assumptions() {
 function WrongIf({ value, save }: { value: string; save: (v: string) => void }) {
   const [text, setText] = useState(value)
   return (
-    <More title={value ? 'Змінити, що довело б помилку' : 'Яка відповідь людей довела б, що ви помилилися?'}>
+    <More fold title={value ? 'Змінити, що довело б помилку' : 'Яка відповідь людей довела б, що ви помилилися?'}>
       <form
         className="flex flex-wrap items-end gap-4"
         onSubmit={(e) => {

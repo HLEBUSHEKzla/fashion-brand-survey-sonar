@@ -6,6 +6,7 @@ import { toNumber } from '../AnswerField'
 import { decimal, MainButton, money, More, SaveNote, share, useAutosave } from '../bits'
 import type { BlockProps } from './kit'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
+import { Soon } from './soon'
 
 const val = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
 
@@ -170,7 +171,7 @@ export function Money({ topic }: BlockProps) {
     <Loaded q={q}>
       {(d) => {
         const r = d.result
-        if (!r) return <p>Ще бракує чисел: {names(d.lacking.length ? d.lacking : ['собівартість і ціна'])}.</p>
+        if (!r) return <Soon of="money">Ще бракує чисел: {names(d.lacking.length ? d.lacking : ['собівартість і ціна'])}.</Soon>
         const show = (k: string) => !part || part === k
         return (
           <div className="flex flex-col gap-10">
@@ -551,7 +552,7 @@ export function ChannelsLeft() {
             )}
           </div>
         ) : (
-          <p>Спершу потрібні собівартість, ціна й канали з бізнес-плану.</p>
+          <Soon of="channels">Спершу потрібні собівартість, ціна й канали з бізнес-плану.</Soon>
         )
       }
     </Loaded>

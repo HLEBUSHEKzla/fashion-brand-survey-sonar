@@ -10,6 +10,7 @@ import { plural } from '@/lib/utils'
 import { toNumber } from '../AnswerField'
 import { More, Said, share } from '../bits'
 import { day, H, Loaded, Quiet, useBlock, useDo } from './kit'
+import { Soon } from './soon'
 
 const money = (n: number) => `${Math.round(n).toLocaleString('uk-UA')} грн`
 
@@ -76,7 +77,7 @@ function Brand({ c, take, busy, save }: { c: Loose; take: boolean; busy: boolean
         </More>
       )}
       {take && (
-        <More title="Дописати, що побачили">
+        <More fold title="Дописати, що побачили">
           <Notes c={c} busy={busy} save={save} />
         </More>
       )}
@@ -198,7 +199,7 @@ export function Prices() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-6">
-          {!d.length && <p>Цін конкурентів ще немає. Випишіть їх на екрані «Конкуренти».</p>}
+          {!d.length && <Soon of="prices">Цін конкурентів ще немає. Випишіть їх на екрані «Конкуренти».</Soon>}
           {d.map((c) => (
             <p key={c.category} className="text-lg">
               {c.category[0].toUpperCase() + c.category.slice(1)}: від {money(c.min)} до {money(c.max)}, посередині {money(c.median)}. Найдешевше {c.cheapest}, найдорожче {c.dearest}.

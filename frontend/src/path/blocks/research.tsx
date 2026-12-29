@@ -12,6 +12,7 @@ import { MainButton, ModelButton, More, Said, share } from '../bits'
 import type { BlockProps } from './kit'
 import { day, H, Loaded, Pick, Quiet, useBlock, useDo } from './kit'
 import { Gaps } from './ours'
+import { Soon } from './soon'
 
 const people = (n: number) => `${n} ${plural(n, 'людина', 'людини', 'людей')}`
 
@@ -100,7 +101,7 @@ function Versions({ questions, take, busy, save }: { questions: Loose[]; take: b
   const q = fits.find((x) => x.id === id) ?? fits[0]
   if (!q || !take) return null
   return (
-    <More title="Поставити запитання двома способами">
+    <More fold title="Поставити запитання двома способами">
       <p>Половина людей побачить одне формулювання, половина інше. Якщо відповіді різні, винне запитання, а не люди.</p>
       <form
         className="flex max-w-xl flex-col gap-4"
@@ -210,7 +211,7 @@ export function People() {
             </form>
           )}
           {d.list.length > 0 && (
-            <More title="Позначити, хто з них вас знав">
+            <More fold title="Позначити, хто з них вас знав">
               <ul className="flex flex-col gap-2">
                 {d.list.map((r: Loose) => (
                   <li key={r.id} className="grid grid-cols-[5rem_1fr] items-center gap-4">
@@ -277,10 +278,10 @@ export function OverTime() {
     <Loaded q={q}>
       {(d) =>
         !d.now ? (
-          <p className="text-lg">
+          <Soon of="over_time">
             {d.last ? `Останні відповіді прийшли ${day(d.last)}. ` : 'Відповідей ще немає. '}
             Порівняти буде з чим, коли ви поставите ті самі запитання новим людям щонайменше через {d.min_pause_days} днів.
-          </p>
+          </Soon>
         ) : (
           <div className="flex flex-col gap-6">
             <p className="text-lg">
@@ -354,7 +355,7 @@ export function Words() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-8">
-          {!d.forms && <p className="text-lg">Анкет ще немає, тож перевіряти нічого.</p>}
+          {!d.forms && <Soon of="words">Анкет ще немає, тож перевіряти поки нічого.</Soon>}
           {d.intent && (
             <section className="flex flex-col gap-3">
               <H>Скільки «куплю» справжні</H>
@@ -505,7 +506,8 @@ export function Links() {
             <p className="text-lg">
               Тут те, що в цих людей ходить парами. {d.tested > 0 && `Це може бути й збігом: серед ${d.tested} перевірених пар кілька завжди збігаються випадково.`} Причину видно лише в розмові.
             </p>
-            {!rows.length && <p>{d.tested ? `Певних зв’язків немає${d.has_style ? `, зі стилем одягу теж (перевірено ${d.style_tested} пар)` : ''}. Не варто ділити людей на групи силоміць.` : 'Поки замало людей, щоб шукати зв’язки.'}</p>}
+            {!rows.length && !d.tested && <Soon of="links">Поки замало людей, щоб шукати зв’язки.</Soon>}
+            {!rows.length && d.tested > 0 && <p>{`Певних зв’язків немає${d.has_style ? `, зі стилем одягу теж (перевірено ${d.style_tested} пар)` : ''}. Не варто ділити людей на групи силоміць.`}</p>}
             {style.length > 0 && (
               <section className="flex flex-col gap-4">
                 <H>Стиль одягу і відповіді</H>
@@ -559,7 +561,7 @@ export function Portraits() {
     <Loaded q={q}>
       {(d) => (
         <div className="flex flex-col gap-8">
-          {!d.portraits.length && <p className="text-lg">{d.ready ? 'Портрети складаються з відповідей людей, а не з уяви.' : 'Портретів ще немає: спершу треба розібрати відповіді.'}</p>}
+          {!d.portraits.length && <Soon of="portraits">{d.ready ? 'Портрети складаються з відповідей людей, а не з уяви.' : 'Портретів ще немає: спершу треба розібрати відповіді.'}</Soon>}
           {d.portraits.map((p: Loose) => (
             <article key={p.id} className="flex flex-col gap-4 border-t-2 border-foreground pt-4">
               <H>{p.name}</H>
@@ -622,7 +624,7 @@ function EditPortrait({ p, kinds, busy, save }: { p: Loose; kinds: string[]; bus
   const [kind, setKind] = useState(kinds[0])
   const [text, setText] = useState('')
   return (
-    <More title="Уточнити портрет">
+    <More fold title="Уточнити портрет">
       <form
         className="flex max-w-xl flex-col gap-4"
         onSubmit={(e) => {

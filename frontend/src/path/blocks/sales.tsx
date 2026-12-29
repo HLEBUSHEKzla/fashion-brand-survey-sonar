@@ -9,6 +9,7 @@ import { useWhy } from './collection'
 import type { BlockProps } from './kit'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
 import { Discount } from './money'
+import { Soon } from './soon'
 
 const weeks = (n: number) => `${Math.round(n)} ${plural(Math.round(n), 'тиждень', 'тижні', 'тижнів')}`
 const list = (xs: Loose[]) => xs.map((x) => x.name).join(', ')
@@ -33,7 +34,7 @@ export function Sales({ topic }: BlockProps) {
         return (
           <div className="flex flex-col gap-8">
             {!d.snapshot ? (
-              <p className="text-lg">Продажів ще немає. Завантажте таблицю: назва, продано, залишок. Імена й телефони покупців Сонар відкидає.</p>
+              <Soon of="sales">Продажів ще немає. Завантажте таблицю: назва, продано, залишок. Імена й телефони покупців Сонар відкидає.</Soon>
             ) : (
               <>
                 <ul className="flex flex-col gap-2 text-lg">
@@ -95,7 +96,7 @@ export function Sales({ topic }: BlockProps) {
             {(!topic || topic.id === 't10.2') && cash.q.data && <Discount d={cash.q.data} onSaved={cash.q.setData} />}
             {take && !topic && <Upload onDone={q.setData} />}
             {d.history.length > 1 && !topic && (
-              <More title="Попередні таблиці">
+              <More fold title="Попередні таблиці">
                 <ul className="flex flex-col gap-1">
                   {d.history.map((h: Loose) => (
                     <li key={h.id}>
@@ -193,7 +194,7 @@ export function Accuracy() {
         const kept = sales.q.data?.kept
         return (
           <div className="flex flex-col gap-8">
-            {!d.items.length && <p className="text-lg">Прогнозів ви ще не робили.</p>}
+            {!d.items.length && <Soon of="accuracy">Прогнозів ви ще не робили.</Soon>}
             {a?.checked > 0 && a.checked < ENOUGH && (
               <p className="text-lg">
                 Перевірено {a.checked}. Щоб судити, як добре ви вгадуєте, треба щонайменше {ENOUGH}. Поки просто перелік.

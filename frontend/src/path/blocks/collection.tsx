@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Loose } from '@/lib/utils'
-import { plural } from '@/lib/utils'
+import { cn, plural } from '@/lib/utils'
 import { readImage } from '../api'
 import { toNumber } from '../AnswerField'
 import { decimal, MainButton, money, More, Said, SaveNote, share, useAutosave } from '../bits'
@@ -13,6 +13,7 @@ import { SheetEditor } from '../SheetEditor'
 import type { BlockProps } from './kit'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
 import { Discount } from './money'
+import { Soon } from './soon'
 
 const pieces = (n: number) => `${n} ${plural(n, 'річ', 'речі', 'речей')}`
 /** Про що питають на зустрічі: по темі видно лише її запитання. */
@@ -102,7 +103,7 @@ export function Moodboard() {
             )}
             <Err />
             {old.length > 0 && (
-              <More title={`Прибрані (${old.length})`}>
+              <More fold title={`Прибрані (${old.length})`}>
                 {old.map((i: Loose) => (
                   <p key={i.id}>
                     {i.caption}{' '}
@@ -266,7 +267,7 @@ export function NeedMatrix() {
   return (
     <Loaded q={q}>
       {(d) => {
-        if (!d.items.length || !d.needs.length) return <p>{d.items.length ? 'Потреби з’являться з висновків про людей.' : 'Спершу додайте речі.'}</p>
+        if (!d.items.length || !d.needs.length) return <Soon of="need_matrix">{d.items.length ? 'Потреби з’являться з висновків про людей.' : 'Спершу додайте речі.'}</Soon>
         const link = (item: number, need: string) => d.links.find((x: Loose) => x.item_id === item && x.need === need)
         const item = d.items.find((i: Loose) => i.id === (open ?? d.items[0].id))
         return (
@@ -385,7 +386,11 @@ export function ItemCards({ topic }: BlockProps) {
     <Loaded q={q}>
       {(d) => {
         const live = d.items.filter((i: Loose) => i.verdict !== 'drop')
-        if (!live.length) return <p>Спершу складіть перелік речей на кроці 6.</p>
+        if (!live.length) return (
+            <Soon of="item_cards" what={Object.values(d.fields.texts as Record<string, [string, string]>).map(([title]) => title)}>
+              Картку має кожна річ, тож спершу складіть перелік речей на кроці 6.
+            </Soon>
+          )
         const bare = live.filter((i: Loose) => i.lacking.length)
         const i = live.find((x: Loose) => x.id === (open ?? bare[0]?.id ?? live[0].id)) ?? live[0]
         return (
@@ -751,7 +756,7 @@ export function Quantity() {
     <Loaded q={q}>
       {(d) => {
         const live = d.items.filter((i: Loose) => i.verdict !== 'drop')
-        if (!live.length) return <p>Спершу потрібні речі.</p>
+        if (!live.length) return <Soon of="quantity">Спершу потрібні речі.</Soon>
         const id = item || String(live[0].id)
         return (
           <div className="flex flex-col gap-6">
@@ -817,7 +822,7 @@ export function Matrix() {
     <Loaded q={q}>
       {(d) => {
         const live = d.items.filter((i: Loose) => i.verdict !== 'drop')
-        if (!live.length) return <p>Матриця складеться з переліку речей.</p>
+        if (!live.length) return <Soon of="matrix">Матриця складеться з переліку речей.</Soon>
         const sum = (id: number) => d.totals.items.find((t: Loose) => t.id === id) ?? {}
         const one = Object.keys(d.roles).filter((r) => !live.some((i: Loose) => i.role === r))
         return (
@@ -886,7 +891,7 @@ export function Fivefold() {
     <Loaded q={q}>
       {(d) => {
         const x = d.fivefold
-        if (!x) return <p>Щоб порахувати, потрібні кількість і собівартість речей.</p>
+        if (!x) return <Soon of="fivefold">Щоб порахувати, потрібні кількість і собівартість речей.</Soon>
         return (
           <div className="flex flex-col gap-3">
             <p className="text-lg">
@@ -918,7 +923,7 @@ export function BatchOrdered({ short }: BlockProps) {
   return (
     <Loaded q={q}>
       {(d) => {
-        if (!d.ready) return <p>Ця сторінка складеться, коли ви вирішите замовляти партію.</p>
+        if (!d.ready) return <Soon of="batch_ordered">Ця сторінка складеться, коли ви вирішите замовляти партію.</Soon>
         const unsure = [...d.unsure.map((x: Loose) => `${x.title}: ${x.statement}`), ...(d.numbers.length ? [`Числа навмання: ${d.numbers.join(', ')}`] : [])]
         return (
           <div className="flex flex-col gap-10">
@@ -1012,7 +1017,7 @@ export function Tests() {
   return (
     <Loaded q={q}>
       {(d) => {
-        if (!d.samples.length) return <p>Спершу потрібні речі.</p>
+        if (!d.samples.length) return <Soon of="tests">Спершу потрібні речі.</Soon>
         const bare = d.samples.filter((x: Loose) => !x.tests.length)
         return (
           <div className="flex flex-col gap-8">
@@ -1048,7 +1053,7 @@ function NewTest({ onAdd }: { onAdd: (b: Loose) => void }) {
   const [threshold, setThreshold] = useState('')
   const [must, setMust] = useState(false)
   return (
-    <More title="Додати свою">
+    <More fold title="Додати свою">
       <form
         className="flex flex-col gap-3"
         onSubmit={(e) => {
@@ -1102,7 +1107,7 @@ function Test({ t, take, run, put }: { t: Loose; take: boolean; run: (p: () => P
         </div>
       )}
       {take && (
-        <More title="Змінити межу">
+        <More fold title="Змінити межу">
           <Input aria-label="Нова межа" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
           {known && <Input aria-label="Чому змінюєте" placeholder="Чому змінюєте, коли результат уже відомий" value={why} onChange={(e) => setWhy(e.target.value)} />}
           <div className="flex gap-3">
@@ -1131,7 +1136,7 @@ export function Samples({ topic }: BlockProps) {
       {(d) => (
         <Loaded q={all.q}>
           {(c) => {
-            if (!d.samples.length) return <p>Зразки з’являться з переліку речей.</p>
+            if (!d.samples.length) return <Soon of="samples">Зразки з’являться з переліку речей.</Soon>
             return (
               <div className="flex flex-col gap-10">
                 {d.samples.map((x: Loose) => {
@@ -1230,7 +1235,7 @@ function Demand({ i, d, needed, onSave }: { i: Loose; d: Loose; needed: number; 
   const [f, setF] = useState<Record<string, string>>(() => ({ shown: text(had.shown), how: text(had.how), ...Object.fromEntries(Object.keys(d.saw).map((k) => [k, text(had[k])])), p0: had.p0 ? String(had.p0 * 100) : '', p1: had.p1 ? String(had.p1 * 100) : '' }))
   const set = (k: string, v: string) => setF({ ...f, [k]: v })
   return (
-    <More title="Показати людям і порахувати замовлення">
+    <More fold title="Показати людям і порахувати замовлення">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -1276,8 +1281,9 @@ function Demand({ i, d, needed, onSave }: { i: Loose; d: Loose; needed: number; 
 function Worn({ i, onAdd, onCut }: { i: Loose; onAdd: (b: Loose) => void; onCut: (at: number) => void }) {
   const [f, setF] = useState({ who: '', audience: 'strangers', days: '', note: '' })
   return (
-    <More title="Хто носив і що сказав">
-      <ul className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      {i.worn.length > 0 && <p className="font-bold">Хто носив і що сказав</p>}
+      <ul className={cn('flex flex-col gap-2', !i.worn.length && 'hidden')}>
         {i.worn.map((w: Loose, k: number) => (
           <li key={k}>
             {w.who || 'без імені'}, {w.audience === 'own' ? 'з наших' : 'незнайома людина'}
@@ -1288,23 +1294,25 @@ function Worn({ i, onAdd, onCut }: { i: Loose; onAdd: (b: Loose) => void; onCut:
           </li>
         ))}
       </ul>
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onAdd({ ...f, days: f.days ? toNumber(f.days) : null })
-          setF({ ...f, who: '', days: '', note: '' })
-        }}
-      >
-        <Input aria-label="Хто носив, без прізвища" placeholder="Хто, без прізвища" value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })} />
-        <Pick hideLabel label="Чи знала вас ця людина" value={f.audience} options={[['strangers', 'незнайома людина'], ['own', 'з наших']]} onChange={(audience) => setF({ ...f, audience })} />
-        <Input aria-label="Скільки днів" placeholder="Скільки днів" inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} />
-        <Input aria-label="Що сказала" placeholder="Що сказала" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-        <Button type="submit" size="sm" variant="outline" className="w-fit">
-          Додати
-        </Button>
-      </form>
-    </More>
+      <More fold title="Записати, хто носив і що сказав">
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onAdd({ ...f, days: f.days ? toNumber(f.days) : null })
+            setF({ ...f, who: '', days: '', note: '' })
+          }}
+        >
+          <Input aria-label="Хто носив, без прізвища" placeholder="Хто, без прізвища" value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })} />
+          <Pick hideLabel label="Чи знала вас ця людина" value={f.audience} options={[['strangers', 'незнайома людина'], ['own', 'з наших']]} onChange={(audience) => setF({ ...f, audience })} />
+          <Input aria-label="Скільки днів" placeholder="Скільки днів" inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} />
+          <Input aria-label="Що сказала" placeholder="Що сказала" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <Button type="submit" size="sm" variant="outline" className="w-fit">
+            Додати
+          </Button>
+        </form>
+      </More>
+    </div>
   )
 }
 
@@ -1312,8 +1320,9 @@ function Rounds({ i, onAdd, onCut }: { i: Loose; onAdd: (b: Loose) => void; onCu
   const [what, setWhat] = useState('')
   const [spent, setSpent] = useState('')
   return (
-    <More title="Кола доопрацювання">
-      <ol className="flex list-decimal flex-col gap-2 pl-6">
+    <div className="flex flex-col gap-3">
+      {i.rounds.length > 0 && <p className="font-bold">Кола доопрацювання</p>}
+      <ol className={cn('flex list-decimal flex-col gap-2 pl-6', !i.rounds.length && 'hidden')}>
         {i.rounds.map((r: Loose, k: number) => (
           <li key={k}>
             {r.what}, {money(r.spent)}{' '}
@@ -1323,21 +1332,23 @@ function Rounds({ i, onAdd, onCut }: { i: Loose; onAdd: (b: Loose) => void; onCu
           </li>
         ))}
       </ol>
-      <form
-        className="grid gap-3 sm:grid-cols-[2fr_1fr_auto]"
-        onSubmit={(e) => {
-          e.preventDefault()
-          onAdd({ what, spent: spent ? toNumber(spent) : null })
-          setWhat('')
-          setSpent('')
-        }}
-      >
-        <Input aria-label="Що змінювали" placeholder="Що змінювали" value={what} onChange={(e) => setWhat(e.target.value)} />
-        <Input aria-label="Скільки коштувало, грн" placeholder="Скільки, грн" inputMode="decimal" value={spent} onChange={(e) => setSpent(e.target.value)} />
-        <Button type="submit" size="sm" variant="outline" disabled={!what.trim()}>
-          Додати
-        </Button>
-      </form>
-    </More>
+      <More fold title="Записати коло доопрацювання">
+        <form
+          className="grid gap-3 sm:grid-cols-[2fr_1fr_auto]"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onAdd({ what, spent: spent ? toNumber(spent) : null })
+            setWhat('')
+            setSpent('')
+          }}
+        >
+          <Input aria-label="Що змінювали" placeholder="Що змінювали" value={what} onChange={(e) => setWhat(e.target.value)} />
+          <Input aria-label="Скільки коштувало, грн" placeholder="Скільки, грн" inputMode="decimal" value={spent} onChange={(e) => setSpent(e.target.value)} />
+          <Button type="submit" size="sm" variant="outline" disabled={!what.trim()}>
+            Додати
+          </Button>
+        </form>
+      </More>
+    </div>
   )
 }

@@ -5,11 +5,10 @@ import { useApi } from '@/lib/useApi'
 import { pathApi } from './api'
 import { Hints } from './bits'
 import { Block, hasBlock } from './blocks'
-import { SHARED_SHEETS, WORK_TITLES } from './links'
+import { What } from './blocks/soon'
+import { SHARED_SHEETS, WORK_ABOUT, WORK_TITLES } from './links'
 import { SheetEditor } from './SheetEditor'
-
-/** Відповіді людей видно лише після власного прогнозу: після результату кожен «завжди так і думав». */
-const RESULTS = ['heard', 'ours', 'sides', 'words', 'links', 'portraits']
+import { RESULTS } from './StepContents'
 
 /** Робочий екран: одна справа кроку. Вказівки, що стосуються саме її, стоять згори. */
 export function WorkPage() {
@@ -29,6 +28,7 @@ export function WorkPage() {
           ← {q.data ? `Крок ${step}. ${q.data.title}` : `Крок ${step}`}
         </Link>
         <h1 className="display-1">{(title ?? 'такого екрана немає').toLowerCase()}</h1>
+        {WORK_ABOUT[block] && <p className="max-w-2xl text-lg text-muted-foreground">{WORK_ABOUT[block]}</p>}
       </header>
       <Hints hints={mine} step={step} here />
       {known && q.data && step === 2 && !q.data.results_open && RESULTS.includes(block) ? (
@@ -37,6 +37,7 @@ export function WorkPage() {
           <Link to={`/projects/${id}/steps/2/prepare`} className="font-bold underline underline-offset-4">
             Записати свій прогноз
           </Link>
+          <What of={block} />
         </div>
       ) : known && (step !== 2 || q.data) && (sheet ? <SheetEditor key={sheet} sheetKey={sheet} heading={false} onSaved={q.reload} /> : <Block key={block} name={block} step={step} />)}
     </div>
