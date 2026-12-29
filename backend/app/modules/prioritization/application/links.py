@@ -13,8 +13,11 @@ from app.modules.methods.api import benjamini_hochberg, criteria, fisher_exact, 
 from app.modules.prioritization.application.closed import FDR, _binary, _forms
 from app.modules.prioritization.infrastructure.models import SignalRow
 from app.modules.survey_plan.api import is_style
+from app.shared.revision import until_written
 
 SHOWN = 30
+WEAK, WEAK_SHOWN = 0.05, 3  # збіг, який не пройшов поправки: показуємо окремо, по кілька, щоб було про що спитати ще
+ASIDE = ("repeat", "attention_check")  # те саме запитання вдруге й перевірка уваги нічого не кажуть про людей
 
 
 def _themes(s: Session, project_id: int) -> list[tuple[str, str, set[str]]]:
@@ -26,15 +29,16 @@ def _themes(s: Session, project_id: int) -> list[tuple[str, str, set[str]]]:
     return out
 
 
+@until_written
 def links(s: Session, project_id: int) -> dict:
     rows, _, questions = _forms(s, project_id, with_codes=True)
     items = [{"q": qid, "option": label, "text": questions[qid]["text"], "style": is_style(questions[qid]), "said": False, "v": v}
-             for qid, label, v in _binary(questions, [r["answers"] for r in rows])]
+             for qid, label, v in _binary(questions, [r["answers"] for r in rows]) if questions[qid].get("method") not in ASIDE]
     codes = [r["code"] for r in rows]
     items += [{"q": key, "option": title, "text": "тема розповідей", "style": False, "said": True, "v": [c in people for c in codes]}
               for key, title, people in _themes(s, project_id)]
     low = param("answer_links", "min_group")
-    usable = [i for i in items if min(sum(x is True for x in i["v"]), sum(x is False for x in i["v"])) >= low]
+    usable = [i for i in _no_mirrors(items) if min(sum(x is True for x in i["v"]), sum(x is False for x in i["v"])) >= low]
     found = []
     for a, b in combinations(usable, 2):
         if a["q"] == b["q"] or (a["said"] and b["said"]):
@@ -49,14 +53,29 @@ def links(s: Session, project_id: int) -> dict:
     for f, q in zip(found, benjamini_hochberg([f["p"] for f in found])):
         f["q"] = q
     real = [f for f in found if f["q"] <= FDR]
-    for f in real:
+    weak = [f for f in found if f["q"] > FDR and f["p"] <= WEAK]
+    for f in real + weak:
         if f["style"] and not f["a"]["style"]:  # стиль завжди ліворуч: «хто вдягається так, той…»
             _turn(f)
         f["direction"] = "частіше" if f["gap"] > 0 else "рідше"
         f["maybe"] = _other_reasons(f)
     real.sort(key=lambda f: (not f["style"], f["p"]))
-    return {"people": len(rows), "tested": len(found), "fdr": FDR, "min_group": low, "links": real[:SHOWN], "more": max(0, len(real) - SHOWN),
+    weak.sort(key=lambda f: f["p"])
+    styled = [f for f in found if f["style"]]
+    return {"people": len(rows), "tested": len(found), "fdr": FDR, "min_group": low, "links": real[:SHOWN],
+            "weak": [f for f in weak if f["style"]][:WEAK_SHOWN] + [f for f in weak if not f["style"]][:WEAK_SHOWN],
+            "style_tested": len(styled), "style_weak": sum(f["style"] for f in weak), "more": max(0, len(real) - SHOWN),
             "has_style": any(i["style"] for i in items), "by_chance": round(len(real) * FDR, 1), "all_by_chance": round(len(found) * 0.05)}
+
+
+def _no_mirrors(items: list[dict]) -> list[dict]:
+    """У запитанні «так / ні» друга відповідь лише віддзеркалює першу, тож удвічі перевіряти її не треба."""
+    out = []
+    for i in items:
+        turned = [None if x is None else not x for x in i["v"]]
+        if not any(o["q"] == i["q"] and o["v"] == turned for o in out):
+            out.append(i)
+    return out
 
 
 def _side(i: dict) -> dict:

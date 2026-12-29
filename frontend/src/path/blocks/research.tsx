@@ -349,19 +349,26 @@ export function Links() {
             <p className="text-lg">
               Тут те, що в цих людей ходить парами. Це може бути й збігом: серед {d.tested} перевірених пар кілька завжди збігаються випадково. Причину видно лише в розмові.
             </p>
-            {!rows.length && <p>{d.tested ? 'Помітних зв’язків немає. Це теж відповідь: не варто ділити людей на групи силоміць.' : 'Поки замало людей, щоб шукати зв’язки.'}</p>}
+            {!rows.length && <p>{d.tested ? 'Певних зв’язків немає. Це теж відповідь: не варто ділити людей на групи силоміць.' : 'Поки замало людей, щоб шукати зв’язки.'}</p>}
             {style.length > 0 && (
               <section className="flex flex-col gap-4">
                 <H>Стиль одягу і відповіді</H>
                 <ul className="flex flex-col gap-4">{style.map(row)}</ul>
               </section>
             )}
-            {d.has_style && !style.length && d.tested > 0 && <Quiet>Зі стилем одягу помітних зв’язків немає.</Quiet>}
+            {d.has_style && !style.length && d.tested > 0 && <Quiet>Певних зв’язків зі стилем одягу немає: перевірено {d.style_tested} пар.</Quiet>}
             {!d.has_style && <Quiet>В анкеті немає запитання про стиль одягу. Додайте його, і Сонар подивиться, чи пов’язаний він із рештою відповідей.</Quiet>}
             {rest.length > 0 && (
               <section className="flex flex-col gap-4">
                 <H>Інші зв’язки</H>
                 <ul className="flex flex-col gap-4">{rest.map(row)}</ul>
+              </section>
+            )}
+            {d.weak?.length > 0 && (
+              <section className="flex flex-col gap-4">
+                <H>Схоже на зв’язок, але це може бути збіг</H>
+                <Quiet>Людей замало, щоб відрізнити одне від одного. Рішень на цьому не будуйте. Спитайте про це в наступних розмовах.</Quiet>
+                <ul className="flex flex-col gap-4">{d.weak.map(row)}</ul>
               </section>
             )}
             {d.styles?.length > 0 && (

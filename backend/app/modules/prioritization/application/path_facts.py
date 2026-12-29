@@ -55,8 +55,13 @@ def facts(s: Session, payload: dict) -> dict:
         "survey_price_max": round(price["high"]) if price.get("high") else None,
         "sizes_named": sum(sizes.values()), "sizes_hint": ", ".join(f"{o} — {k}" for o, k in sorted(sizes.items(), key=lambda kv: -kv[1])[:4]) or None,
         "links_found": len(found["links"]) + found["more"], "links_tested": found["tested"],
-        "link_a": top["a"]["option"] if top else None, "link_b": top["b"]["option"] if top else None, "link_way": top["direction"] if top else None,
+        "link_a": _asked(top["a"]) if top else None, "link_b": _asked(top["b"]) if top else None,
     }
+
+
+def _asked(side: dict) -> str:
+    """Про що питали. Самі варіанти відповіді на кшталт «ні» без запитання нічого не пояснюють."""
+    return side["option"] if side["said"] else side["text"].rstrip("?. ")
 
 
 def texts(s: Session, payload: dict) -> dict:
@@ -88,7 +93,7 @@ def evidence(s: Session, payload: dict) -> dict:
                                    "quotes": [{"quote": q["quote"], "who": q["respondent"]} for q in x.counter_evidence[:2]]})
         m = e.get("margin") or {}
         if x.level >= 2 and m.get("people"):
-            out["margins"].append({"title": x.title, "text": f"Висновок утратить рівень, якщо помилилися {_people(m['people'])} із {m['of']}."})
+            out["margins"].append({"title": x.title, "text": f"Висновок стане слабшим, якщо помилилися {_people(m['people'])} із {m['of']}."})
     if (i := words["intent"]) and i["margin"]["low"]:
         m = i["margin"]
         out["margins"].insert(0, {"title": "Намір купити", "text":

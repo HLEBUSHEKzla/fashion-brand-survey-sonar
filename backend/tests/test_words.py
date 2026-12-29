@@ -129,3 +129,25 @@ def test_routes(client, project, analyst, viewer):
         assert client.get(f"{url}/{path}", headers=viewer).status_code == 200, path
     assert client.post(f"{url}/behavior-tests", headers=viewer, json={"claim": "x", "rung": 6, "what": "передзамовлення", "p0": 0.02, "planned": 10}).status_code == 403
     assert client.post(f"{url}/behavior-tests", headers=analyst, json={"claim": "x", "rung": 1, "what": "передзамовлення", "p0": 0.02, "planned": 10}).status_code == 422
+
+
+def test_the_same_question_asked_twice_is_not_a_link(survey):
+    s, pid = survey
+    asked = links(s, pid)["tested"]
+    save_plan(s, pid, {**PLAN, "questions": [{**q, "method": "repeat", "of": "Q3"} if q["id"] == "Q7" else q for q in PLAN["questions"]]})
+    r = links(s, pid)
+    assert 0 < r["tested"] < asked
+    assert not any("Q7" in (x["a"]["q"], x["b"]["q"]) for x in r["links"] + r["weak"])
+
+
+def test_weak_coincidences_stand_apart(survey):
+    s, pid = survey
+    r = links(s, pid)
+    assert len(r["weak"]) <= 6 and all(x["p"] <= 0.05 and x["q"] > r["fdr"] and x["maybe"] for x in r["weak"])
+
+
+def test_yes_and_no_are_checked_once():
+    from app.modules.prioritization.application.links import _no_mirrors
+    yes, no = {"q": "Q1", "v": [True, False, None]}, {"q": "Q1", "v": [False, True, None]}
+    other = {"q": "Q2", "v": [False, True, None]}
+    assert _no_mirrors([yes, no, other]) == [yes, other]
