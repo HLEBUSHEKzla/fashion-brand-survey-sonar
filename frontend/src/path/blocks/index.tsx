@@ -56,7 +56,7 @@ const BLOCKS: Record<string, ComponentType<BlockProps>> = {
   reviews: Reviews,
 }
 
-export const hasBlock = (name: string) => name.split(':')[0] in BLOCKS
+export const hasBlock = (name: string | null | undefined): name is string => !!name && name.split(':')[0] in BLOCKS
 
 export function Block({ name, ...props }: { name: string } & BlockProps) {
   const View = BLOCKS[name.split(':')[0]]

@@ -149,7 +149,7 @@ export interface Question {
   secret: boolean
   host: boolean
   with_text: boolean
-  helper: string
+  helper: string | null
   answer: Answer | null
 }
 
@@ -167,7 +167,7 @@ export interface Topic {
   id: string
   title: string
   ask: string
-  helper: string
+  helper: string | null
   many: boolean
   night: boolean
   ground: string

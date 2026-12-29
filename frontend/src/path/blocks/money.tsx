@@ -164,7 +164,7 @@ function Channels({ channels }: { channels: Loose[] }) {
 
 /** Що виходить з грошима. На зустрічі кожна тема показує лише свою частину. */
 export function Money({ topic }: BlockProps) {
-  const part = topic?.helper.split(':')[1]
+  const part = topic?.helper?.split(':')[1]
   const { q } = useBlock('/money')
   return (
     <Loaded q={q}>
