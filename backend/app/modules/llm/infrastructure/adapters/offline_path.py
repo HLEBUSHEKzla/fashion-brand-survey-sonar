@@ -116,5 +116,54 @@ def literature(messages, system):
                        "measured": "deeds", "similar": "medium", "why_similar": "інші речі, але той самий вид рішення"} for d in _docs(messages)]}
 
 
-HANDLERS = {"research.queries": queries, "research.compare": literature, "prioritization.kinds": kinds, "journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
+FEATURES = [("що спиняє", r"сповза|муля|рветь|стрілк|тисне|незручн|зациплю", "Річ підводить у звичайний день"), ("ціна", r"грн|ціна|ціну|дорог|дешев|знижк", "Рахує, на скільки вистачить речі"),
+            ("що переконує", r"відгук|радять|подруг|фото|прикла", "Вірить тим, хто вже носив"), ("потреба", r"зручн|комфорт|тепл|щодня|робот", "Хоче забути про річ до вечора"),
+            ("що радує", r"гарн|подоба|колір|краси|любл", "Тішиться, коли річ помітили")]
+PATH = [("need", r"потріб|закінчил|порвал|стрілк", "Стара річ підвела"), ("search", r"шука|дивлю|інстаграм|сайт|магазин", "Шукає там, де вже купувала"),
+        ("compare", r"порівню|відгук|склад|розмір", "Порівнює розмір і відгуки"), ("buy", r"купую|купила|купил|замов", "Платить"), ("wear", r"ношу|носила|вдяга|сповза", "Носить цілий день")]
+DOUBTS = [("не вгадаю розмір", r"розмір"), ("порветься за раз", r"рветь|порвал|стрілк"), ("буде сповзати", r"сповза|з'їжджа"), ("задорого для такої речі", r"дорог")]
+
+
+def _said(docs: list[dict], pattern: str, limit: int) -> list[dict]:
+    """По одній цитаті від людини: перше речення, де є потрібне слово."""
+    out, seen = [], set()
+    for d in docs:
+        m = re.search(rf"[^.!?\n]*(?:{pattern})[^.!?\n]*[.!?…]?", d["text"], re.I)
+        if m and d.get("respondent") not in seen and len(out) < limit:
+            seen.add(d.get("respondent"))
+            out.append({"fragment_id": d["id"], "quote": m.group(0).strip()})
+    return out
+
+
+def people(messages, system):
+    docs = [{**dict(ATTR.findall(a)), "text": re.sub(r"^\[питання: .*?\]\n", "", body, flags=re.S)} for a, body in DOC.findall(system[-1]["text"])]
+    traits = [{"kind": k, "text": t, "quotes": q} for k, w, t in FEATURES if (q := _said(docs, w, 4))]
+    return {"portraits": [{"name": "Та, що купує надовго", "situation": "Річ потрібна на кожен день і має витримати його весь.", "traits": traits}] if traits else [],
+            "path": [{"stage": st, "does": does, "feels": "", "quotes": q} for st, w, does in PATH if (q := _said(docs, w, 2))],
+            "doubts": [{"text": t, "quotes": q} for t, w in DOUBTS if (q := _said(docs, w, 40))]}
+
+
+def propositions(messages, system):
+    found = json.loads(re.search(r"<conclusions>\n(.*?)\n</conclusions>", messages[0]["content"], re.S).group(1))
+    lead = [("Зранку вдягаєш і до вечора про річ не згадуєш.", "людей, яким важливіша ціна за раз"), ("Одна річ, яку помітять, навіть якщо решта звичайна.", "тих, хто шукає непомітне")]
+    return {"variants": [{"text": text, "for_keys": [c["key"]], "against_keys": [x["key"] for x in found if x["key"] != c["key"] and x["against"]][:1], "gives_up": gives, "rival": ""}
+                         for (text, gives), c in zip(lead, found)]}
+
+
+def book_check(messages, system):
+    """Офлайн помічає лише пряме: сором, крик великими літерами, знижку як головне."""
+    content = messages[0]["content"]
+    text = re.search(r"<text>\n(.*?)\n</text>", content, re.S).group(1)
+    rules = re.findall(r'<rule id="([^"]+)"[^>]*>(.*?)</rule>', content)
+    out = []
+    for sign, word, why in ((r"сховай|недолік|сором|схуд", r"сором|тіл", "Текст соромить за тіло, а ви домовилися цього не робити."), (r"лише сьогодні|встигни|останній шанс", r"тис|поспі|спок|крич", "Текст підганяє, а ви домовилися говорити спокійно.")):
+        m = re.search(rf"[^.!?\n]*(?:{sign})[^.!?\n]*[.!?…]?", text, re.I)
+        rule = next((i for i, t in rules if re.search(word, t, re.I)), None)
+        if m and rule:
+            out.append({"excerpt": m.group(0).strip(), "rule_id": rule, "why": why, "instead": ""})
+    asks = [t for w, t in ((r"доставк", "доставка"), (r"поверн|обмін", "обмін і повернення")) if re.search(w, text, re.I) and not any(re.search(w, r, re.I) for _, r in rules)]
+    return {"findings": out, "no_rule": asks}
+
+
+HANDLERS = {"brandbook.people": people, "brandbook.propositions": propositions, "brandbook.check": book_check, "research.queries": queries, "research.compare": literature, "prioritization.kinds": kinds, "journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
             "journey.objections": objections, "journey.materials": materials}

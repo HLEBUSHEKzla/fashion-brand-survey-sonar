@@ -51,13 +51,19 @@ def name_similarity(a: str, b: str) -> dict:
     return {**parts, "score": best, "check": best >= threshold("name_similarity", "manual_check")}
 
 
+def same_word(a: str, b: str) -> bool:
+    """Те саме слово в різних відмінках: «дощ» і «дощу», але не «сон» і «сонце»."""
+    a, b = a.strip().lower(), b.strip().lower()
+    p = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a == b or (p >= 3 and max(len(a), len(b)) - p <= (1 if p < 4 else 2 if p < 6 else 3))
+
+
 def association_match(intended: Sequence[str], answers: Sequence[Sequence[str]]) -> dict | None:
     """Частка людей, які назвали хоча б одне задумане слово. Порівнюємо за основою слова."""
     if not answers or not intended:
         return None
-    stem = lambda w: w.strip().lower()[: max(4, len(w.strip()) - 2)]  # noqa: E731
-    want = {stem(w) for w in intended if w.strip()}
-    hits = sum(any(stem(w) in want for w in words if w.strip()) for words in answers)
+    want = [w for w in intended if w.strip()]
+    hits = sum(any(same_word(w, x) for w in words if w.strip() for x in want) for words in answers)
     low, high = wilson_interval(hits, len(answers))
     return {"k": hits, "n": len(answers), "share": hits / len(answers), "low": low, "high": high}
 

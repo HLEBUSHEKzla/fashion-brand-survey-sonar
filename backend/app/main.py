@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select
 
 from app.modules.analysis.http.router import router as analysis_router
+from app.modules.brandbook import api as _brandbook_api  # noqa: F401
+from app.modules.brandbook.http.router import router as brandbook_router
 from app.modules.coding.http.router import router as coding_router
 from app.modules.competitors.http.router import router as competitors_router
 from app.modules.identity.api import Role, create_user, grant, has_users
@@ -93,7 +95,7 @@ async def on_model_error(_, exc):
 for r in (auth_router, projects_router, plan_router, ingestion_router, coding_router, analysis_router,
           prioritization_router, strategy_router, quant_router, search_router, knowledge_router, ideas_router,
           competitors_router, research_router, orchestration_router, reporting_router, llm_router,
-          methods_router, members_router, journey_router):
+          methods_router, members_router, journey_router, brandbook_router):
     app.include_router(r)
 
 

@@ -11,6 +11,7 @@ from app.modules.ingestion.api import corpus_documents, fragments
 from app.modules.llm.api import ModelRole, documents_block, get_gateway
 from app.modules.methods.api import faithfulness, is_verbatim
 from app.shared.db import Base, utcnow
+from app.shared.events import collect
 from app.shared.prompts import load_prompt
 
 HISTORY_TURNS = 4
@@ -68,14 +69,17 @@ def corpus_context(s: Session, project_id: int) -> tuple[str, dict[str, dict]]:
 
 def ask(s: Session, project_id: int, user_id: int, question: str) -> dict:
     corpus, by_code = corpus_context(s, project_id)
-    if not by_code:
-        raise ValueError("Корпус порожній: спершу імпортуйте дані")
+    pages = [x for part in collect(s, "ChatSources", {"project_id": project_id}) for x in part["sources"]]
+    if not by_code and not pages:
+        raise ValueError("Ще немає ні відповідей людей, ні рішень у книзі: питати поки ні про що")
+    by_code |= {p["id"]: {"code": p["id"], "text": p["text"], "respondent": p["title"], "source_type": "book"} for p in pages}
     history = list(s.scalars(select(ChatMessageRow).where(ChatMessageRow.project_id == project_id,
                                                           ChatMessageRow.user_id == user_id)
                              .order_by(ChatMessageRow.id.desc()).limit(HISTORY_TURNS)))[::-1]
     hist = "".join(f"<turn>\nПитання: {h.question}\nВідповідь: {h.answer}\n</turn>\n" for h in history)
     system, _ = load_prompt("search", "chat", goods=get_context(s, project_id).goods)
-    user = (f"<history>\n{hist}</history>\n" if hist else "") + f"<question>\n{question}\n</question>"
+    shelf = "\n".join(f'<page id="{p["id"]}" title="{p["title"]}">\n{p["text"]}\n</page>' for p in pages)
+    user = (f"<brand_book>\n{shelf}\n</brand_book>\n" if pages else "") + (f"<history>\n{hist}</history>\n" if hist else "") + f"<question>\n{question}\n</question>"
     res = get_gateway().run(task="search.chat", system=system, user=user, schema=AnswerOut, effort="low",
                             max_tokens=8000, cached_context=corpus, project_id=project_id)
     out = res.parsed

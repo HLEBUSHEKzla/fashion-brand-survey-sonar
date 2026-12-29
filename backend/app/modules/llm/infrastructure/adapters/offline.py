@@ -219,13 +219,14 @@ def _chat(messages, system):
     corpus = system[-1]["text"] if system else ""
     q = re.search(r"<question>\n(.*?)\n</question>", messages[0]["content"], re.S).group(1).lower()
     words = [w[:5] for w in re.findall(r"[а-яіїєґ']{4,}", q) if w not in ("кажуть", "скільки", "респонденти", "люди", "чому")]
-    hits = [f for f in _fragments(corpus) if any(w in f["text"].lower() for w in words)][:6]
+    pages = [{"id": i, "respondent": t, "text": body} for i, t, body in re.findall(r'<page id="([^"]+)" title="([^"]*)">\n(.*?)\n</page>', messages[0]["content"], re.S)]
+    hits = [f for f in pages + _fragments(corpus) if any(w in f["text"].lower() for w in words)][:6]
     if not hits:
         return {"citations": [], "answer": "У корпусі не знайшлося фрагментів про це.", "claims": [],
                 "respondents_for": 0, "respondents_against": 0, "insufficient_evidence": "Офлайн-пошук за ключовими словами нічого не знайшов."}
-    resp = {f["respondent"] for f in hits}
+    resp = {f["respondent"] for f in hits if not f["id"].startswith("book:")}
     cites = [{"fragment_id": f["id"], "quote": _sentence(f["text"], next(w for w in words if w in f["text"].lower()))} for f in hits]
-    return {"citations": cites, "answer": f"Про це говорять щонайменше {len(resp)} респондентів (офлайн-пошук за словами, без аналізу моделлю).",
+    return {"citations": cites, "answer": ("Про це вже є запис у книзі бренду. " if len(resp) < len({f["respondent"] for f in hits}) else "") + f"Серед людей про це говорять щонайменше {len(resp)} (офлайн-пошук за словами, без аналізу моделлю).",
             "claims": [{"text": "Тему згадують кілька респондентів", "fragment_ids": [f["id"] for f in hits]}],
             "respondents_for": len(resp), "respondents_against": 0, "insufficient_evidence": None}
 

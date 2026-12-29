@@ -8,7 +8,7 @@ branch_labels = None
 depends_on = None
 
 NEW_TABLES = ["journey_answers", "journey_meetings", "journey_decisions", "journey_hints", "journey_findings", "journey_checks", "journey_sheets",
-              "forecasts", "behavior_tests", "imports", "external_evidence"]
+              "forecasts", "behavior_tests", "imports", "external_evidence", "brand_names", "brand_platforms", "brand_drafts"]
 NEW_COLUMNS = [
     ("projects", sa.Column("category", sa.String(120), server_default="")),
     ("projects", sa.Column("platform", sa.Text(), server_default="")),
