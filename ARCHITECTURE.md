@@ -15,7 +15,7 @@
 | [`integrations`](backend/app/modules/integrations/README.md) | Google Таблиці | немає |
 | [`coding`](backend/app/modules/coding/README.md) | кодбук, кодування, перевірка цитат, надійність, золотий набір | codebooks, code_assignments, gold_codings, coding_notes, reliability_runs |
 | [`analysis`](backend/app/modules/analysis/README.md) | теми, NMF, крива насичення, глибинний шар | themes, insights, topic_models, saturation |
-| [`prioritization`](backend/app/modules/prioritization/README.md) | пошук спростувань, сигнали, рівні, гіпотези команди, перевірка слів ділом, зв'язки між відповідями | signals, hypothesis_checks, behavior_tests |
+| [`prioritization`](backend/app/modules/prioritization/README.md) | пошук спростувань, сигнали, рівні, гіпотези команди, перевірка слів ділом, зв'язки між відповідями, кола людей, бажання засновників поруч зі словами людей | signals, hypothesis_checks, behavior_tests, audience_choices, founder_wishes, vision_points, point_clashes |
 | [`strategy`](backend/app/modules/strategy/README.md) | скептик, альтернативи, бізнес-картка | alternatives |
 | [`quant`](backend/app/modules/quant/README.md) | друга хвиля | wave2 |
 | [`search`](backend/app/modules/search/README.md) | чат з корпусом | chat_messages |
@@ -46,7 +46,7 @@ orchestration  → survey_plan, ingestion, coding, analysis, prioritization, str
 reporting      → survey_plan, ingestion, coding, analysis, prioritization, strategy, quant,
                  orchestration, projects
 brandbook      → journey, prioritization, competitors, knowledge, search, projects, llm, methods
-collection     → journey, finance, prioritization, ideas, projects, methods
+collection     → journey, finance, prioritization, ingestion, ideas, projects, methods
 finance        → journey, projects, methods
 journey        → identity, projects, llm, methods
 quant          → analysis, prioritization, strategy, projects, llm, methods
@@ -81,6 +81,10 @@ HTTP-рівень    → identity
 | `BookPages` | блоки сторінок книги | finance, collection |
 | `ChatSources` | рішення команди для відповідей чату | brandbook |
 | `ExternalContradictions` | де наукові праці суперечать висновку | research |
+| `SalesNeeded` | скільки речей на місяць треба продати, щоб вийти в нуль | finance |
+| `OwnCorrection` | яка частка обіцянок справдилася в минулих продажах | collection |
+| `RealCost` | справжня собівартість речей із зразків і пропозицій виробників | collection |
+| `PrivateTexts` | слова засновників, які не можна пускати в пошук | journey |
 
 ### Кеш читання
 
@@ -101,6 +105,17 @@ HTTP-рівень    → identity
 - Рішення з кроків складають платформу бренду. Вона замінює текстове поле ДНК у промптах.
 - У трьох точках (аудиторія, гроші, партія) друга модель шукає заперечення, не бачачи міркувань першої.
 - Прогнози записуються до результату й звіряються з фактом на кроці 10.
+
+### Дві сторони й кола людей
+
+- Коло описує команда за тим, як людина живе. Запитання про ставлення до ідеї ознакою бути не можуть: сервер їх не приймає.
+- Опис зберігається разом із переліком анкет, які на той час уже прийшли. Тому видно, хто підтверджує коло, а за ким його й намалювали.
+- Бажання засновників і слова людей лежать окремо і так само окремо показані. Спільного бала, списку чи поради немає.
+- Коли висновок формулюють інакше, `prioritization` публікує `ClaimReworded`: перевірки ділом, оцінки засновників і знайдені праці лишаються при ньому.
+
+### Що йде в пошук
+
+Кожен запит до каталогу праць або в інтернет спершу перевіряє код. Якщо в ньому трапилося ім'я учасника, назва бренду чи уривок із текстів засновників, запит не відправляється.
 
 ## Як проходить дослідження
 

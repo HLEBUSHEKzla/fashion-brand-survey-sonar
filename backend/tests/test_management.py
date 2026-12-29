@@ -109,6 +109,17 @@ def test_rate_limit_window():
     assert allow("t", who, 2, now=61)
 
 
+def test_every_paid_route_is_limited(client):
+    """Нова дія з моделлю має потрапити під обмеження частоти. Перелік зведено руками: код не знає, хто викликає модель."""
+    from app.shared.ratelimit import _PAID
+    routes = {p for p, ms in client.app.openapi()["paths"].items() if "post" in ms}
+    paid = ["/chat", "/research", "/research/literature", "/pipeline/run", "/plan/audit/run", "/wave2/pilot", "/ideas/{idea_id}/assess", "/competitors/{competitor_id}/analyze",
+            "/knowledge/{doc_id}/check", "/journey/steps/{n}/clarify", "/journey/steps/{n}/materials", "/journey/steps/{n}/meeting", "/journey/steps/{n}/hints/check",
+            "/journey/steps/{n}/topics/{topic_id}/objections", "/book/checks", "/book/people", "/book/propositions"]
+    base = "/api/projects/{project_id}"
+    assert {base + x for x in paid} == {p for p in routes if _PAID.search(p)}
+
+
 def test_methods_registry_has_sources(client, viewer):
     data = client.get("/api/methods", headers=viewer).json()["methods"]
     assert len(data) >= 20 and all(m["source_url"].startswith("https://") for m in data)

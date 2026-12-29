@@ -6,13 +6,13 @@
 
 ## Сутності
 
-- `projects` (`ProjectRow`): `id`, `name`, `description`, `brand_dna`, `research_goals`, `created_at`.
+- `projects` (`ProjectRow`): `id`, `name`, `description`, `category` (що робить бренд, словами команди), `brand_dna`, `research_goals`, `created_at`.
 - `waves` (`WaveRow`): `id`, `project_id`, `number`, `name`.
 
 ## Публічний API (`api.py`)
 
 - `get_context(s, project_id) -> ProjectContext` (`id`, `name`, `brand_dna`, `research_goals`)
-- `create_project(s, name, description="")`
+- `create_project(s, name, description="", category="")`
 - `set_brand(s, project_id, brand_dna, research_goals)`
 - `delete_project(s, project_id)`
 
