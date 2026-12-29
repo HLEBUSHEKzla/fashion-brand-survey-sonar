@@ -7,7 +7,7 @@ from app.modules.journey.infrastructure.models import ForecastRow
 from app.modules.methods.api import brier
 from app.shared.db import utcnow
 
-GROUPS = {None: "без рівня", 1: "спостереження", 2: "сигнал", 3: "підтверджено", 4: "перевірено поведінкою"}
+GROUPS = {None: "без рівня", 1: "поки здогад", 2: "повторюється в людей", 3: "спиратися можна", 4: "перевірено вчинком"}
 
 
 def add(s: Session, project_id: int, step: int, statement: str, probability: float, user_id: int | None = None, level: int | None = None, about: str = "") -> ForecastRow:
