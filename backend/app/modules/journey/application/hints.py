@@ -114,7 +114,7 @@ def for_step(s: Session, project_id: int, n: int, viewer_id: int | None = None, 
     for h in step.hints:
         if h.when and expr.true(h.when, facts):
             used = used_facts(h, facts)
-            found.append(_out(h, fill(h.text, facts), digest(used), {"facts": used}))
+            found.append(_out(h, fill(h.text, facts), digest(used), {"facts": used, "why": fill(h.why, facts), "source": fill(h.source, facts)}))
     found += _findings(s, project_id, step, viewer_id)
     rows = s.scalars(select(DismissedHintRow).where(DismissedHintRow.project_id == project_id))
     gone = {(d.code, d.basis) for d in rows if not _alone(d) or d.user_id == viewer_id}

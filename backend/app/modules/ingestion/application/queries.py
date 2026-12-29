@@ -75,7 +75,7 @@ def groups(s: Session, project_id: int) -> dict:
 
 def _facts(s: Session, payload: dict) -> dict:
     g = groups(s, payload["project_id"])
-    return {"people": g["people"], "strangers": g["strangers"], "minors_share": g["minors_share"]}
+    return {"people": g["people"], "strangers": g["strangers"], "people_unmarked": g["unknown"], "minors_share": g["minors_share"]}
 
 
 answer("JourneyFacts", _facts)
