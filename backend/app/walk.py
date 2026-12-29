@@ -106,6 +106,17 @@ class Walk:
         seen = {h["code"] for h in self.seen(step)}
         self.report[step]["on_the_way"] = {"found": sorted(seen & set(a["hints"])), "missed": sorted(set(a["hints"]) - seen)}
 
+    def _wishes(self, a, step) -> None:
+        """Кожен засновник оцінює всі пункти: названі явно, решта «байдуже»."""
+        points = [(i["point"], i["title"]) for i in self.call("get", "/sides")["items"]]
+        for who, wants in a["wishes"].items():
+            lost = [t for t in wants if not any(t in point or t in title for point, title in points)]
+            if lost:
+                raise RuntimeError(f"Такого люди не казали, а засновник це оцінив: {', '.join(lost)}")
+            for point, title in points:
+                wish = next((w for t, w in wants.items() if t in point or t in title), 1)
+                self.call("put", "/sides/wishes", who, json={"point": point, "wish": wish})
+
     def _forecast(self, a, step) -> None:
         f = next(x for x in self.call("get", "/journey/forecasts")["items"] if a["forecast"] in x["statement"])
         self.call("post", f"/journey/forecasts/{f['id']}", json=a["json"])
