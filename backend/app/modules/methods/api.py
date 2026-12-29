@@ -84,8 +84,61 @@ from app.modules.methods.domain.calculators.van_westendorp import (
     van_westendorp,
 )
 from app.modules.methods.domain.calculators.verbatim import is_verbatim, normalize_text
+from app.modules.methods.domain.calculators.decisions import (
+    assumption_priority,
+    brier,
+    check_price_limit,
+    equal_weights,
+    rank_gap,
+    rank_gap_words,
+    two_group_size,
+)
+from app.modules.methods.domain.calculators.answers import (
+    CAUSE,
+    EXPERIENCE,
+    FUTURE,
+    KIND_LABELS,
+    RUNGS,
+    attention_signs,
+    intent_margin,
+    level_ceiling,
+    own_correction,
+    question_versions,
+    removal_margin,
+    repeat_agreement,
+)
+from app.modules.methods.domain.calculators.naming import (
+    association_match,
+    name_similarity,
+    value_coverage,
+)
+from app.modules.methods.domain.calculators.money import (
+    break_even,
+    cash_flow,
+    corrected_price,
+    discount_effect,
+    markup,
+    sensitivity,
+    simulate,
+    unit_cost,
+    unit_net,
+)
+from app.modules.methods.domain.calculators.collection import (
+    abc_classes,
+    batch_quantity,
+    best_sets,
+    demand_test_size,
+    doubts_coverage,
+    random_combination,
+    reference_sameness,
+    size_shares,
+    test_outcome,
+    theme_depth,
+    true_demand,
+    weeks_left,
+)
 from app.modules.methods.domain.entities import Method, SourceRef
-from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, list_methods
+from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, list_methods, param, threshold
 
 __all__ = [
     "criteria",
@@ -173,4 +226,50 @@ __all__ = [
     # А17
     "faithfulness",
     "unsupported_indices",
+    # шлях створення бренду
+    "param",
+    "threshold",
+    "assumption_priority",
+    "brier",
+    "check_price_limit",
+    "equal_weights",
+    "rank_gap",
+    "rank_gap_words",
+    "two_group_size",
+    "CAUSE",
+    "EXPERIENCE",
+    "FUTURE",
+    "KIND_LABELS",
+    "RUNGS",
+    "attention_signs",
+    "intent_margin",
+    "level_ceiling",
+    "own_correction",
+    "question_versions",
+    "removal_margin",
+    "repeat_agreement",
+    "association_match",
+    "name_similarity",
+    "value_coverage",
+    "break_even",
+    "cash_flow",
+    "corrected_price",
+    "discount_effect",
+    "markup",
+    "sensitivity",
+    "simulate",
+    "unit_cost",
+    "unit_net",
+    "abc_classes",
+    "batch_quantity",
+    "best_sets",
+    "demand_test_size",
+    "doubts_coverage",
+    "random_combination",
+    "reference_sameness",
+    "size_shares",
+    "test_outcome",
+    "theme_depth",
+    "true_demand",
+    "weeks_left",
 ]

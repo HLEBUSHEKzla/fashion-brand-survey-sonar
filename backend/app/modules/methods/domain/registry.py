@@ -12,8 +12,9 @@ from __future__ import annotations
 import copy
 
 from app.modules.methods.domain.entities import Method
+from app.modules.methods.domain.registry_brand import BRAND_METHODS
 
-REGISTRY_VERSION = "2026-12-28"
+REGISTRY_VERSION = "2026-12-29"
 
 _METHODS: tuple[Method, ...] = (
     Method(
@@ -322,6 +323,8 @@ _METHODS: tuple[Method, ...] = (
         params={"statement_format": "напрям + метрика + об'єкт + уточнення контексту"},
     ),
 )
+
+_METHODS += BRAND_METHODS
 
 _BY_ID: dict[str, Method] = {m.method_id: m for m in _METHODS}
 if len(_BY_ID) != len(_METHODS):  # pragma: no cover - захист від дублювання id
