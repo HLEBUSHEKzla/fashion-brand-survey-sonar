@@ -13,15 +13,18 @@ from statistics import median
 
 
 def _far(s: Session, project_id: int) -> tuple[float | None, str | None]:
-    """Наскільки «схожий на нас» бренд дорожчий чи дешевший. Беремо лише тих, кого назвали схожими, або всіх, якщо не назвали."""
+    """Наскільки «схожий на нас» бренд дорожчий чи дешевший. Беремо лише тих, кого назвали схожими, або всіх, якщо не назвали.
+
+    У бренду буває кілька категорій, а ціну люди називали за одну річ. Тому порівнюємо з найближчою ціною: рюкзак не робить дорогим того, хто шиє й сумки.
+    """
     rows = [c for c in competitors(s, project_id) if c["facts"]["prices"]]
-    words = " ".join(str(a["text"]) + str(a["value"] or "") for a in values_of(s, project_id, "q2.3")).lower()
-    alike = [c for c in rows if c["name"].lower() in words.split("не ми")[0]] or rows
+    said = [str(x).lower() for a in values_of(s, project_id, "q2.3") for x in [*a["text"].splitlines(), *(a["value"] if isinstance(a["value"], list) else [])]]
+    alike = [c for c in rows if any(c["name"].lower() in x for x in said if not x.strip().startswith("не ми"))] or rows
     checks = answer_checks(s, project_id)["price"]
     ours = checks["corrected"] if checks else median([p["median"] for p in price_map(s, project_id)] or [0])
     if not ours or not alike:
         return None, None
-    ratio = {c["name"]: max(m / ours, ours / m) for c in alike if (m := median(p["price"] for p in c["facts"]["prices"]))}
+    ratio = {c["name"]: min(max(p["price"] / ours, ours / p["price"]) for p in c["facts"]["prices"]) for c in alike}
     top = max(ratio, key=ratio.get)
     return round(ratio[top], 1), top
 
