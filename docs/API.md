@@ -161,7 +161,8 @@
 | Метод | Шлях | Роль | Що робить |
 | --- | --- | --- | --- |
 | GET | `/journey` | viewer | усі кроки: стан, що вирішено, що змінилося |
-| GET | `/journey/steps/{n}` | viewer | екран кроку: до трьох вказівок, чого бракує, головна дія |
+| GET | `/journey/map` | viewer | увесь шлях: запитання, теми, робочі екрани й мінімум кожного кроку |
+| GET | `/journey/steps/{n}` | viewer | екран кроку: головна дія, вказівки, усе, що є на кроці, і чого бракує |
 | GET | `/journey/steps/{n}/prepare` | viewer | запитання для підготовки і власні відповіді |
 | PUT | `/journey/steps/{n}/answers/{question_id}` | founder | зберегти чернетку відповіді · `{text, value, unknown}` |
 | POST | `/journey/steps/{n}/answers/send` | founder | надіслати: після цього видно відповіді інших |
