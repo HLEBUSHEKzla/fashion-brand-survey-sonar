@@ -12,6 +12,7 @@ modules =
     app.modules.ingestion.domain
     app.modules.analysis.domain
     app.modules.identity.domain
+    app.modules.brandbook.domain
 
 [importlinter:contract:methods-pure]
 name = Реєстр методик не залежить від інших модулів
@@ -56,3 +57,6 @@ forbidden_modules =
     app.modules.survey_plan
     app.modules.knowledge
     app.modules.ideas
+    app.modules.brandbook
+    app.modules.finance
+    app.modules.collection

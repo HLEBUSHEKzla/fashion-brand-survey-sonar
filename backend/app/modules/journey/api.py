@@ -2,7 +2,7 @@
 from app.modules.journey.application.answers import values_of, visible, votes
 from app.modules.journey.application.decisions import by_slot, current as current_decisions, history, lines, mark_changed, out as decision_out
 from app.modules.journey.application.facts import gather as gather_facts, names as short_list
-from app.modules.journey.application.forecasts import add as add_forecast, listing as forecasts
+from app.modules.journey.application.forecasts import add as add_forecast, listing as forecasts, settle as settle_forecast
 from app.modules.journey.application.setup import is_host, pack_ids, participants, project_steps
 from app.modules.journey.application.sheets import get as sheet, put as put_sheet, view as sheet_view
 from app.modules.journey.application.state import forecast_made
@@ -11,5 +11,5 @@ from app.modules.journey.domain.wording import counted, number, plural
 from app.modules.journey.infrastructure.templates import all_packs
 
 __all__ = ["values_of", "visible", "votes", "by_slot", "current_decisions", "history", "lines", "mark_changed", "decision_out", "gather_facts", "short_list",
-           "add_forecast", "forecasts", "is_host", "pack_ids", "participants", "project_steps", "sheet", "put_sheet", "sheet_view", "forecast_made",
+           "add_forecast", "forecasts", "settle_forecast", "is_host", "pack_ids", "participants", "project_steps", "sheet", "put_sheet", "sheet_view", "forecast_made",
            "GROUNDS", "counted", "number", "plural", "all_packs"]

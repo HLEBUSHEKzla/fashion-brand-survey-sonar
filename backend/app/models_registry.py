@@ -7,6 +7,7 @@ from pathlib import Path
 from app.modules.analysis.infrastructure import models as _analysis  # noqa: F401
 from app.modules.brandbook.infrastructure import models as _brandbook  # noqa: F401
 from app.modules.coding.infrastructure import models as _coding  # noqa: F401
+from app.modules.collection.infrastructure import models as _collection  # noqa: F401
 from app.modules.competitors.application import commands as _competitors  # noqa: F401
 from app.modules.finance.infrastructure import models as _finance  # noqa: F401
 from app.modules.ideas.application import commands as _ideas  # noqa: F401
