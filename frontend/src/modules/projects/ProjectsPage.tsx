@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Pencil, Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { PIPELINE_STATUS, normalizePipeline } from '../pipeline/model'
+import { pathApi } from '@/path/api'
 import { api, type Project } from '@/lib/api'
 import { useApi } from '@/lib/useApi'
 import { useAuth } from '@/lib/auth'
@@ -35,7 +35,7 @@ export function ProjectsPage() {
     setDemoNote(undefined)
     try {
       await api.loadDemo(p.id)
-      setDemoNote({ id: String(p.id), text: 'Демо-набір завантажено. Відкрий проєкт і запусти конвеєр.' })
+      setDemoNote({ id: String(p.id), text: 'Приклад завантажено. Відкрий проєкт: дані чекають на розбір.' })
       await projects.reload()
     } catch (e) {
       setDemoNote({ id: String(p.id), text: (e as Error).message, error: true })
@@ -63,10 +63,10 @@ export function ProjectsPage() {
           <div>
             <p className="label-caps mb-4 text-primary">Проєкти</p>
             <h1 className="display-1">
-              твої <em>дослідження</em>
+              твої <em>бренди</em>
             </h1>
             <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
-              Кожен проєкт — одне дослідження аудиторії: план, сирі дані, кодбук, сигнали з доказами і журнал рішень команди.
+              Кожен проєкт — один бренд: від першої розмови засновників до партії й того, що після неї.
             </p>
           </div>
           <CreateProjectDialog onCreated={(p) => nav(`/projects/${p.id}`)} />
@@ -78,7 +78,7 @@ export function ProjectsPage() {
           empty={items.length === 0}
           onRetry={projects.reload}
           emptyTitle="Ще немає проєктів"
-          emptyHint="Створи проєкт, а потім завантаж в нього демо-набір: 30 форм, 8 інтерв’ю і 3 розшифровки."
+          emptyHint="Створи проєкт, і Сонар поставить перші запитання."
         >
           <ul className="grid gap-8 xl:grid-cols-2">
             {items.map((p) => (
@@ -125,11 +125,11 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Новий проєкт</DialogTitle>
-          <DialogDescription>Після створення відкриється покроковий старт: ДНК бренду → план → дані → запуск.</DialogDescription>
+          <DialogDescription>Одразу відкриється перший крок: кілька запитань про те, яким буде бренд. Категорію й решту можна вказати пізніше.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Назва" htmlFor="pname">
-            <Input id="pname" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Напр., Бренд колгот — дослідження 2027" />
+            <Input id="pname" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Робоча назва бренду" />
           </Field>
           <Field label="Опис" htmlFor="pdesc">
             <Textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -146,32 +146,16 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
   )
 }
 
-/** Що робити далі — за станом конвеєра. Лише опис, без порад щодо бізнесу. */
-function nextStep(st: ReturnType<typeof normalizePipeline>, respondents: number | undefined): string {
-  if (respondents === 0) return 'Далі: ДНК бренду, план і дані — покроковий старт усередині проєкту.'
-  const status = (st.status ?? '').toLowerCase()
-  if (st.gate) return `Далі: рішення команди — «${st.gate.title}».`
-  if (status === 'running' || st.running) return 'Конвеєр зараз працює.'
-  if (status === 'failed') return 'Етап завершився з помилкою — подивись «Огляд».'
-  if (status === 'stopped') return 'Команда зупинила конвеєр. Щоб іти далі, перезапусти потрібний етап в «Огляді».'
-  if (status === 'done') return 'Конвеєр завершено: звіт і друга хвиля готові до перегляду.'
-  const firstPending = st.stages.find((s) => s.status === 'pending')
-  return firstPending ? `Далі: запуск етапу «${firstPending.label}».` : 'Відкрий «Огляд», щоб продовжити.'
-}
-
 function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onChanged: () => void; demoBusy: boolean; onDemo: () => Promise<void>; note?: { text: string; error?: boolean } }) {
-  const pipe = useApi(() => api.pipeline(p.id), [p.id, note])
+  const path = useApi(() => pathApi(String(p.id)).overview(), [p.id, note])
   const resp = useApi(() => api.respondents(p.id), [p.id, note])
-  const st = normalizePipeline(pipe.data)
   const nResp = resp.loading || resp.error ? undefined : list(resp.data, 'respondents').length
-  const done = st.stages.filter((s) => s.status === 'done').length
+  const now = path.data?.steps.find((x) => x.n === path.data?.current)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [demoAsk, setDemoAsk] = useState(false)
   const [newName, setNewName] = useState(p.name)
-  const canEdit = p.role !== 'viewer'
+  const canEdit = p.role === 'owner' || p.role === 'analyst'
   const isOwner = p.role === 'owner'
-  const status = (st.status ?? '').toLowerCase()
   return (
     <Card className="flex h-full flex-col">
       <CardHeader>
@@ -186,22 +170,16 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onC
         {p.description && <CardDescription>{p.description}</CardDescription>}
       </CardHeader>
       <CardContent className="flex-1 space-y-2 text-sm">
-        {pipe.loading ? (
-          <p className="text-muted-foreground">Перевіряємо стан…</p>
-        ) : pipe.error ? (
-          <p className="text-muted-foreground">Стан конвеєра недоступний.</p>
-        ) : (
+        {path.loading ? (
+          <p className="text-muted-foreground">Дивимось, де ви зупинилися…</p>
+        ) : now ? (
           <>
-            <p className="flex flex-wrap items-center gap-2">
-              <Badge variant={status === 'failed' ? 'destructive' : status === 'waiting' ? 'accent' : 'outline'}>{PIPELINE_STATUS[status] ?? (status || 'не запускався')}</Badge>
-              <span className="text-muted-foreground">
-                {done} з {st.stages.length} етапів
-                {nResp !== undefined && ` · ${nResp} респонд.`}
-              </span>
+            <p className="text-lg">
+              Крок {now.n}. {now.title}
             </p>
-            <p className="text-muted-foreground">{nextStep(st, nResp)}</p>
+            <p className="text-muted-foreground">{now.state_words}</p>
           </>
-        )}
+        ) : null}
         {note && (
           <p role={note.error ? 'alert' : 'status'} className={note.error ? 'text-destructive' : 'font-bold'}>
             {note.text}
@@ -214,9 +192,9 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onC
             Відкрити
           </Link>
         </Button>
-        {canEdit && (
-          <Button variant="outline" onClick={() => (nResp === 0 ? void onDemo() : setDemoAsk(true))} disabled={demoBusy || nResp === undefined}>
-            {demoBusy ? 'Завантажуємо…' : 'Демо-набір'}
+        {canEdit && nResp === 0 && (
+          <Button variant="outline" onClick={() => void onDemo()} disabled={demoBusy}>
+            {demoBusy ? 'Завантажуємо…' : 'Спробувати на прикладі'}
           </Button>
         )}
         {canEdit && (
@@ -249,7 +227,7 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onC
       {deleting && (
         <ConfirmDialog
           title="Видалити проєкт назавжди?"
-          description="Буде видалено дані респондентів, кодбук, сигнали, рішення й звіти. Відновити не вийде."
+          description="Зникнуть відповіді людей, рішення, книга бренду й розрахунки. Відновити не вийде."
           confirmLabel="Видалити назавжди"
           destructive
           typeToConfirm={p.name}
@@ -258,16 +236,6 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onC
             onChanged()
           }}
           onClose={() => setDeleting(false)}
-        />
-      )}
-      {demoAsk && (
-        <ConfirmDialog
-          title="Замінити дані демо-набором?"
-          description={`У проєкті вже є ${nResp ?? 'якісь'} респондентів і результати аналізу. Демо-набір замінить дані, кодбук і результати етапів; журнал рішень залишиться.`}
-          confirmLabel="Замінити даними демо"
-          destructive
-          onConfirm={async () => onDemo()}
-          onClose={() => setDemoAsk(false)}
         />
       )}
     </Card>

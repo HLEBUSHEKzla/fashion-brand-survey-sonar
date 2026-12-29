@@ -44,7 +44,7 @@ export function LoginPage() {
         <h1 className="display-1 mt-10 max-w-4xl">
           почуй свою <em>аудиторію</em>
         </h1>
-        <p className="mt-6 max-w-xl text-lg text-muted-foreground">Сигнали з доказами. Рішення — за тобою і командою.</p>
+        <p className="mt-6 max-w-xl text-lg text-muted-foreground">Що люди сказали насправді — і що з цим робити далі. Вирішує команда.</p>
       </div>
       <div className="mt-auto w-full max-w-md">
         <h2 className="mb-2 font-serif text-2xl italic">Вхід</h2>

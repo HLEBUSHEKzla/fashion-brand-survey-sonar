@@ -7,7 +7,7 @@ import yaml
 from app.shared.config import ROOT_DIR
 
 SRC = ROOT_DIR / "frontend" / "src"
-SCREENS = sorted([*(SRC / "path").rglob("*.ts*")])
+SCREENS = sorted([*(SRC / "path").rglob("*.ts*"), SRC / "modules/projects/ProjectsPage.tsx", SRC / "modules/identity/LoginPage.tsx"])
 TEMPLATES = sorted((ROOT_DIR / "backend/app/modules/journey/templates").rglob("*.yaml"))
 BANNED = re.compile(r"\b(конвеєр\w*|прог[оі]н\w{0,4}|респондент\w*|кодбук\w*|код(?:и|ів|ами|ах)|сигнал\w*|рів(?:ень|ня|ні|нем) доказовості|скептик\w*"
                     r"|хвил(?:я|і|ю|ею|ь|ями|ях)|маркап\w*|statement-р[іе]ч\w*|JTBD|CJM|ToV|УТП|BEP)\b", re.I)
