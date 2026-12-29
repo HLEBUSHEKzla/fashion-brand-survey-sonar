@@ -65,6 +65,8 @@ export function MethodsPage() {
                       )}
                     </p>
                   )}
+                  {str(x, 'conditions') && <p className="text-sm"><span className="font-medium">Коли рахуємо: </span>{str(x, 'conditions')}.</p>}
+                  {str(x, 'example') && <p className="text-sm"><span className="font-medium">Приклад: </span>{str(x, 'example')}.</p>}
                   {params && typeof params === 'object' && Object.keys(params).length > 0 && (
                     <div>
                       <h3 className="mb-1 label-caps text-muted-foreground">Параметри</h3>

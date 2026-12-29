@@ -6,8 +6,8 @@
 
 - Методики, пороги й параметри за замовчуванням записані в `domain/registry.py`. Калькулятори беруть значення за замовчуванням саме звідти.
 - `get_method(id)` на невідомий id кидає `KeyError`: агент не може рахувати методикою поза реєстром і передає питання людині.
-- `verified=False` означає «звірити»: значення взяте з вторинних джерел. Зараз так позначені `cvi` та `opportunity_odi`.
-- Версія реєстру `REGISTRY_VERSION` = `2026-12-28`.
+- `verified=False` означає «звірити»: значення взяте з вторинних джерел. Зараз так позначені `cvi`, `opportunity_odi`, `rank_gap`, `fit_check`.
+- Версія реєстру `REGISTRY_VERSION` = `2026-12-29`.
 - Рівень доказовості сигналу виставляє код (`evidence_level`), а не модель.
 
 Методики, де основну роботу робить LLM (QAS-99, кодування, теми, скептик, зовнішній погляд, JTBD), є в реєстрі з джерелами й параметрами; тут для них лише детерміновані перевірки (дослівність цитат, faithfulness). Таблиць у модуля немає.
@@ -53,6 +53,64 @@
 | `cerqual_confidence` | — | [Lewin та ін., 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5791047/) | 4 рівні довіри; пристосування до одного дослідження є проєктним рішенням |
 | `wilson_interval` | — | [Brown, Cai, DasGupta, 2001](https://doi.org/10.1214/ss/1009213286); Wilson, 1927 | 95% |
 | `code_self_check` | — | [самоперевірка міток, 2025](https://arxiv.org/abs/2511.09785) | на даних Сонара ефект не міряли |
+
+<!-- шлях -->
+### Методи шляху бренду
+
+Описані в `domain/registry_brand.py` і `domain/registry_goods.py`. Умову, приклад і межу кожного методу зібрано в `domain/guide.py`, на екрані «Методики» їх видно поруч.
+
+| id | Що робить | Джерело | На чому перевірити |
+| --- | --- | --- | --- |
+| `assumption_queue` | Черга припущень | [Правило порядку Сонара](https://www.ie.edu/research/research-publications/a-scientific-approach-to-entrepreneurial-decision-making-large-scale-replication-and-extension/) | важливість 3, рівень 1 проти важливості 2, рівень 3 → 9 і 2 |
+| `rank_gap` | Розрив рангів між засновниками | [Diaconis, Graham, 1977. Spearman's footrule as a measure of disarray](https://doi.org/10.1111/j.2517-6161.1977.tb01624.x) | 1-2-3-4-5 проти 3-1-2-5-4 → 6 з 12, тобто 0,5 |
+| `two_groups` | Скільки людей у двох групах | [Fleiss, Levin, Paik. Statistical Methods for Rates and Proportions](https://doi.org/10.1002/0471445428) | 30% проти 65% → 31 людина в кожній групі |
+| `brier_score` | Бал Браєра | [Brier, 1950; Mellers та ін., 2014](https://doi.org/10.1177/0956797614524255) | 0,8 і збулося; 0,6 і не збулося → 0,20 |
+| `check_price` | Ціна додаткової перевірки | [Howard, 1966. Information Value Theory](https://doi.org/10.1109/TSSC.1966.300074) | p = 0,6, виграш 60 000, втрата 50 000 → не більше 20 000 |
+| `equal_weights` | Рівні ваги критеріїв | [Dawes, 1979. The robust beauty of improper linear models](https://www.cmu.edu/dietrich/sds/docs/dawes/the-robust-beauty-of-improper-linear-models-in-decision-making.pdf) | 5+4+2 проти 3+3+5 → 11 і 11, вибір хиткий |
+| `claim_ceiling` | Стеля рівня за видом твердження | [Arts, Frambach, Bijmolt, 2011; правила Сонара](https://ideas.repec.org/a/eee/ijrema/v28y2011i2p134-144.html) | «куплю за 1200» і лише слова → не вище «сигналу» |
+| `intent_margin` | Запас міцності | [Аналіз упередженості в епідеміології](https://pmc.ncbi.nlm.nih.gov/articles/PMC8484933) | обіцяли 120 із 200, потрібно 5% → досить 9,4% дотриманих обіцянок |
+| `attention_checks` | Чи відповідали уважно | [Огляд неуважних відповідей](https://pmc.ncbi.nlm.nih.gov/articles/PMC10552731) | 40 секунд, коли звичайний час 200, і п'ять однакових оцінок → під підозрою |
+| `repeat_answers` | Чи скаже те саме вдруге | [Liebe та ін., 2012](https://link.springer.com/article/10.1007/s10640-012-9567-1) | дев'ять збігів із десяти, випадково було б п'ять → 0,8 |
+| `certainty_filter` | Наскільки впевнений | [Порівняння способів зменшити перебільшення, 2022](https://link.springer.com/article/10.1007/s10640-022-00742-6) | «куплю» 12 із 20, з них упевнені 5 → 25% замість 60% |
+| `split_ballot` | Дві версії запитання | [Schuman, Presser. Questions and Answers in Attitude Surveys](https://www.icpsr.umich.edu/web/ICPSR/studies/7940) | 16 із 20 проти 8 із 20 → p = 0,022, винне формулювання |
+| `own_correction` | Власна поправка «обіцяли — купили» | [Інтервал Вілсона](https://doi.org/10.1080/01621459.1927.10502953) | купили 6 із 40 → 15%, інтервал 7–29% |
+| `answer_links` | Зв'язки між відповідями | [Точний тест Фішера; Benjamini, Hochberg, 1995](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) | 4 з 10 проти 9 з 10 → різниця 50 п.п., p = 0,057: серед багатьох пар такий збіг не показуємо |
+| `audience_fit` | Хто з опитаних ваші | [Zadeh, 1965. Fuzzy sets; Geddes, 1990, про відбір за результатом](https://doi.org/10.1093/pan/2.1.131) | ознаки «ходить пішки» (обов'язкова) і «багато чорного»: збіглася лише перша → 0,5, «поруч» |
+| `audience_ways` | Чи тримається результат, коли ознаки трохи змінити | [Steegen, Tuerlinckx, Gelman, Vanpaemel, 2016](https://doi.org/10.1177/1745691616658637) | «куплю» 12 із 20 з усіма ознаками і 14 із 30 без однієї → від 47% до 60% |
+| `audience_new` | Ознаки, обрані після відповідей | [Simmons, Nelson, Simonsohn, 2011](https://doi.org/10.1177/0956797611417632) | описали після 40 анкет, прийшло ще 6 своїх → чекаємо ще 4 |
+| `audience_unknown` | Коли своїх людей ще не знають | [Sarasvathy, 2001; Palinkas та ін., 2015](https://doi.org/10.1007/s10488-013-0528-y) | «багато чорного» частіше з «темна річ» → зачіпка; «вінтаж» назвала одна людина → таких ще не чули |
+| `two_sides` | Бажання засновників і слова людей поруч | [Hirschman, 1983; Hauser, Clausing, 1988](https://doi.org/10.1177/002224298304700306) | бажання 3 і 2, висновок рівня 1 → «бачите ви, люди не говорили» |
+| `people_to_reach` | Скільки людей має про вас дізнатися | [Інтервал Вілсона](https://doi.org/10.1080/01621459.1927.10502953) | 50 речей, купили 6 із 40 → від 172 до 709, імовірно 334 |
+| `over_time` | Чи змінилися люди | [Agresti, Coull, 1998; Benjamini, Hochberg, 1995](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) | тоді 6 із 30, тепер 18 із 30 → p = 0,003, різниця помітна |
+| `plan_balance` | Рівновага запитань в анкеті | [Sheeran, Webb, 2016, про розрив між наміром і дією](https://doi.org/10.1111/spc3.12265) | шість запитань, жодного про останню покупку → радимо додати два |
+| `price_map` | Карта цін | [Описова статистика, медіана](https://www.itl.nist.gov/div898/handbook/eda/section3/eda351.htm) | ціни 600, 900 і 2400 → середина 900, а не середнє арифметичне 1300 |
+| `fit_check` | Перевірка на відповідність | [Рішення проєкту; звірка окремим кроком за зразком Chain-of-Verification](https://arxiv.org/abs/2309.11495) | у списку заборонених «розкішний», у тексті «розкішного» → знайдено |
+| `literature_check` | Звірка з сучасними дослідженнями | [Crossref і OpenAlex](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | один запит «чому це так», другий «чому це не так»; без будь-якого з них не шукаємо |
+| `value_coverage` | Матриця «цінність × дотик» | [Матриця покриття, рішення проєкту](https://hbr.org/1988/05/the-house-of-quality) | дві цінності, одна ніде не видна → 0,5 і її назва |
+| `name_similarity` | Схожість назв | [Levenshtein, 1966](https://en.wikipedia.org/wiki/Levenshtein_distance) | «тавіра» і «тавера» → 0,83 |
+| `association_match` | Збіг асоціацій | [Інтервал Вілсона](https://doi.org/10.1080/01621459.1927.10502953) | 6 із 15 → 40%, інтервал 20–64% |
+| `unit_economics` | Економіка одиниці | [Аналіз беззбитковості](https://en.wikipedia.org/wiki/Break-even_point) | P = 1200, C = 400, відсотки 23% → N = 924, m = 524; за F = 60 000 нуль на 115 шт. |
+| `markup` | Націнка | [Досвід курсу](https://en.wikipedia.org/wiki/Markup_(business)) | 1200 і 400 → 3,0; для 3,3 ціна 1320 або собівартість 363,64 |
+| `cash_flow` | Рух грошей | [Бюджет руху коштів](https://en.wikipedia.org/wiki/Cash_flow_forecasting) | −120, −20, +30, +45, +50, +40 тис. → найглибше −140 тис., плюс на шостому місяці |
+| `scenarios` | Тисячі сценаріїв | [Метод Монте-Карло, трикутний розподіл](https://en.wikipedia.org/wiki/Triangular_distribution) | 5000 спроб, гроші закінчилися в 900 → 18% |
+| `sensitivity` | Що впливає найбільше | [Аналіз чутливості](https://en.wikipedia.org/wiki/Sensitivity_analysis) | ціна +10% → внесок 616,4; собівартість +10% → 484 |
+| `hypothetical_bias` | Поправка ціни з опитування | [Schmidt, Bijmolt, 2020](https://link.springer.com/article/10.1007/s11747-019-00666-6) | 1200 грн → 991,74 |
+| `discount_price` | Ціна знижки | [Аналіз беззбитковості](https://en.wikipedia.org/wiki/Break-even_point) | знижка 20% від 1200 → внесок 339,2, продати в 1,54 раза більше |
+| `zwicky_box` | Таблиця поєднань | [Zwicky, морфологічний аналіз](https://en.wikipedia.org/wiki/Morphological_analysis_(problem-solving)) | вовна + сумка + море → привід подумати |
+| `theme_depth` | Глибина теми | [Досвід курсу, рішення проєкту](https://doi.org/10.1016/0142-694X%2891%2990003-F) | «море» і «хвиля» дали лише сукню → тема мілка |
+| `reference_sameness` | Одноманітність референсів | [Jansson, Smith, 1991. Design fixation](https://doi.org/10.1016/0142-694X%2891%2990003-F) | три з чотирьох від одного бренду → «ви дивитеся на одного» |
+| `item_sets` | Найкращі набори речей | [Hauser, Clausing, 1988. The House of Quality](https://hbr.org/1988/05/the-house-of-quality) | бюджет 80: В + Г, бал 54; далі А + Б, бал 45 |
+| `size_shares` | Розподіл розмірів | [Згладжування за Діріхле](https://en.wikipedia.org/wiki/Additive_smoothing) | назвали 12 із 40, базова частка 25% → 28,3% |
+| `newsvendor` | Кількість за ціною помилки | [Fisher, Raman, 1996](https://econpapers.repec.org/RePEc:inm:oropre:v:44:y:1996:i:1:p:87-99) | нестача 524, надлишок 150, попит 200 ± 60 → 0,777 і 246 шт. |
+| `demand_test` | Тест попиту | [Fleiss, Levin, Paik; інтервал Вілсона](https://doi.org/10.1002/0471445428) | 2% проти 4% → 391 людина |
+| `doubts_coverage` | Покриття сумнівів | [Рішення проєкту](https://hbr.org/2016/09/know-your-customers-jobs-to-be-done) | два сумніви, відповідь є на один → 50% |
+| `censored_demand` | Попит на розпродану річ | [Огляд цензурованого попиту](https://www.arxiv.org/pdf/2602.16842) | 40 шт. за 5 тижнів із 8 → до 64 |
+| `abc` | ABC за виторгом | [Правило Парето](https://en.wikipedia.org/wiki/ABC_analysis) | виторг 400, 300, 100 із 1000 → ці три «A» |
+| `level_accuracy` | Точність Сонара | [Інтервал Вілсона](https://doi.org/10.1080/01621459.1927.10502953) | «підтверджено»: справдилося 7 з 9; «сигнал»: 5 з 11 |
+| `full_price` | Сезон за повною ціною | [Досвід курсу](https://en.wikipedia.org/wiki/Contribution_margin) | 100 шт., з речі без знижки 900, зі знижкою 600, собівартість 500 → 31 000 |
+| `chance_at_least` | Наскільки ймовірно досягти числа | [Трикутний розподіл](https://en.wikipedia.org/wiki/Triangular_distribution) | 20, 90, 130 → щонайменше 90 з імовірністю 0,36 |
+| `bigger_order` | Якщо попит уп'ятеро більший | [Пропорційний рахунок](https://en.wikipedia.org/wiki/Capacity_planning) | 120 шт. по 400 грн, цех шиє 150 на місяць → 600 шт., 240 000 грн, 17,3 тижня |
+<!-- /шлях -->
 
 ## Публічний API (`api.py`)
 

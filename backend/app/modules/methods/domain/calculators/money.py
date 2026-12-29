@@ -8,6 +8,7 @@ from math import ceil
 import numpy as np
 
 from app.modules.methods.domain.registry import param
+from app.modules.methods.domain.registry_goods import FULL_PRICE
 
 
 def unit_cost(material: float, work: float, packaging: float, inflation: float = 0.0, defects: float = 0.0) -> float:
@@ -80,6 +81,27 @@ def discount_effect(price: float, cost: float, share_costs: float, discount: flo
     m = price * (1 - share_costs) - fixed_per_unit - cost
     md = price * (1 - discount) * (1 - share_costs) - fixed_per_unit - cost
     return {"margin": m, "margin_discounted": md, "times": m / md if md > 0 and m > 0 else None}
+
+
+def season_result(units: float, cost: float, net_full: float, net_sale: float, share: float = FULL_PRICE) -> dict:
+    """Партія розпродана: частка share без знижки, решта зі знижкою. net_* — чистий дохід з однієї речі."""
+    if not 0 <= share <= 1:
+        raise ValueError("Частка від 0 до 100%")
+    return {"result": units * (share * net_full + (1 - share) * net_sale - cost), "all_full": units * (net_full - cost), "share": share}
+
+
+def chance_at_least(bad: float, likely: float, good: float, target: float) -> float:
+    """Імовірність, що число буде не меншим за target, за трьома оцінками (трикутний розподіл)."""
+    lo, hi = min(bad, good), max(bad, good)
+    if not lo <= likely <= hi:
+        raise ValueError("Найімовірніше значення має бути між поганим і добрим")
+    if target <= lo:
+        return 1.0
+    if target > hi:
+        return 0.0
+    if target <= likely:
+        return 1 - (target - lo) ** 2 / ((hi - lo) * (likely - lo))
+    return (hi - target) ** 2 / ((hi - lo) * (hi - likely))
 
 
 def simulate(estimates: Mapping[str, tuple[float, float, float]], balance_of, runs: int | None = None) -> dict:

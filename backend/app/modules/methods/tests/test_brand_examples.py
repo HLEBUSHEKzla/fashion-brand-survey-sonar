@@ -164,8 +164,31 @@ def test_abc_and_collection_helpers():
     assert m.weeks_left(20, 10, 2) == 4 and m.weeks_left(20, 0, 2) is None
 
 
-def test_every_brand_method_has_source_and_example_or_limits():
-    from app.modules.methods.domain.registry_brand import BRAND_METHODS
+def test_every_method_says_when_how_and_where_it_ends():
+    from app.modules.methods.domain.registry import list_methods
 
-    for x in BRAND_METHODS:
-        assert x.source_url.startswith("https://") and x.purpose and (x.notes or x.params), x.method_id
+    for x in list_methods():
+        assert x.source_url.startswith("https://") and x.purpose, x.method_id
+        assert x.conditions and x.example and x.notes, f"{x.method_id}: потрібні умова, приклад і межа"
+
+
+def test_examples_in_the_guide_are_true():
+    assert m.item_cvi([4, 4, 3, 2]).i_cvi == 0.75
+    assert m.krippendorff_alpha_nominal([[1, 1, 1], [0, 0, 0], [1, 1, 0], [0, 0, 0], [1, 1, 1]]) == pytest.approx(0.75)
+    assert m.opportunity(9, 4) == 14 and m.osgood_d([1, 2, 3], [1, 4, 5]) == pytest.approx(2.83, abs=0.01)
+    assert m.fisher_exact(9, 12, 4, 14) == pytest.approx(0.047, abs=0.001)
+    assert m.wilson_interval(12, 40) == pytest.approx((0.18, 0.45), abs=0.006)
+    assert m.repeat_agreement([1] * 6 + [0] * 4, [1] * 5 + [0] * 5)["kappa"] == pytest.approx(0.8)
+    assert m.question_versions(16, 20, 8, 20)["p"] == pytest.approx(0.022, abs=0.001)
+    assert m.equal_weights({"А": {"a": 5, "b": 4, "c": 2}, "Б": {"a": 3, "b": 3, "c": 5}})["shaky"]
+    assert m.attention_signs(40, 200, [3] * 5, False)["suspicious"]
+
+
+def test_belonging_to_a_circle():
+    assert m.membership([True, False], [True, False]) == (m.NEAR, 0.5)
+    assert m.membership([True, True], [True, False])[0] == m.CORE
+    assert m.membership([False, True], [True, False])[0] == m.OTHER
+    assert m.membership([None, True], [True, False])[0] == m.UNKNOWN
+    assert m.people_to_reach(50, 6, 40) == {"from": 172, "likely": 334, "to": 709}
+    assert m.people_to_reach(50, 0, 40)["to"] is None
+    assert [m.side_of(*x) for x in ((True, True), (False, True), (True, False), (False, False))] == ["both", "people", "founders", "nobody"]

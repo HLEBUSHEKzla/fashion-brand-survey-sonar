@@ -135,3 +135,10 @@ def doubts_coverage(doubts: Mapping[str, int], answered: Sequence[str]) -> dict:
     """Скільки сумнівів людей має відповідь у картці товару. doubts: сумнів → скільки людей."""
     left = {d: n for d, n in sorted(doubts.items(), key=lambda kv: -kv[1]) if d not in answered}
     return {"share": 1 - len(left) / len(doubts) if doubts else 1.0, "left": left, "top": next(iter(left), None)}
+
+
+def bigger_order(units: float, money: float, per_month: float | None, times: float = 5) -> dict:
+    """Скільки грошей і тижнів забере партія, у times разів більша. Без потужності цеху тижнів не вгадуємо."""
+    if units <= 0 or times <= 0:
+        raise ValueError("Партія має бути більшою за нуль")
+    return {"times": times, "units": units * times, "money": money * times, "weeks": units * times / per_month * 52 / 12 if per_month else None}

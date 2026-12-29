@@ -32,6 +32,11 @@ class Method:
     verified: bool = True
     version: str = "1.0"
     notes: str = ""
+    conditions: str = ""  # без цього числа не показуємо
+
+    @property
+    def example(self) -> str:
+        return self.params.get("example", "")
 
     @property
     def source(self) -> SourceRef:

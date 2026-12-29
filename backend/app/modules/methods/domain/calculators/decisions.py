@@ -34,6 +34,25 @@ def rank_gap(first: Sequence[str], second: Sequence[str]) -> dict:
     return {"gap": total / worst, "sum": total, "max": worst, "top": top}
 
 
+def _middle_ranks(scores: dict[str, float]) -> dict[str, float]:
+    """Місце кожного пункту; однакові оцінки ділять місце порівну."""
+    values = list(scores.values())
+    return {x: sum(v > y for v in values) + (sum(v == y for v in values) - 1) / 2 for x, y in scores.items()}
+
+
+def rank_gap_scores(first: dict[str, float], second: dict[str, float]) -> dict:
+    """Те саме, коли двоє не вишиковували пункти, а ставили оцінки. Однакові оцінки можливі, тому відстань трохи менша за справжню."""
+    if set(first) != set(second):
+        raise ValueError("Порівнювати можна лише оцінки тих самих пунктів")
+    n = len(first)
+    if n < 2:
+        return {"gap": 0.0, "sum": 0, "max": 0, "top": []}
+    a, b = _middle_ranks(first), _middle_ranks(second)
+    diffs = sorted(((abs(a[x] - b[x]), x) for x in first), key=lambda t: -t[0])
+    total, worst = sum(d for d, _ in diffs), n * n // 2
+    return {"gap": total / worst, "sum": total, "max": worst, "top": [x for d, x in diffs[:3] if d]}
+
+
 def rank_gap_words(gap: float) -> str:
     return "порядок майже однаковий" if gap < 0.25 else "частково збігається" if gap < 0.6 else "порядок дуже різний"
 

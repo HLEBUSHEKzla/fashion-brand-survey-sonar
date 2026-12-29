@@ -10,9 +10,12 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 
 from app.modules.methods.domain.entities import Method
+from app.modules.methods.domain.guide import GUIDE
 from app.modules.methods.domain.registry_brand import BRAND_METHODS
+from app.modules.methods.domain.registry_goods import GOODS_METHODS
 
 REGISTRY_VERSION = "2026-12-29"
 
@@ -324,7 +327,16 @@ _METHODS: tuple[Method, ...] = (
     ),
 )
 
-_METHODS += BRAND_METHODS
+_METHODS += BRAND_METHODS + GOODS_METHODS
+
+
+def _explained(m: Method) -> Method:
+    """Умова, приклад і межа стоять біля кожного методу: без них число не має права з'явитися."""
+    when, example, limit = GUIDE[m.method_id]
+    return replace(m, conditions=when, notes=m.notes or limit, params={**m.params, "example": m.params.get("example") or example})
+
+
+_METHODS = tuple(_explained(m) for m in _METHODS)
 
 _BY_ID: dict[str, Method] = {m.method_id: m for m in _METHODS}
 if len(_BY_ID) != len(_METHODS):  # pragma: no cover - захист від дублювання id

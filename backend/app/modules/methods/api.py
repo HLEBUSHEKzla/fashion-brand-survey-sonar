@@ -90,6 +90,7 @@ from app.modules.methods.domain.calculators.decisions import (
     check_price_limit,
     equal_weights,
     rank_gap,
+    rank_gap_scores,
     rank_gap_words,
     two_group_size,
 )
@@ -109,6 +110,7 @@ from app.modules.methods.domain.calculators.answers import (
 )
 from app.modules.methods.domain.calculators.audience import CORE, NEAR, OTHER, UNKNOWN, membership, people_to_reach, side_of
 from app.modules.methods.domain.calculators.naming import (
+    latin,
     association_match,
     name_similarity,
     value_coverage,
@@ -138,11 +140,19 @@ from app.modules.methods.domain.calculators.collection import (
     true_demand,
     weeks_left,
 )
+from app.modules.methods.domain.calculators.collection import bigger_order
+from app.modules.methods.domain.calculators.money import chance_at_least, season_result
 from app.modules.methods.domain.entities import Method, SourceRef
 from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, list_methods, param, threshold
+from app.modules.methods.domain.registry_goods import FULL_PRICE
 
 __all__ = [
+    "FULL_PRICE",
+    "bigger_order",
+    "chance_at_least",
+    "season_result",
     "criteria",
+    "latin",
     "CORE",
     "NEAR",
     "OTHER",
@@ -243,6 +253,7 @@ __all__ = [
     "check_price_limit",
     "equal_weights",
     "rank_gap",
+    "rank_gap_scores",
     "rank_gap_words",
     "two_group_size",
     "CAUSE",
