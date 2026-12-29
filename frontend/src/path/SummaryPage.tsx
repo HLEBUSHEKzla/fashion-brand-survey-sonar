@@ -6,6 +6,7 @@ import { useTitle } from '@/lib/title'
 import { useApi } from '@/lib/useApi'
 import { pathApi } from './api'
 import { Lines, MainButton, small, Trouble } from './bits'
+import { Block } from './blocks'
 import type { Settled } from './types'
 
 /** Пів сторінки після зустрічі. Лише ухвалене, без виконавців і дат. */
@@ -31,6 +32,12 @@ export function SummaryPage() {
       <Part title="Вирішили" items={d.agreed} />
       <Part title="Перевіряємо" items={d.check} />
       <Part title="Повернемося" items={d.later} />
+      {d.ordered && (
+        <section className="flex flex-col gap-4">
+          <h2 className="font-serif text-2xl">Партія замовлена</h2>
+          <Block name="batch_ordered" step={n} short />
+        </section>
+      )}
       <section className="flex flex-col gap-3">
         <h2 className="font-serif text-2xl">До наступної зустрічі</h2>
         <p className="text-lg">{d.after.out}</p>

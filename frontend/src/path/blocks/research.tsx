@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { useProject } from '@/lib/project'
 import { useApi } from '@/lib/useApi'
 import type { Loose } from '@/lib/utils'
 import { plural } from '@/lib/utils'
-import { pathApi } from '../api'
 import { toNumber } from '../AnswerField'
 import { MainButton, ModelButton, More, Said, share } from '../bits'
-import { TRUST } from '../links'
 import type { BlockProps } from './kit'
-import { H, Loaded, Pick, Quiet, useBlock, useDo } from './kit'
+import { day, H, Loaded, Pick, Quiet, useBlock, useDo } from './kit'
+import { Gaps } from './ours'
 
 const people = (n: number) => `${n} ${plural(n, 'людина', 'людини', 'людей')}`
 
@@ -67,6 +67,7 @@ export function Survey() {
                 {(plan.data?.questions ?? []).map((x: Loose) => (
                   <li key={x.id}>
                     {x.text}
+                    {x.text_b && <span className="block">або: {x.text_b}</span>}
                     {x.options?.length > 0 && <span className="text-muted-foreground"> — {x.options.map((o: string | Loose) => (typeof o === 'string' ? o : o.text)).join(', ')}</span>}
                   </li>
                 ))}
@@ -81,6 +82,7 @@ export function Survey() {
                 </ul>
               </More>
             )}
+            <Versions questions={plan.data?.questions ?? []} take={take} busy={busy} save={(q, text_b) => run(() => api.put(`/plan/questions/${q}/version`, { text_b }))} />
             <CopyPlan questions={plan.data?.questions ?? []} />
             <EditorLink to="plan">Змінити запитання</EditorLink>
           </div>
@@ -90,16 +92,68 @@ export function Survey() {
   )
 }
 
+/** Те саме запитання двома способами: видно, чи не формулювання дало таку відповідь. */
+function Versions({ questions, take, busy, save }: { questions: Loose[]; take: boolean; busy: boolean; save: (q: string, text: string) => Promise<unknown> }) {
+  const fits = questions.filter((q) => ['single', 'multi'].includes(q.type) && q.method !== 'attention_check')
+  const [id, setId] = useState('')
+  const [text, setText] = useState('')
+  const q = fits.find((x) => x.id === id) ?? fits[0]
+  if (!q || !take) return null
+  return (
+    <More title="Поставити запитання двома способами">
+      <p>Половина людей побачить одне формулювання, половина інше. Якщо відповіді різні, винне запитання, а не люди.</p>
+      <form
+        className="flex max-w-xl flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save(q.id, text).then(() => setText(''))
+        }}
+      >
+        <Pick label="Яке запитання" value={q.id} options={fits.map((x) => [x.id, x.text])} onChange={setId} />
+        <label className="flex flex-col gap-2">
+          <span className="font-bold">Те саме іншими словами</span>
+          <Input value={text} placeholder={q.text_b ?? ''} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <div className="flex flex-wrap gap-4">
+          <Button type="submit" variant="outline" disabled={busy || !text.trim()}>
+            Записати
+          </Button>
+          {q.text_b && (
+            <Button variant="ghost" disabled={busy} onClick={() => save(q.id, '')}>
+              Лишити одне формулювання
+            </Button>
+          )}
+        </div>
+      </form>
+    </More>
+  )
+}
+
 function CopyPlan({ questions }: { questions: Loose[] }) {
   const [done, setDone] = useState('')
-  const text = questions.map((q, i) => [`${i + 1}. ${q.text}`, ...(q.options ?? []).map((o: string | Loose) => `   – ${typeof o === 'string' ? o : o.text}`)].join('\n')).join('\n\n')
+  const twice = questions.filter((q) => q.text_b)
+  const text = (b: boolean) =>
+    questions.map((q, i) => [`${i + 1}. ${b && q.text_b ? q.text_b : q.text}`, ...(q.options ?? []).map((o: string | Loose) => `   – ${typeof o === 'string' ? o : o.text}`)].join('\n')).join('\n\n')
+  const copy = (b: boolean) => navigator.clipboard.writeText(text(b)).then(() => setDone('Скопійовано. Вставте у форму.'), () => setDone('Браузер не дав скопіювати.'))
   if (!questions.length) return null
   return (
-    <div className="flex items-center gap-4">
-      <Button variant="outline" onClick={() => navigator.clipboard.writeText(text).then(() => setDone('Скопійовано. Вставте у форму.'), () => setDone('Браузер не дав скопіювати.'))}>
-        Скопіювати анкету
-      </Button>
-      <p role="status">{done}</p>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-4">
+        <Button variant="outline" onClick={() => copy(false)}>
+          {twice.length ? 'Скопіювати версію А' : 'Скопіювати анкету'}
+        </Button>
+        {twice.length > 0 && (
+          <Button variant="outline" onClick={() => copy(true)}>
+            Скопіювати версію Б
+          </Button>
+        )}
+        <p role="status">{done}</p>
+      </div>
+      {twice.length > 0 && (
+        <Quiet>
+          Зробіть дві форми й роздавайте їх навмання. У таблиці відповідей додайте стовпчик {twice.map((q) => `«${q.id}_version»`).join(', ')} і впишіть A або B.
+        </Quiet>
+      )}
     </div>
   )
 }
@@ -113,7 +167,7 @@ function EditorLink({ to, children }: { to: string; children: string }) {
   ) : null
 }
 
-const WHO: Record<string, string> = { own: 'знали нас', strangers: 'не знали нас', unknown: 'не знаємо' }
+const WHO: Record<string, string> = { own: 'знали нас', strangers: 'не знали нас', unknown: 'невідомо' }
 
 /** Хто відповів: свої й незнайомі. Без цього не зрозуміло, кого ми чуємо. */
 export function People() {
@@ -133,6 +187,9 @@ export function People() {
               Відповіли {people(d.people)}: {d.own} вас знали, {d.strangers} не знали{d.unknown ? `, про ${d.unknown} невідомо` : ''}. Розмов: {d.talks}.
             </p>
           )}
+          {d.unknown > 0 && <p>Поки людину не позначено, Сонар не вважає її незнайомою.</p>}
+          {d.people > 0 && <OwnAndStrangers />}
+          <EnoughTalks talks={d.talks} />
           {d.minors > 0 && <p>Молодших за 18: {d.minors}. Їхні відповіді не беремо до уваги без згоди батьків.</p>}
           {canEdit && (
             <form
@@ -162,7 +219,7 @@ export function People() {
                       hideLabel
                       disabled={!take}
                       label={`${r.code}: чи знала вас ця людина`}
-                      value={r.audience ?? 'unknown'}
+                      value={r.audience || 'unknown'}
                       options={Object.entries(WHO)}
                       onChange={(v) => run(() => api.put('/people/audience', { codes: [r.code], audience: v }))}
                     />
@@ -174,6 +231,81 @@ export function People() {
           <EditorLink to="overview">Розібрати відповіді</EditorLink>
         </div>
       )}
+    </Loaded>
+  )
+}
+
+/** Свої прихильніші за ринок. Де вони відповідають інакше, видно лише поруч із незнайомими. */
+function OwnAndStrangers() {
+  const { q } = useBlock('/people/compare')
+  const d = q.data
+  if (!d) return null
+  const enough = Math.min(d.own, d.strangers) >= d.min_group
+  return (
+    <section className="flex flex-col gap-3">
+      <H>Чи однаково відповідають свої й незнайомі</H>
+      {!enough ? (
+        <p>Зарано порівнювати: у кожній групі треба хоча б {people(d.min_group)}.</p>
+      ) : d.found.length ? (
+        <>
+          <p>Тут вони розходяться. Про ринок більше кажуть незнайомі.</p>
+          <Gaps rows={d.found} left="свої" right="незнайомі" />
+        </>
+      ) : (
+        <p>Помітної різниці немає{d.tested ? `, порівняно відповідей: ${d.tested}` : ''}.</p>
+      )}
+      <Quiet>
+        Велику різницю, як-от 30% проти 65%, видно приблизно від {d.needed.big} {plural(d.needed.big, 'людини', 'людей', 'людей')} у кожній групі, а 30% проти 50% — від {d.needed.small}.
+      </Quiet>
+    </section>
+  )
+}
+
+/** Коли досить розмов: останні майже не додають нового. */
+function EnoughTalks({ talks }: { talks: number }) {
+  const { q } = useBlock('/saturation')
+  const tail = q.data?.tail_share
+  if (!talks) return null
+  if (tail === undefined) return talks < 6 ? <p>Чи досить розмов, стане видно, коли їх буде хоча б шість.</p> : null
+  return <p>{tail <= 0.05 ? 'Останні розмови майже не додали нового. Далі корисніше поговорити з кимось зовсім іншим.' : 'Останні розмови ще приносять нове. Поговоріть із кількома людьми ще.'}</p>
+}
+
+/** Те саме опитування через кілька місяців. */
+export function OverTime() {
+  const { q } = useBlock('/people/over-time')
+  return (
+    <Loaded q={q}>
+      {(d) =>
+        !d.now ? (
+          <p className="text-lg">
+            {d.last ? `Останні відповіді прийшли ${day(d.last)}. ` : 'Відповідей ще немає. '}
+            Порівняти буде з чим, коли ви поставите ті самі запитання новим людям щонайменше через {d.min_pause_days} днів.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-6">
+            <p className="text-lg">
+              Тоді, до {day(d.then.until)}, — {people(d.then.people)}. Тепер, від {day(d.now.since)}, — {people(d.now.people)}.
+            </p>
+            {Math.min(d.then.people, d.now.people) < d.min_group ? (
+              <p>Зарано порівнювати: щоразу треба хоча б {people(d.min_group)}.</p>
+            ) : d.found.length ? (
+              <section className="flex flex-col gap-3">
+                <H>Що змінилося</H>
+                <Gaps rows={d.found} left="тепер" right="тоді" />
+              </section>
+            ) : (
+              <p>Помітних змін немає{d.tested ? `, порівняно відповідей: ${d.tested}` : ''}.</p>
+            )}
+            {d.weak.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <H>Схоже на зміну, але це може бути збіг</H>
+                <Gaps rows={d.weak} left="тепер" right="тоді" />
+              </section>
+            )}
+            <Quiet>Удруге відповідали інші люди. Можливо, змінилися не вподобання, а те, хто відповів.</Quiet>
+          </div>
+        )
+      }
     </Loaded>
   )
 }
@@ -227,9 +359,20 @@ export function Words() {
             <section className="flex flex-col gap-3">
               <H>Скільки «куплю» справжні</H>
               <p className="text-lg">
-                «Куплю» сказали {d.intent.all.k} з {d.intent.all.n}. Упевнено — {d.intent.sure.k}.
-                {d.intent.fans_not_buyers > 0 && ` ${d.intent.fans_not_buyers} із них нічого схожого давно не купували.`}
+                «Куплю» сказали {d.intent.all.k} з {d.intent.all.n}.{d.intent.sure ? ` Упевнено — ${d.intent.sure.k}.` : ''}
+                {d.intent.fans_not_buyers > 0 && ` ${d.intent.fans_not_buyers} із тих, хто обіцяє, нічого схожого давно не купували.`}
               </p>
+              {!d.intent.sure && <Quiet>Наскільки люди впевнені, в анкеті не питали.</Quiet>}
+              {d.without_doubtful && (
+                <p>
+                  Без анкет, яким не дуже віриться: {d.without_doubtful.all.k} з {d.without_doubtful.all.n}.
+                </p>
+              )}
+              {d.intent.own && (
+                <p>
+                  Серед ваших людей слова дотримують {share(d.intent.own.share)}: купили {d.intent.own.bought} з {d.intent.own.promised}. Тож із усіх опитаних купили б приблизно {share(d.intent.own.from)}–{share(d.intent.own.to)}.
+                </p>
+              )}
               {d.intent.margin?.holds ? (
                 <p>Рішення встоїть, навіть якщо слова дотримає лише кожен {d.intent.margin.one_in}-й.</p>
               ) : (
@@ -246,7 +389,7 @@ export function Words() {
             <section className="flex flex-col gap-3">
               <H>Ціна, яку назвали</H>
               <p className="text-lg">
-                Посередині {Math.round(d.price.named)} грн. З поправкою на те, що в анкетах завищують, — близько {Math.round(d.price.corrected)} грн.
+                Посередині {Math.round(d.price.named)} грн. В анкетах завищують у середньому на {share(d.price.bias)}, тож насправді близько {Math.round(d.price.corrected)} грн.
               </p>
               <Quiet>
                 Відповіли {people(d.price.n)}, більшість між {Math.round(d.price.low)} і {Math.round(d.price.high)} грн.
@@ -263,8 +406,21 @@ export function Words() {
                 «{v.text_b}» — «так» каже {share(v.share_b)}.
               </p>
               {v.differs && <p>Цьому числу не можна вірити, доки не домовитеся, як питати.</p>}
+              <Quiet>
+                Першу версію бачили {people(v.n_a)}, другу {people(v.n_b)}.{!v.differs && ' Помітити можна лише велику різницю.'}
+              </Quiet>
             </section>
           ))}
+          {d.early?.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <H>Зарано рахувати</H>
+              <ul className="list-disc pl-6">
+                {d.early.map((x: string) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </section>
+          )}
           {d.repeat && (
             <More title="Чи відповідають люди однаково, коли питаєш удруге">
               <p>
@@ -391,8 +547,14 @@ export function Links() {
 
 /** Портрети з відповідей. Риса без цитати позначена як здогад. */
 export function Portraits() {
-  const { api, q, take } = useBlock('/book/people')
-  const { run, Err } = useDo(q.reload)
+  const { api, q, take, id } = useBlock('/book/people')
+  const ours = useApi(() => api.get('/ours'), [id])
+  /** Скільки з тих, чиї слова на портреті, належать до кіл, які описала команда. */
+  const inCircles = (p: Loose): [string, number][] => {
+    const said = new Set(p.traits.flatMap((t: Loose) => t.quotes.map((x: Loose) => x.who)))
+    return (ours.data?.circles ?? []).map((c: Loose) => [c.name, c.who.filter((x: string) => said.has(x)).length]).filter(([, k]: [string, number]) => k > 0)
+  }
+  const { run, busy, Err } = useDo(q.reload)
   return (
     <Loaded q={q}>
       {(d) => (
@@ -409,7 +571,7 @@ export function Portraits() {
                     <dd className="flex flex-col gap-2">
                       <span>
                         {t.text}
-                        {t.guess ? <b> · здогад</b> : t.people ? <span className="text-muted-foreground"> · {people(t.people)}</span> : null}
+                        {t.guess ? <b> · здогад</b> : <span className="text-muted-foreground"> · {t.people ? people(t.people) : t.by === 'team' ? 'дописали ви, без цитат' : 'без цитат'}</span>}
                       </span>
                       {t.quotes?.length > 0 && (
                         <More title="Що сказали">
@@ -418,16 +580,27 @@ export function Portraits() {
                           ))}
                         </More>
                       )}
-                      {take && !t.guess && (
-                        <button type="button" className="w-fit cursor-pointer text-muted-foreground underline underline-offset-4" onClick={() => run(() => api.patch(`/book/people/${p.id}`, { drop: i }))}>
-                          Це не про них
-                        </button>
+                      {take && (
+                        <span className="flex flex-wrap gap-x-6 text-muted-foreground">
+                          <button type="button" className="cursor-pointer underline underline-offset-4" onClick={() => run(() => api.patch(`/book/people/${p.id}`, { drop: i }))}>
+                            Це не про них
+                          </button>
+                          {!t.guess && !t.quotes?.length && (
+                            <button type="button" className="cursor-pointer underline underline-offset-4" onClick={() => run(() => api.patch(`/book/people/${p.id}`, { guess: i }))}>
+                              Це здогад
+                            </button>
+                          )}
+                        </span>
                       )}
                     </dd>
                   </div>
                 ))}
               </dl>
-              <Quiet>На цьому портреті — слова {people(p.people)}.</Quiet>
+              <Quiet>
+                На цьому портреті — слова {people(p.people)}.
+                {inCircles(p).map(([name, k]) => ` У колі «${name}» — ${k}.`)}
+              </Quiet>
+              {take && <EditPortrait p={p} kinds={d.kinds} busy={busy} save={(patch) => run(() => api.patch(`/book/people/${p.id}`, patch))} />}
             </article>
           ))}
           <Err />
@@ -439,6 +612,43 @@ export function Portraits() {
         </div>
       )}
     </Loaded>
+  )
+}
+
+/** Уточнити портрет своїми словами. Дописане лишається без цитат, і це видно. */
+function EditPortrait({ p, kinds, busy, save }: { p: Loose; kinds: string[]; busy: boolean; save: (patch: Loose) => Promise<unknown> }) {
+  const [name, setName] = useState(p.name)
+  const [situation, setSituation] = useState(p.situation)
+  const [kind, setKind] = useState(kinds[0])
+  const [text, setText] = useState('')
+  return (
+    <More title="Уточнити портрет">
+      <form
+        className="flex max-w-xl flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void save({ name, situation, ...(text.trim() ? { add: { kind, text } } : {}) }).then(() => setText(''))
+        }}
+      >
+        <label className="flex flex-col gap-2">
+          <span className="font-bold">Як назвемо</span>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="font-bold">У якій ситуації ця людина</span>
+          <Textarea rows={2} value={situation} onChange={(e) => setSituation(e.target.value)} />
+        </label>
+        <Pick label="Дописати про" value={kind} options={kinds.map((k) => [k, k])} onChange={setKind} />
+        <label className="flex flex-col gap-2">
+          <span className="font-bold">Що дописати</span>
+          <Input value={text} onChange={(e) => setText(e.target.value)} />
+          <Quiet>Цитати під цим не буде. Якщо люди такого не казали, позначте рядок як здогад.</Quiet>
+        </label>
+        <Button type="submit" variant="outline" className="w-fit" disabled={busy}>
+          Записати
+        </Button>
+      </form>
+    </More>
   )
 }
 
@@ -487,224 +697,6 @@ export function ClientPath() {
   )
 }
 
-/** Конкуренти: що видно в них самих. Оцінку моделі відділено від спостережень. */
-export function Competitors() {
-  const { api, q, take, id } = useBlock<Loose[]>('/competitors')
-  const { run, busy, Err } = useDo(q.reload)
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
-  const [notes, setNotes] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-  const { canEdit } = useProject()
-  return (
-    <Loaded q={q}>
-      {(d) => (
-        <div className="flex flex-col gap-8">
-          {!d.length && <p className="text-lg">Додайте три-п’ять брендів, схожих на вас, і три, які точно не ви.</p>}
-          {d.map((c) => (
-            <article key={c.id} className="flex flex-col gap-3 border-t-2 border-foreground pt-4">
-              <H>{c.name}</H>
-              {c.notes && <p>{c.notes}</p>}
-              {c.facts?.prices?.length > 0 && <p>{c.facts.prices.map((p: Loose) => `${p.category}: ${Math.round(p.price)} грн`).join('; ')}</p>}
-              {c.facts?.sold_out?.length > 0 && <p>Бачили «розпродано»: {c.facts.sold_out.map((x: Loose | string) => (typeof x === 'string' ? x : [x.item, x.date ?? x.at].filter(Boolean).join(', '))).join('; ')}</p>}
-              {c.facts?.reviews?.length > 0 && (
-                <More title="Відгуки, які ви виписали">
-                  {c.facts.reviews.map((r: string, i: number) => (
-                    <Said key={i} quote={r} />
-                  ))}
-                </More>
-              )}
-              {c.profile?.positioning && (
-                <More title="Як це бачить модель">
-                  <p>{c.profile.positioning}</p>
-                  {c.profile.overlap && <p>{c.profile.overlap}</p>}
-                  <Quiet>Це оцінка за вашими нотатками, а не факт.</Quiet>
-                </More>
-              )}
-            </article>
-          ))}
-          {take && (
-            <div className="grid gap-8 md:grid-cols-2">
-              <form
-                className="flex flex-col gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void run(() => api.post('/competitors', { name, url, notes })).then(() => {
-                    setName('')
-                    setUrl('')
-                    setNotes('')
-                  })
-                }}
-              >
-                <h3 className="font-bold">Додати бренд</h3>
-                <Input required aria-label="Назва бренду" placeholder="Назва" value={name} onChange={(e) => setName(e.target.value)} />
-                <Input aria-label="Посилання" placeholder="Посилання" value={url} onChange={(e) => setUrl(e.target.value)} />
-                <Input aria-label="Що в ньому помітили" placeholder="Що помітили" value={notes} onChange={(e) => setNotes(e.target.value)} />
-                <Button type="submit" variant="outline" className="w-fit" disabled={busy || !name.trim()}>
-                  Додати
-                </Button>
-              </form>
-              <form
-                className="flex flex-col gap-3"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (file) void run(() => api.file('/competitors/import', file))
-                }}
-              >
-                <h3 className="font-bold">Або таблицею</h3>
-                <Quiet>Стовпчики: бренд, річ, ціна, розпродано, дата, відгук.</Quiet>
-                <input type="file" accept=".csv" aria-label="Таблиця конкурентів" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                <Button type="submit" variant="outline" className="w-fit" disabled={busy || !file}>
-                  Завантажити
-                </Button>
-              </form>
-            </div>
-          )}
-          <Err />
-          {canEdit && (
-            <Link to={`/projects/${id}/competitors`} className="w-fit underline underline-offset-4">
-              Мапа й докладні профілі
-            </Link>
-          )}
-        </div>
-      )}
-    </Loaded>
-  )
-}
-
-/** Ціни в тій самій категорії поруч із тим, що назвали люди. */
-export function Prices() {
-  const { api, q, id } = useBlock<Loose[]>('/competitors/prices')
-  const words = useApi(() => api.get('/words'), [id])
-  const p = words.data?.price
-  return (
-    <Loaded q={q}>
-      {(d) => (
-        <div className="flex flex-col gap-6">
-          {!d.length && <p>Цін конкурентів ще немає. Випишіть їх у таблицю конкурентів.</p>}
-          {d.map((c) => (
-            <p key={c.category} className="text-lg">
-              {c.category[0].toUpperCase() + c.category.slice(1)}: від {Math.round(c.min)} до {Math.round(c.max)} грн, посередині {Math.round(c.median)}. Найдешевше {c.cheapest}, найдорожче {c.dearest}.
-            </p>
-          ))}
-          {p && (
-            <p className="text-lg">
-              Люди називають нормальною ціну близько {Math.round(p.named)} грн. Відповіли {people(p.n)}.
-            </p>
-          )}
-          <Quiet>Ціна конкурента показує, що продають. Чи за нею купують, видно лише там, де річ закінчується.</Quiet>
-        </div>
-      )}
-    </Loaded>
-  )
-}
-
-const FOUND: Record<string, string> = { supports: 'за', contradicts: 'проти', mixed: 'і так, і ні' }
-
-/** Що кажуть дослідження про найхиткіші припущення. Вони не піднімають довіру до ваших висновків. */
-export function Literature() {
-  const { api, q, take } = useBlock('/research/literature')
-  return (
-    <Loaded q={q}>
-      {(d) => (
-        <div className="flex flex-col gap-8">
-          <Quiet>{d.note}</Quiet>
-          {!d.ready && <p>Пошук відкриється, коли відповіді людей розібрано й висновки збережено: інакше чужі слова вплинули б на них.</p>}
-          {d.checked.map((c: Loose, i: number) => (
-            <article key={i} className="flex flex-col gap-3 border-t-2 border-foreground pt-4">
-              <h2 className="text-lg font-bold">{c.target}</h2>
-              <p>
-                {c.status === 'found' ? `Знайшлося: за — ${c.supports}, проти — ${c.contradicts}.` : c.status_label}
-              </p>
-              {c.reasons?.length > 0 && <Quiet>Чому обережно: {c.reasons.join('; ')}.</Quiet>}
-              {c.sources.length > 0 && (
-                <More title="Джерела">
-                  {c.sources.map((s: Loose) => (
-                    <div key={s.doi || s.url} className="flex flex-col gap-1">
-                      <p>
-                        <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                          {s.title}
-                        </a>
-                        , {s.venue} {s.year}
-                      </p>
-                      <p>
-                        {FOUND[s.stance] ? `${FOUND[s.stance][0].toUpperCase()}${FOUND[s.stance].slice(1)}: ` : ''}
-                        {s.finding}
-                      </p>
-                      <Quiet>
-                        {s.measured === 'deeds' ? 'Міряли вчинки.' : 'Міряли слова.'} {s.why_similar}
-                      </Quiet>
-                    </div>
-                  ))}
-                </More>
-              )}
-              {c.cheapest && <p>Як перевірити у своїх: {c.cheapest}</p>}
-            </article>
-          ))}
-          {d.ready && d.targets.length > 0 && !d.checked.length && (
-            <section className="flex flex-col gap-2">
-              <H>Що перевіримо</H>
-              <ul className="list-disc pl-6">
-                {d.targets.map((t: Loose) => (
-                  <li key={t.text}>{t.text}</li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {take && d.ready && d.targets.length > 0 && (
-            <ModelButton price={d.price} doing="Шукає для кожного припущення роботи за і проти, звіряє їх із науковим каталогом і відкидає ті, яких там немає." run={() => api.post('/research/literature').then(q.reload)}>
-              {d.checked.length ? 'Пошукати ще раз' : 'Пошукати дослідження'}
-            </ModelButton>
-          )}
-        </div>
-      )}
-    </Loaded>
-  )
-}
-
-/** Припущення: спершу найважливіші з найслабшою опорою. */
-export function Assumptions() {
-  const { api, q, take } = useBlock<Loose[]>('/assumptions')
-  const { run, Err } = useDo(q.reload)
-  return (
-    <Loaded q={q}>
-      {(d) => (
-        <div className="flex flex-col gap-6">
-          {!d.length && <p>Припущень ще немає.</p>}
-          {d.map((h) => (
-            <article key={h.id} className="flex flex-col gap-3 border-t border-border pt-4">
-              <p className="text-lg">{h.text}</p>
-              <Quiet>{h.heard.length ? TRUST[h.level] : 'люди про це ще нічого не сказали'}</Quiet>
-              {h.heard.map((x: Loose) => (
-                <More key={x.key} title={`Що сказали: ${people(x.people)}`}>
-                  {x.for.map((y: Loose, i: number) => (
-                    <Said key={i} {...(y as { quote: string; who: string })} />
-                  ))}
-                  {x.against.length > 0 && <p className="font-bold">І протилежне</p>}
-                  {x.against.map((y: Loose, i: number) => (
-                    <Said key={i} {...(y as { quote: string; who: string })} />
-                  ))}
-                </More>
-              ))}
-              {take && (
-                <div className="max-w-sm text-base">
-                  <Pick
-                    label="Якщо це неправда, то"
-                    value={String(h.importance)}
-                    options={[['1', 'мало що зміниться'], ['2', 'доведеться щось переробити'], ['3', 'усе розсиплеться']]}
-                    onChange={(v) => run(() => api.put(`/assumptions/${h.id}`, { importance: Number(v) }))}
-                  />
-                </div>
-              )}
-            </article>
-          ))}
-          <Err />
-        </div>
-      )}
-    </Loaded>
-  )
-}
-
 /** Три найближчі архетипи і вибори, які до них привели. */
 export function Archetypes({ topic }: BlockProps) {
   const rows = topic?.archetypes ?? []
@@ -724,126 +716,3 @@ export function Archetypes({ topic }: BlockProps) {
     </section>
   )
 }
-
-/** Перевірка вчинком: поріг пишуть до того, як побачили людей. */
-export function Deeds() {
-  const { api, q, take, id } = useBlock<Loose[]>('/behavior-tests')
-  const sig = useApi(() => pathApi(id).get('/signals'), [id])
-  const { run, busy, Err } = useDo(q.reload)
-  const [f, setF] = useState({ claim: '', rung: '4', what: '', p0: '' })
-  const claims: Loose[] = sig.data?.signals ?? []
-  if (!claims.length && !q.data?.length) return null
-  return (
-    <Loaded q={q}>
-      {(d) => (
-        <section className="flex flex-col gap-4">
-          <H>Перевірити вчинком</H>
-          {d.map((t) => (
-            <Deed key={t.id} t={t} take={take} onSave={(seen, did) => run(() => api.put(`/behavior-tests/${t.id}/result`, { seen, did }))} />
-          ))}
-          {take && (
-            <More title="Додати перевірку">
-              <form
-                className="flex max-w-xl flex-col gap-4"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void run(() => api.post('/behavior-tests', { claim: f.claim || claims[0]?.claim, rung: Number(f.rung), what: f.what, p0: toNumber(f.p0) / 100 }))
-                }}
-              >
-                <Pick label="Що перевіряємо" value={f.claim} onChange={(claim) => setF({ ...f, claim })} options={claims.map((c) => [c.claim, c.title])} />
-                <Pick label="Що людина має зробити" value={f.rung} onChange={(rung) => setF({ ...f, rung })} options={Object.entries((sig.data?.rungs ?? {}) as Record<string, string>).filter(([k]) => Number(k) >= 3)} />
-                <label className="flex flex-col gap-2">
-                  <span className="font-bold">Що саме покажете і де</span>
-                  <Input value={f.what} onChange={(e) => setF({ ...f, what: e.target.value })} />
-                </label>
-                <label className="flex flex-col gap-2">
-                  <span className="font-bold">Нижче якого відсотка це провал</span>
-                  <Input className="w-32" inputMode="decimal" value={f.p0} onChange={(e) => setF({ ...f, p0: e.target.value })} />
-                  <Quiet>Запишіть до початку. Поріг, вигаданий після результату, нічого не доводить.</Quiet>
-                </label>
-                <Button type="submit" variant="outline" className="w-fit" disabled={busy || !f.what.trim() || !(toNumber(f.p0) > 0)}>
-                  Записати
-                </Button>
-              </form>
-            </More>
-          )}
-          <Err />
-        </section>
-      )}
-    </Loaded>
-  )
-}
-
-function Deed({ t, take, onSave }: { t: Loose; take: boolean; onSave: (seen: number, did: number) => void }) {
-  const [seen, setSeen] = useState(String(t.seen ?? ''))
-  const [did, setDid] = useState(String(t.did ?? ''))
-  return (
-    <div className="flex flex-col gap-2 border-t border-border pt-4">
-      <p>{t.what}</p>
-      <Quiet>
-        Провал, якщо менше за {share(t.p0)}. {t.outcome_label}.
-      </Quiet>
-      {take && (
-        <form
-          className="flex flex-wrap items-end gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            onSave(Number(seen), Number(did))
-          }}
-        >
-          <label className="flex flex-col gap-1">
-            Побачили
-            <Input className="w-28" inputMode="numeric" value={seen} onChange={(e) => setSeen(e.target.value)} />
-          </label>
-          <label className="flex flex-col gap-1">
-            Зробили
-            <Input className="w-28" inputMode="numeric" value={did} onChange={(e) => setDid(e.target.value)} />
-          </label>
-          <Button type="submit" variant="outline" disabled={!seen || !did}>
-            Записати
-          </Button>
-        </form>
-      )}
-    </div>
-  )
-}
-
-/** «Що сказали люди»: висновки звичайною мовою, спершу ті, на які можна спиратися. */
-export function Heard() {
-  const { q } = useBlock('/signals')
-  return (
-    <Loaded q={q}>
-      {(d) =>
-        !d.signals.length ? (
-          <p className="text-lg">Висновки з’являться, коли відповіді людей розберуть.</p>
-        ) : (
-          <div className="flex flex-col gap-6">
-            {[...d.signals]
-              .sort((a: Loose, b: Loose) => b.level - a.level || b.n_respondents - a.n_respondents)
-              .map((x: Loose) => (
-                <article key={x.key} className="flex flex-col gap-2 border-t border-border pt-4">
-                  <h3 className="text-lg font-bold">{x.title}</h3>
-                  <p>{x.claim}</p>
-                  <Quiet>
-                    {TRUST[x.level]} · {people(x.n_respondents)}
-                    {x.own_only ? ' · лише ті, хто вас знає' : ''}
-                  </Quiet>
-                  <More title="Що саме сказали">
-                    {x.evidence.slice(0, 4).map((e: Loose, i: number) => (
-                      <Said key={i} quote={e.quote} who={e.respondent} />
-                    ))}
-                    {x.counter_evidence.length > 0 && <p className="font-bold">І протилежне</p>}
-                    {x.counter_evidence.slice(0, 3).map((e: Loose, i: number) => (
-                      <Said key={i} quote={e.quote} who={e.respondent} />
-                    ))}
-                  </More>
-                </article>
-              ))}
-            <Deeds />
-          </div>
-        )
-      }
-    </Loaded>
-  )
-}
-

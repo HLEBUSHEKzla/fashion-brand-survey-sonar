@@ -1,6 +1,6 @@
 import { downloadAuthed, request, tokens } from '@/lib/api'
 import type { Loose } from '@/lib/utils'
-import type { Answer, Hint, Meeting, Objection, PathOverview, PrepareView, Sheet, StepView, Summary } from './types'
+import type { Answer, Hint, Meeting, Objection, OpenQuestion, Pack, PathOverview, PrepareView, Sheet, StepView, Summary } from './types'
 
 /** Усе, що потрібно екранам шляху. Адреси зібрано тут, щоб екрани про них не знали. */
 export function pathApi(pid: string) {
@@ -30,9 +30,10 @@ export function pathApi(pid: string) {
     clarify: (n: number) => request<{ items: { question_id: string; ask: string }[] }>(`${j}/steps/${n}/clarify`, { method: 'POST' }),
     openAnswer: (q: string, opened: boolean) => request(`${j}/answers/${q}/open`, { method: 'POST', json: { opened } }),
     readHints: (n: number) => request<Hint[] | { hints: Hint[] }>(`${j}/steps/${n}/hints/check`, { method: 'POST' }),
-    dismiss: (n: number, code: string, reason: string) => request(`${j}/steps/${n}/hints/${encodeURIComponent(code)}/dismiss`, { method: 'POST', json: { reason } }),
+    dismiss: (n: number, code: string, reason: string, meeting = false) => request(`${j}/steps/${n}/hints/${encodeURIComponent(code)}/dismiss`, { method: 'POST', json: { reason, meeting } }),
+    seen: (n: number, code: string) => request(`${j}/steps/${n}/hints/${encodeURIComponent(code)}/seen`, { method: 'POST' }),
     meeting: (n: number) => request<Meeting | null>(`${j}/steps/${n}/meeting`),
-    startMeeting: (n: number) => request<Meeting>(`${j}/steps/${n}/meeting`, { method: 'POST' }),
+    startMeeting: (n: number, topic = '', again = false) => request<Meeting>(`${j}/steps/${n}/meeting`, { method: 'POST', json: { topic, again } }),
     move: (n: number, position: number) => request<Meeting>(`${j}/steps/${n}/meeting/move`, { method: 'POST', json: { position } }),
     closeMeeting: (n: number) => request<Summary>(`${j}/steps/${n}/meeting/close`, { method: 'POST' }),
     summary: (n: number) => request<Summary>(`${j}/steps/${n}/summary`),
@@ -41,6 +42,10 @@ export function pathApi(pid: string) {
     decide: (n: number, topic: string, body: { outcome: string; statement?: string; option?: string; reason?: string; ground?: string }) =>
       request<Loose>(`${j}/steps/${n}/topics/${topic}/decide`, { method: 'POST', json: body }),
     keep: (id: number, reason: string) => request(`${j}/decisions/${id}/keep`, { method: 'POST', json: { reason } }),
+    still: (id: number | string) => request(`${j}/decisions/${id}/still`, { method: 'POST' }),
+    openQuestions: () => request<OpenQuestion[]>(`${j}/open-questions`),
+    packs: () => request<Pack[]>(`${j}/packs`),
+    savePacks: (ids: string[]) => request<Pack[]>(`${j}/packs`, { method: 'PUT', json: { ids } }),
     sheet: (key: string) => request<Sheet>(`${j}/sheets/${key}`),
     saveSheet: (key: string, data: Sheet['data']) => request<Sheet>(`${j}/sheets/${key}`, { method: 'PUT', json: { data } }),
   }

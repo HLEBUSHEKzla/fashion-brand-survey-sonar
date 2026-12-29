@@ -50,7 +50,7 @@ export function MainButton(props: React.ComponentProps<typeof Button>) {
 }
 
 /** Вказівка: спершу думка, а чому й звідки це відомо — натисканням. */
-export function HintCard({ hint, step, onDismiss, here }: { hint: Hint; step: number; onDismiss?: (reason: string) => Promise<void>; here?: boolean }) {
+export function HintCard({ hint, step, onDismiss, onSeen, here }: { hint: Hint; step: number; onDismiss?: (reason: string) => Promise<void>; onSeen?: () => void; here?: boolean }) {
   const { id } = useProject()
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
@@ -66,8 +66,14 @@ export function HintCard({ hint, step, onDismiss, here }: { hint: Hint; step: nu
           <span className="sr-only">{hint.level === 'stop' ? 'Важлива вказівка: ' : 'Вказівка: '}</span>
           {hint.text}
         </p>
-        {hint.quote && <Said quote={hint.quote} />}
+        {hint.quote && (
+          <div className={cn('grid gap-3', hint.second_quote && 'sm:grid-cols-2')}>
+            <Said quote={hint.quote} />
+            {hint.second_quote && <Said quote={hint.second_quote} />}
+          </div>
+        )}
         {hint.note && <p className="text-muted-foreground">{hint.note}</p>}
+        {hint.only_you && <p className="text-muted-foreground">Це бачиш лише ти: вказівка спирається на твою закриту відповідь.</p>}
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
           {!here && hint.to && hint.to !== 'step' && (
             <Link to={whereTo(id, step, hint.to)} className="font-bold underline underline-offset-4">
@@ -78,7 +84,12 @@ export function HintCard({ hint, step, onDismiss, here }: { hint: Hint; step: nu
             <p>{hint.why}</p>
             {hint.source && <p className="text-muted-foreground">Звідки це: {hint.source}</p>}
           </More>
-          {onDismiss && !asking && (
+          {hint.to === 'step' && onSeen && (
+            <button type="button" onClick={onSeen} className="cursor-pointer font-bold underline underline-offset-4">
+              {hint.do || 'Зрозуміло'}
+            </button>
+          )}
+          {onDismiss && hint.to !== 'step' && !asking && (
             <button type="button" onClick={() => setAsking(true)} className="cursor-pointer text-muted-foreground underline underline-offset-4">
               Нам так добре
             </button>
@@ -95,7 +106,7 @@ export function HintCard({ hint, step, onDismiss, here }: { hint: Hint; step: nu
               )
             }}
           >
-            <label htmlFor={field}>Чому? Запис лишиться в книзі, і за пів року ви згадаєте, як думали.</label>
+            <label htmlFor={field}>{hint.only_you ? 'Чому? Причину теж бачитимеш лише ти.' : 'Чому? Запис лишиться в книзі, і за пів року ви згадаєте, як думали.'}</label>
             <Textarea id={field} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
             <InlineError message={error} />
             <div className="flex gap-3">
@@ -116,20 +127,20 @@ export function HintCard({ hint, step, onDismiss, here }: { hint: Hint; step: nu
 export const HINTS_ON_SCREEN = 3
 
 /** Не більше трьох на екрані. Решта чекає під посиланням, бо довгий перелік ніхто не читає. */
-export function Hints({ hints, step, onDismiss, here }: { hints: Hint[]; step: number; onDismiss?: (code: string, reason: string) => Promise<void>; here?: boolean }) {
+export function Hints({ hints, step, onDismiss, onSeen, here, max = HINTS_ON_SCREEN }: { hints: Hint[]; step: number; onDismiss?: (code: string, reason: string) => Promise<void>; onSeen?: (code: string) => void; here?: boolean; max?: number }) {
   const [all, setAll] = useState(false)
   if (!hints.length) return null
-  const shown = all ? hints : hints.slice(0, HINTS_ON_SCREEN)
+  const shown = all ? hints : hints.slice(0, max)
   return (
     <section aria-label="Вказівки" className="flex flex-col gap-6">
-      <ul className="flex flex-col gap-6">
+      <ul className={cn('flex flex-col gap-6', !shown.length && 'hidden')}>
         {shown.map((h) => (
-          <HintCard key={h.code + h.text} hint={h} step={step} here={here} onDismiss={onDismiss && ((r) => onDismiss(h.code, r))} />
+          <HintCard key={h.code + h.text} hint={h} step={step} here={here} onDismiss={onDismiss && ((r) => onDismiss(h.code, r))} onSeen={onSeen && (() => onSeen(h.code))} />
         ))}
       </ul>
       {hints.length > shown.length && (
         <button type="button" onClick={() => setAll(true)} className="w-fit cursor-pointer font-bold underline underline-offset-4">
-          Ще {hints.length - shown.length}
+          {shown.length ? 'Ще' : 'Ще вказівок:'} {hints.length - shown.length}
         </button>
       )}
     </section>
@@ -137,7 +148,13 @@ export function Hints({ hints, step, onDismiss, here }: { hints: Hint[]; step: n
 }
 
 /** Стан збереження словами. Прочитає його й той, хто не бачить екрана. */
-export function SaveNote({ state }: { state: 'idle' | 'saving' | 'saved' | 'error' }) {
+export function SaveNote({ state, why }: { state: 'idle' | 'saving' | 'saved' | 'error'; why?: string }) {
+  if (state === 'error' && why)
+    return (
+      <p role="status" className="min-h-6 font-bold">
+        Не збереглося. {why}
+      </p>
+    )
   const words = { idle: '', saving: 'Зберігаємо…', saved: 'Збережено', error: 'Не збереглося. Перевір зв’язок і допиши ще слово.' }
   return (
     <p role="status" className={cn('min-h-6 text-muted-foreground', state === 'error' && 'font-bold text-foreground')}>
@@ -149,6 +166,7 @@ export function SaveNote({ state }: { state: 'idle' | 'saving' | 'saved' | 'erro
 /** Зберігає під час набору. Попереднє збереження завжди закінчується раніше за наступне. */
 export function useAutosave<T>(save: (v: T) => Promise<unknown>, delay = 700, same: (a: T, b: T) => boolean = () => true) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [why, setWhy] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const waiting = useRef<{ v: T } | null>(null)
@@ -163,8 +181,9 @@ export function useAutosave<T>(save: (v: T) => Promise<unknown>, delay = 700, sa
     queue.current = queue.current.then(() =>
       saveRef.current(next.v).then(
         () => setState(waiting.current ? 'saving' : 'saved'),
-        () => {
+        (e: Error & { status?: number }) => {
           waiting.current ??= next
+          setWhy(e.status === 422 ? e.message : '') // сервер сказав, що саме не так
           setState('error')
         },
       ),
@@ -189,7 +208,7 @@ export function useAutosave<T>(save: (v: T) => Promise<unknown>, delay = 700, sa
       leave()
     }
   }, [flush])
-  return { state, change, flush }
+  return { state, why, change, flush }
 }
 
 export function Grow({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -200,6 +219,7 @@ export function Grow({ className, ...props }: TextareaHTMLAttributes<HTMLTextAre
 export function ModelButton({ price, doing, children, run, variant = 'outline' }: { price?: number; doing: string; children: ReactNode; run: () => Promise<unknown>; variant?: 'outline' | 'default' }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const cost = price ? `Коштує приблизно $${price < 0.01 ? '0.01' : price.toFixed(2)}` : ''
   const go = () => {
     setBusy(true)
     setError('')
@@ -213,7 +233,7 @@ export function ModelButton({ price, doing, children, run, variant = 'outline' }
         {busy ? 'Зачекай…' : children}
       </Button>
       <p role="status" className="text-muted-foreground">
-        {busy ? doing : price ? `Коштує приблизно $${price < 0.01 ? '0.01' : price.toFixed(2)}` : ''}
+        {[busy && doing, cost].filter(Boolean).join(' ')}
       </p>
       <InlineError message={error} />
     </div>

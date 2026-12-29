@@ -9,7 +9,7 @@ import { useApi } from '@/lib/useApi'
 import type { Loose } from '@/lib/utils'
 import { cn } from '@/lib/utils'
 import { pathApi } from './api'
-import { Grow, Hints, Lines, MainButton, ModelButton, More, Said, Trouble } from './bits'
+import { Grow, Hints, HINTS_ON_SCREEN, Lines, MainButton, ModelButton, More, Said, small, Trouble } from './bits'
 import { Block } from './blocks'
 import { TRUST, whereTo } from './links'
 import { SheetEditor } from './SheetEditor'
@@ -30,10 +30,14 @@ export function MeetingPage() {
   const m = fresh ?? q.data
   useTitle(m ? `Зустріч ${n}. ${m.title}` : undefined)
 
-  // адреса на кшталт ?topic=t3.4 відкриває саме цю тему, а потім зникає
   const wanted = params.get('topic')
+  const started = (x: Meeting) => {
+    setFresh(x)
+    setParams({}, { replace: true })
+  }
+  // адреса на кшталт ?topic=t3.4 відкриває саме цю тему, а потім зникає
   useEffect(() => {
-    if (!m || !wanted) return
+    if (!m || m.closed || !wanted) return
     const i = m.order.findIndex((t) => t.id === wanted)
     setParams({}, { replace: true })
     if (i >= 0 && i !== m.position && canTake) void api.move(n, i).then(setFresh)
@@ -47,19 +51,84 @@ export function MeetingPage() {
     return () => clearInterval(t)
   }, [])
 
-  if (q.error && !m && (q.error as { status?: number }).status !== 404) return <Trouble error={q.error} onRetry={q.reload} />
+  const status = (q.error as { status?: number } | undefined)?.status
+  if (!m && status === 409) return <Locked n={n} text={q.error!.message} joins={!!step.data?.me.participant} />
+  if (q.error && !m && status !== 404) return <Trouble error={q.error} onRetry={q.reload} />
   if (q.loading && !m) return <Spinner />
   if (!m)
     return (
       <div className="flex max-w-2xl flex-col gap-6">
         <h1 className="display-1">Зустріч {n}</h1>
         <p className="text-lg text-muted-foreground">Відкрийте цей екран так, щоб його бачили всі. Тема за темою ви дійдете до спільного рішення.</p>
-        <StartMeeting n={n} price={step.data?.meeting_price ?? 0}>
-          Розпочати зустріч
-        </StartMeeting>
+        {canTake && (
+          <StartMeeting n={n} price={step.data?.meeting_price ?? 0} topic={wanted ?? undefined} onStarted={started}>
+            Розпочати зустріч
+          </StartMeeting>
+        )}
       </div>
     )
+  if (m.closed) return <Closed n={n} m={m} wanted={wanted} onStarted={started} />
   return <Room key={m.topic.id} n={n} m={m} show={setFresh} reload={() => reload.current()} />
+}
+
+/** Чужі відповіді відкриваються після власних. Екран каже це прямо, а не показує помилку. */
+function Locked({ n, text, joins }: { n: number; text: string; joins: boolean }) {
+  const { id } = useProject()
+  return (
+    <div className="flex max-w-2xl flex-col items-start gap-6">
+      <h1 className="display-1">{joins ? 'Спершу твої відповіді' : `Зустріч ${n}`}</h1>
+      <p className="text-lg">{text}</p>
+      {joins ? (
+        <MainButton asChild>
+          <Link to={whereTo(id, n, 'prepare')}>Відповісти</Link>
+        </MainButton>
+      ) : (
+        <Link to={whereTo(id, n, 'step')} className="underline underline-offset-4">
+          До кроку
+        </Link>
+      )}
+    </div>
+  )
+}
+
+const OUTCOME: Record<string, string> = { agreed: 'домовились', check: 'перевіримо', later: 'повернемось' }
+
+/** Зустріч завершено, але до будь-якої теми можна повернутися. Рішення й порівняння лишаються. */
+function Closed({ n, m, wanted, onStarted }: { n: number; m: Meeting; wanted: string | null; onStarted: (m: Meeting) => void }) {
+  const { id, canTake } = useProject()
+  const open = m.order.find((t) => !t.outcome || t.outcome === 'later')
+  const [pick, setPick] = useState(m.order.find((t) => t.id === wanted)?.id ?? open?.id ?? m.order[0].id)
+  return (
+    <div className="flex max-w-2xl flex-col gap-8">
+      <header className="flex flex-col gap-3">
+        <p className="label-caps text-muted-foreground">
+          {n > 8 ? 'Крок' : 'Зустріч'} {n} · {m.title}
+        </p>
+        <h1 className="display-1">Зустріч завершено</h1>
+        <p className="text-lg text-muted-foreground">Рішення записано. Якщо щось хочеться обговорити ще раз, обери тему: решта лишиться як є.</p>
+      </header>
+      <fieldset className="flex flex-col gap-1" disabled={!canTake}>
+        <legend className="sr-only">Теми</legend>
+        {m.order.map((t) => (
+          <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3">
+            {canTake && <input type="radio" name="again" className="size-5 shrink-0 accent-foreground" checked={pick === t.id} onChange={() => setPick(t.id)} />}
+            <span>
+              {t.title}
+              <span className="text-muted-foreground"> · {t.outcome ? OUTCOME[t.outcome] : 'ще не обговорили'}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {canTake && (
+        <StartMeeting n={n} price={m.price} topic={pick} onStarted={onStarted}>
+          Обговорити цю тему
+        </StartMeeting>
+      )}
+      <Link to={whereTo(id, n, 'summary')} className="w-fit underline underline-offset-4">
+        Підсумок зустрічі
+      </Link>
+    </div>
+  )
 }
 
 function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting) => void; reload: () => void }) {
@@ -70,6 +139,7 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
   const [note, setNote] = useState<Loose | null>(null)
   const [error, setError] = useState('')
   const stops = t.stops ?? []
+  const open = !t.opinions || t.opinions.open
   const last = m.position >= m.order.length - 1
   const head = useRef<HTMLHeadingElement>(null)
   useEffect(() => head.current?.focus(), [])
@@ -99,21 +169,29 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
           {t.title}
         </h1>
         <p className="text-2xl">{t.ask}</p>
+        {t.on_guess && <p className="text-base text-muted-foreground">Поки здогад: ця тема спирається на аудиторію, якої ви ще не перевірили. Вирішувати це не заважає, а коли аудиторія проясниться, Сонар нагадає перечитати.</p>}
       </header>
 
       <Answers t={t} />
+      {canTake && (t.view?.changed || (t.view?.verdict === 'unknown' && t.view.note && m.price > 0)) && (
+        <div className="text-base">
+          <ModelButton price={m.price} doing="Порівнює те, що змінилося." run={() => api.startMeeting(n, t.id, true).then(show)}>
+            Порівняти знову
+          </ModelButton>
+        </div>
+      )}
       {t.view?.note && (
         <p className="flex gap-3 text-2xl">
           <span aria-hidden>☞</span>
           {t.view.note}
         </p>
       )}
-      <Hints hints={t.hints.filter((h) => !stops.some((s) => s.code === h.code))} step={n} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r).then(reload) : undefined} />
+      <Hints hints={t.hints.filter((h) => !stops.some((s) => s.code === h.code))} step={n} max={open ? Math.max(0, HINTS_ON_SCREEN - stops.length) : HINTS_ON_SCREEN} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
 
       {t.helper && <Block name={t.helper} step={n} topic={t} />}
       {t.sheet && <SheetEditor key={t.sheet.id} sheetKey={t.sheet.id} onSaved={reload} />}
 
-      {t.opinions && !t.opinions.open ? (
+      {!open ? (
         <Opinion key={t.id} n={n} t={t} onSent={reload} />
       ) : (
         <>
@@ -121,13 +199,28 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
           {stops.length > 0 && (
             <section className="flex flex-col gap-4 border-l-4 border-foreground pl-6">
               <h2 className="font-serif text-2xl">Спершу це</h2>
-              <Hints hints={stops} step={n} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r).then(reload) : undefined} />
+              <Hints hints={stops} step={n} max={stops.length} onDismiss={canTake ? (c, r) => api.dismiss(n, c, r, true).then(reload) : undefined} />
             </section>
           )}
           {note ? <Changed note={note} n={n} onGo={() => (last ? void close() : void move(m.position + 1))} last={last} /> : canTake && <Decide n={n} t={t} onDecided={onDecided} last={last} />}
         </>
       )}
       <InlineError message={error} />
+
+      {m.deeper.length > 0 && (
+        <div className="text-base">
+          <More title="Що ви написали в «Копнути глибше»">
+            {m.deeper.map((d) => (
+              <div key={d.question_id} className="flex flex-col gap-2">
+                <p className="font-bold">{d.question}</p>
+                {d.items.map((x, i) => (
+                  <Said key={i} quote={x.text} who={x.who} />
+                ))}
+              </div>
+            ))}
+          </More>
+        </div>
+      )}
 
       <nav aria-label="Теми зустрічі" className="flex flex-col gap-3 border-t border-border pt-6 text-base">
         <More title="Усі теми">
@@ -137,12 +230,12 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
                 <button type="button" disabled={!canTake} aria-current={i === m.position ? 'step' : undefined} className={cn('min-h-11 cursor-pointer text-left underline underline-offset-4', i === m.position && 'font-bold no-underline')} onClick={() => void move(i)}>
                   {x.title}
                 </button>
-                {x.outcome && <span className="text-muted-foreground"> · {{ agreed: 'домовились', check: 'перевіримо', later: 'повернемось' }[x.outcome]}</span>}
+                {x.outcome && <span className="text-muted-foreground"> · {OUTCOME[x.outcome]}</span>}
               </li>
             ))}
           </ol>
         </More>
-        {canTake && !m.closed && (
+        {canTake && (
           <button type="button" className="min-h-11 w-fit cursor-pointer text-muted-foreground underline underline-offset-4" onClick={() => void close()}>
             Завершити зустріч зараз
           </button>
@@ -155,10 +248,15 @@ function Room({ n, m, show, reload }: { n: number; m: Meeting; show: (m: Meeting
 /** Відповіді поруч. Якщо розійшлися, видно ті самі слова, у яких це сталося. */
 function Answers({ t }: { t: Topic }) {
   if (!t.answers.length) return null
-  const differ = t.view?.verdict === 'differ'
+  const v = t.view
+  const differ = v?.verdict === 'differ'
+  const alone = t.answers.flatMap((a) => a.items).find((x) => !x.unknown)?.who
+  const words = v?.changed
+    ? 'Після порівняння відповіді змінилися, тож старий висновок сховано.'
+    : v && { differ: 'Тут ви відповіли по-різному.', agree: 'Тут ви кажете одне й те саме.', one: `Тут поки одна відповідь: ${alone ?? ''}. Послухайте й решту.`, solo: '', unknown: '' }[v.verdict]
   return (
     <section className="flex flex-col gap-6">
-      {t.view && t.view.verdict !== 'unknown' && <p className="text-muted-foreground">{differ ? 'Тут ви відповіли по-різному.' : 'Тут ви кажете одне й те саме.'}</p>}
+      {words && <p className="text-muted-foreground">{words}</p>}
       {t.answers.map((a) => (
         <div key={a.question_id} className="flex flex-col gap-3">
           {t.answers.length > 1 && <h2 className="text-muted-foreground">{a.question}</h2>}
@@ -172,12 +270,14 @@ function Answers({ t }: { t: Topic }) {
           </div>
         </div>
       ))}
-      {differ && t.view!.quotes.length > 0 && (
+      {(differ || v?.verdict === 'solo') && v!.quotes.length > 0 && (
         <div className="flex flex-col gap-3">
-          <h2 className="font-serif text-2xl">Де саме</h2>
-          {t.view!.quotes.map((x, i) => (
-            <Said key={i} quote={x.quote} who={x.who} />
-          ))}
+          <h2 className="font-serif text-2xl">{differ ? 'Де саме' : 'Подумай ще раз про ці слова'}</h2>
+          <div className={cn('grid gap-3', differ && 'md:grid-cols-2')}>
+            {v!.quotes.map((x, i) => (
+              <Said key={i} quote={x.quote} who={differ ? x.who : undefined} />
+            ))}
+          </div>
         </div>
       )}
       {t.view && t.view.only_one.length > 0 && (
@@ -304,6 +404,7 @@ function Picture({ n, t, evidence, reload }: { n: number; t: Topic; evidence: Ev
           ))}
         </div>
       )}
+      {t.view?.objections && !t.view.objections.length && <p className="text-base text-muted-foreground">Сильних заперечень у ваших матеріалах не знайшлося. Це не доказ, що рішення правильне.</p>}
       {t.view?.objections?.length ? (
         <div className="flex flex-col gap-4">
           <h2 className="font-serif text-2xl">Заперечення</h2>
@@ -315,7 +416,8 @@ function Picture({ n, t, evidence, reload }: { n: number; t: Topic; evidence: Ev
           ))}
         </div>
       ) : (
-        canTake && (
+        canTake &&
+        !t.view?.objections && (
           <div className="text-base">
             <ModelButton price={t.price} doing="Окрема модель шукає, чому це рішення може бути помилкою. Ваших думок вона не бачить." run={() => pathApi(id).objections(n, t.id).then(reload)}>
               Пошукати заперечення
@@ -333,13 +435,14 @@ function Decide({ n, t, onDecided, last }: { n: number; t: Topic; onDecided: (r:
   const [text, setText] = useState(d?.statement ?? '')
   const [option, setOption] = useState(d?.option ?? '')
   const [reason, setReason] = useState(d?.reason ?? '')
+  const [ground, setGround] = useState('') // порожньо — підставу рахує сервер
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const send = (outcome: string) => {
     setBusy(true)
     setError('')
     pathApi(id)
-      .decide(n, t.id, { outcome, statement: text, option, reason })
+      .decide(n, t.id, { outcome, statement: text, option, reason, ...(ground && { ground }) })
       .then(onDecided, (e: Error) => setError(e.message))
       .finally(() => setBusy(false))
   }
@@ -373,6 +476,16 @@ function Decide({ n, t, onDecided, last }: { n: number; t: Topic; onDecided: (r:
         Чому саме так{t.point ? '' : ' (за бажанням)'}
       </label>
       <Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <label className="flex flex-wrap items-center gap-3 text-base">
+        <span className="text-muted-foreground">Це тримається на тому, що</span>
+        <select className="min-h-11 rounded-md border border-input bg-background px-3" value={ground || t.ground} onChange={(e) => setGround(e.target.value)}>
+          {t.grounds.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <InlineError message={error} />
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <button type="button" disabled={busy} className="min-h-11 cursor-pointer underline underline-offset-4" title="Чекатиме на кроці, де без цього вже не можна" onClick={() => send('later')}>
@@ -418,6 +531,7 @@ function Changed({ note, n, onGo, last }: { note: Loose; n: number; onGo: () => 
           </Link>
         </p>
       )}
+      {note.stays?.length > 0 && <p>Лишається чинним, бо на цю тему не спирається: {note.stays.map(small).join(', ')}.</p>}
       <Button className="w-fit" variant="outline" onClick={onGo}>
         {last ? 'Завершити зустріч' : 'Наступна тема'}
       </Button>

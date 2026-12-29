@@ -42,7 +42,7 @@ export function BookPage() {
   if (!now) return <Navigate to={`/projects/${id}/book/${pages[0].key}${tail}`} replace />
   const get = (one: string) => run(() => api.download(`/book.docx?view=${view}${one ? `&page=${one}` : ''}`, one ? `brand-${one}.docx` : `brand-${view}.docx`))
   return (
-    <div className="grid gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
       <aside className="flex flex-col gap-8">
         <p className="font-serif text-3xl">{d.name}</p>
         <nav aria-label="Зміст книги">
@@ -67,9 +67,12 @@ export function BookPage() {
           <Err />
         </More>
         {d.platform && (
-          <Quiet>
-            Платформа: версія {d.platform.version} від {new Date(d.platform.at).toLocaleDateString('uk-UA')}
-          </Quiet>
+          <>
+            <Quiet>
+              Платформа: версія {d.platform.version} від {new Date(d.platform.at).toLocaleDateString('uk-UA')}
+            </Quiet>
+            {d.platform.version > 1 && <Versions now={d.platform.version} />}
+          </>
         )}
       </aside>
       <article className="flex max-w-3xl flex-col gap-12">
@@ -79,6 +82,29 @@ export function BookPage() {
         ))}
       </article>
     </div>
+  )
+}
+
+/** Попередні версії платформи: видно, як змінювалася думка. */
+function Versions({ now }: { now: number }) {
+  const { id } = useProject()
+  const [open, setOpen] = useState(false)
+  const q = useApi(() => pathApi(id).get('/book/platform'), [id], { enabled: open })
+  const rows: Loose[] = (q.data?.versions ?? []).filter((v: Loose) => v.version !== now)
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="w-fit cursor-pointer underline decoration-1 underline-offset-4">Якою вона була раніше</summary>
+      <div className="mt-3 flex flex-col gap-6">
+        {rows.map((v) => (
+          <div key={v.version} className="flex flex-col gap-2">
+            <Quiet>
+              Версія {v.version} від {new Date(v.at).toLocaleDateString('uk-UA')}
+            </Quiet>
+            <Lines text={v.text} />
+          </div>
+        ))}
+      </div>
+    </details>
   )
 }
 

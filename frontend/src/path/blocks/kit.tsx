@@ -14,6 +14,8 @@ export interface BlockProps {
   step: number
   /** Є лише на зустрічі: блок показує те, що стосується теми. */
   topic?: Topic
+  /** Рішення вже стоїть поруч, вдруге його не пишемо. */
+  short?: boolean
 }
 
 /** Робочі екрани влаштовані однаково: узяли дані, показали висновок, після зміни взяли знову. */
@@ -54,7 +56,7 @@ export function useDo(after?: () => unknown) {
 
 export function Table({ head, rows, caption }: { head: string[]; rows: ReactNode[][]; caption: string }) {
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={caption}>
+    <div className="relative overflow-x-auto" tabIndex={0} role="group" aria-label={caption}>
       <table className="w-full border-collapse text-left text-base">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -104,3 +106,6 @@ export function Pick({ label, value, options, onChange, hideLabel, disabled }: {
 }
 
 export const names = (o: Record<string, string>) => Object.entries(o)
+
+/** 2026-12-29 → 29.12.2026 */
+export const day = (iso: string) => iso.split('-').reverse().join('.')

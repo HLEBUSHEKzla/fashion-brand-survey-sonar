@@ -27,7 +27,7 @@ function Form({ sheet, save, heading }: { sheet: Sheet; save: (d: Sheet['data'])
     return sheet.preset?.length ? sheet.preset : [{}]
   }
   const [rows, setRows] = useState<SheetRow[]>(start)
-  const { state, change } = useAutosave<SheetRow[]>((v) => save(sheet.rows ? v.filter((r) => Object.keys(r).length) : (v[0] ?? {})))
+  const { state, why, change } = useAutosave<SheetRow[]>((v) => save(sheet.rows ? v.filter((r) => Object.keys(r).length) : (v[0] ?? {})))
   const [fresh, setFresh] = useState(-1)
   const set = (next: SheetRow[]) => {
     setRows(next)
@@ -69,7 +69,7 @@ function Form({ sheet, save, heading }: { sheet: Sheet; save: (d: Sheet['data'])
           </Button>
         )}
         {full && <p className="text-muted-foreground">Більше ніж {sheet.max} не треба.</p>}
-        <SaveNote state={state} />
+        <SaveNote state={state} why={why} />
       </div>
     </div>
   )

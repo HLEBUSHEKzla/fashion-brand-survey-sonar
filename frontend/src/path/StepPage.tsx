@@ -7,12 +7,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { useProject } from '@/lib/project'
 import { useTitle } from '@/lib/title'
 import { useApi } from '@/lib/useApi'
-import { plural } from '@/lib/utils'
 import { pathApi } from './api'
-import { Hints, Lines, MainButton, ModelButton, More, Now, Trouble } from './bits'
+import { Hints, Lines, MainButton, ModelButton, More, Now, small, Trouble } from './bits'
 import { SHARED_SHEETS, WORK_TITLES, whereTo } from './links'
+import { Packs } from './Packs'
 import { StartMeeting } from './StartMeeting'
-import type { Decision, StepView } from './types'
+import type { Decision, OpenQuestion, StepView } from './types'
+
+/** Своє «Не знаю» людина закриває сама, чуже обговорюють разом. */
+export const openTo = (pid: string, r: OpenQuestion) => whereTo(pid, r.step, r.mine ? `step:${r.step}/prepare?q=${r.question_id}` : `topic:${r.topic_id}`)
 
 /** Головний екран шляху: де ми, що зробити зараз, що буде далі. */
 export function StepPage() {
@@ -40,9 +43,17 @@ export function StepPage() {
         <p className="text-lg text-muted-foreground">{d.goal}</p>
       </header>
 
-      <NowCard d={d} pid={id} viewer={!canAct && project?.role === 'viewer'} />
+      <NowCard d={d} pid={id} viewer={!canAct && project?.role === 'viewer'} reload={step.reload} />
 
-      <Hints hints={d.hints} step={n} onDismiss={canAct ? (code, reason) => api.dismiss(n, code, reason).then(step.reload) : undefined} />
+      <Hints hints={d.hints} step={n} onDismiss={canAct ? (code, reason) => api.dismiss(n, code, reason).then(step.reload) : undefined} onSeen={(code) => void api.seen(n, code).then(step.reload)} />
+
+      {d.state === 'after' && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-serif text-2xl">Що зробити поза Сонаром</h2>
+          <p className="text-lg">{d.after.out}</p>
+          <p className="text-muted-foreground">Повернутися з цим: {small(d.after.back)}</p>
+        </section>
+      )}
 
       {readable && (
         <ModelButton price={d.model.price} doing="Перечитує відповіді й рішення цього кроку і шукає, де вони не сходяться." run={() => api.readHints(n).then(step.reload)}>
@@ -61,7 +72,7 @@ export function StepPage() {
           </ul>
         </section>
       )}
-      {d.returns.length > 0 && (
+      {d.returns.length + d.open_questions.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-serif text-2xl">Ви хотіли до цього повернутися</h2>
           <ul className="flex flex-col gap-2">
@@ -71,6 +82,14 @@ export function StepPage() {
                   {r.title}
                 </Link>
                 {r.note && <span className="text-muted-foreground"> — {r.note}</span>}
+              </li>
+            ))}
+            {d.open_questions.map((r) => (
+              <li key={`${r.question_id}-${r.who}`}>
+                <Link className="font-bold underline underline-offset-4" to={openTo(id, r)}>
+                  {r.text}
+                </Link>
+                <span className="text-muted-foreground"> {r.mine ? 'Тут твоє «Не знаю».' : `${r.who} поки не знає.`}</span>
               </li>
             ))}
           </ul>
@@ -113,6 +132,28 @@ export function StepPage() {
             </Link>
           </p>
         )}
+        {d.deeper > 0 && d.me.participant && (
+          <Link to={whereTo(id, n, `step:${n}/prepare?q=deeper`)} className="w-fit font-bold underline underline-offset-4">
+            Копнути глибше
+          </Link>
+        )}
+        {d.had.length > 0 && (
+          <More title="Що ви вже писали про бренд">
+            <p className="text-muted-foreground">Це записано в проєкті раніше. Візьміть за матеріал для розмови, а вирішите на зустрічі.</p>
+            {d.had.map((x) => (
+              <div key={x.title} className="flex flex-col gap-1">
+                <p className="font-bold">{x.title}</p>
+                <Lines text={x.text} />
+              </div>
+            ))}
+          </More>
+        )}
+        {n === 1 && (
+          <More title="У нас особлива ситуація">
+            <p className="text-muted-foreground">Позначте, що про вас, і Сонар додасть кілька запитань до потрібних кроків.</p>
+            <Packs kind="situation" />
+          </More>
+        )}
         <More title="Навіщо цей крок">
           <Lines text={d.lesson} />
           {d.glossary && <p className="text-muted-foreground">{d.glossary}</p>}
@@ -129,20 +170,21 @@ export function StepPage() {
           </ul>
         </More>
         {d.dismissed.length > 0 && (
-          <More title={`Вказівки, які ви відхилили (${d.dismissed.length})`}>
+          <More title={`Що ви лишили як є (${d.dismissed.length})`}>
             {d.dismissed.map((x, i) => (
               <div key={i}>
                 <p>{x.text}</p>
                 <p className="text-muted-foreground">
                   {x.by}: {x.reason}
+                  {x.only_you && ' (бачиш лише ти)'}
                 </p>
               </div>
             ))}
           </More>
         )}
-        {d.open_questions > 0 && (
+        {d.open_questions.length > 0 && (
           <Link to={`/projects/${id}/open-questions`} className="w-fit underline underline-offset-4">
-            {d.open_questions} {plural(d.open_questions, 'запитання лишилося', 'запитання лишилися', 'запитань лишилися')} без відповіді
+            Усі запитання без відповіді
           </Link>
         )}
       </footer>
@@ -150,8 +192,10 @@ export function StepPage() {
   )
 }
 
-function NowCard({ d, pid, viewer }: { d: StepView; pid: string; viewer: boolean }) {
+function NowCard({ d, pid, viewer, reload }: { d: StepView; pid: string; viewer: boolean; reload: () => Promise<void> }) {
   const { now } = d
+  const [error, setError] = useState('')
+  const still = now.to?.startsWith('still:') ? now.to.slice(6) : ''
   if (viewer) return <p className="text-lg">{d.state_words}. Відповідають засновники, а тобі видно, що вони вже вирішили.</p>
   return (
     <Now title={now.title} text={now.text}>
@@ -161,7 +205,9 @@ function NowCard({ d, pid, viewer }: { d: StepView; pid: string; viewer: boolean
         </MainButton>
       )}
       {now.button &&
-        (now.to === 'meeting' && !d.meeting ? (
+        (still ? (
+          <MainButton onClick={() => void pathApi(pid).still(still).then(reload, (e: Error) => setError(e.message))}>{now.button}</MainButton>
+        ) : now.to === 'meeting' && !d.meeting?.open ? (
           <StartMeeting n={d.n} price={d.meeting_price}>
             {now.button}
           </StartMeeting>
@@ -170,6 +216,12 @@ function NowCard({ d, pid, viewer }: { d: StepView; pid: string; viewer: boolean
             <Link to={whereTo(pid, d.n, now.to)}>{now.button}</Link>
           </MainButton>
         ))}
+      {now.other && (
+        <Link to={whereTo(pid, d.n, now.other.to)} className="underline underline-offset-4">
+          {now.other.text}
+        </Link>
+      )}
+      <InlineError message={error} />
       {d.state !== 'done' && d.me.sent && d.me.participant && now.to !== 'prepare' && now.to !== 'review' && (
         <Link to={whereTo(pid, d.n, 'prepare')} className="underline underline-offset-4">
           Переглянути свої відповіді

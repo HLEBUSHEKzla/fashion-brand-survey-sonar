@@ -16,6 +16,7 @@ import { Select } from '@/components/ui/select'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { ROLE_LABELS } from '@/lib/roles'
+import { Packs } from '../../path/Packs'
 import { BudgetCard } from '../pipeline/BudgetCard'
 
 const ROLES = [
@@ -36,6 +37,9 @@ export function SettingsPage() {
         <PasswordCard />
       </div>
       <Members projectId={id} isOwner={isOwner} />
+      <Section title="Додаткові запитання" description="Набори, які додають кілька запитань до кроків шляху. Відповіді не зникають, навіть якщо набір вимкнути." id="packs-h">
+        <Packs />
+      </Section>
       <Section title="Бюджет і виклики моделі" id="budget-h">
         <div className="grid gap-8 xl:grid-cols-[360px_minmax(0,1fr)]">
           <BudgetCard />
@@ -51,6 +55,7 @@ function ProjectSettings({ projectId, isOwner }: { projectId: string; isOwner: b
   const nav = useNavigate()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [category, setCategory] = useState('')
   const [msg, setMsg] = useState<string>()
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
@@ -58,6 +63,7 @@ function ProjectSettings({ projectId, isOwner }: { projectId: string; isOwner: b
   useEffect(() => {
     setName(project?.name ?? '')
     setDescription(project?.description ?? '')
+    setCategory(project?.category ?? '')
   }, [project])
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -65,7 +71,7 @@ function ProjectSettings({ projectId, isOwner }: { projectId: string; isOwner: b
     setError(undefined)
     setMsg(undefined)
     try {
-      await api.patchProject(projectId, { name: name.trim(), description: description.trim() })
+      await api.patchProject(projectId, { name: name.trim(), description: description.trim(), category: category.trim() })
       setMsg('Збережено.')
       await reload()
     } catch (err) {
@@ -83,6 +89,9 @@ function ProjectSettings({ projectId, isOwner }: { projectId: string; isOwner: b
         <form onSubmit={save} className="flex flex-col gap-3">
           <Field label="Назва" htmlFor="s-name">
             <Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!canEdit} required />
+          </Field>
+          <Field label="Що ви робите" htmlFor="s-cat" hint="Одним-двома словами: сумки, дощовики, прикраси. Звідси Сонар бере назву товару для анкети, пошуку й порад.">
+            <Input id="s-cat" value={category} maxLength={120} onChange={(e) => setCategory(e.target.value)} disabled={!canEdit} />
           </Field>
           <Field label="Опис" htmlFor="s-desc">
             <Textarea id="s-desc" value={description} onChange={(e) => setDescription(e.target.value)} disabled={!canEdit} className="min-h-[70px]" />

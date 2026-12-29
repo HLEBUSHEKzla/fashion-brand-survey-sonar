@@ -22,9 +22,12 @@ export const WORK_TITLES: Record<string, string> = {
   survey: 'Анкета',
   people: 'Хто відповів',
   heard: 'Що сказали люди',
+  ours: 'Хто з них наші',
+  sides: 'Чого хочемо ми і чого вони',
   words: 'Чи можна вірити словам',
   links: "Що з чим пов'язане",
   portraits: 'Хто ці люди',
+  over_time: 'Чи змінилися люди',
   competitors: 'Конкуренти',
   prices: 'Ціни',
   literature: 'Що кажуть дослідження',
@@ -43,6 +46,9 @@ export const WORK_TITLES: Record<string, string> = {
   matrix: 'Матриця',
   tests: 'Що вважаємо добрим зразком',
   samples: 'Зразки',
+  fivefold: 'Якщо попит буде вп’ятеро більший',
+  batch_ordered: 'Партія замовлена',
+  material_notes: 'Особливості матеріалів',
   doubts: 'Сумніви людей',
   channels: 'Канали продажу',
   sales: 'Продажі',
@@ -52,7 +58,7 @@ export const WORK_TITLES: Record<string, string> = {
 }
 
 /** Таблиці, до яких повертаються на іншому кроці, ніж той, де їх завели. */
-export const SHARED_SHEETS: Record<string, string> = { makers: 'Виробники' }
+export const SHARED_SHEETS: Record<string, string> = { makers: 'Виробники', weak_rule: 'Що вважаємо слабкою річчю' }
 
 /** Наскільки можна спиратися на висновок. Числа ставить сервер, слова для засновників лише тут. */
-export const TRUST: Record<number, string> = { 1: 'поки здогад', 2: 'помітно, але мало людей', 3: 'можна спиратися', 4: 'підтверджено вчинками або числами' }
+export const TRUST: Record<number, string> = { 1: 'поки здогад', 2: 'помітно, але цього ще мало', 3: 'можна спиратися', 4: 'підтверджено вчинками або числами' }

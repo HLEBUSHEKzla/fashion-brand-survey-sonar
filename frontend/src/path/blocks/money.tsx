@@ -109,7 +109,7 @@ const CHANNEL: [string, string][] = [
   ['share', 'Частка продажів, %'],
   ['commission', 'Комісія, %'],
   ['delivery', 'Доставка вашим коштом, грн'],
-  ['cod', 'Не забирають із післяплатою, %'],
+  ['cod', 'Післяплата з кожної речі, грн'],
 ]
 
 function Channels({ channels }: { channels: Loose[] }) {
@@ -180,7 +180,8 @@ export function Money({ topic }: BlockProps) {
                 <Quiet>Сировина, робота, пакування, запас на брак і подорожчання.</Quiet>
               </section>
             )}
-            {(show('price') || show('left')) && <Price r={r} editable={show('price')} />}
+            {(show('price') || show('left')) && <Price r={r} editable={show('price')} own={Boolean(d.numbers.target_markup)} />}
+            {part === 'price' && <OwnMarkup d={d} onSaved={q.setData} />}
             {show('left') && (
               <section className="flex flex-col gap-3">
                 <H>{r.left > 0 ? `З однієї речі лишається ${money(r.left)}` : `Кожна річ дає збиток ${money(-r.left)}`}</H>
@@ -202,7 +203,9 @@ export function Money({ topic }: BlockProps) {
                 {r.break_even && <Quiet>Це {money(r.break_even.revenue)} виручки. Менше — і місяць збитковий.</Quiet>}
               </section>
             )}
-            {(show('slow') || show('again')) && <Scenarios r={r} onlyAgain={part === 'again'} />}
+            {part === 'again' && <Again a={d.again} />}
+            {!part && d.again && <Again a={d.again} />}
+            {(show('slow') || show('again')) && <Scenarios r={(part === 'again' && d.again?.result) || r} onlyAgain={part === 'again'} />}
             {show('half') && <Half />}
             {!part && r.drivers.length > 0 && (
               <section className="flex flex-col gap-2">
@@ -221,7 +224,12 @@ export function Money({ topic }: BlockProps) {
                 Якщо перебрати тисячі поєднань ваших «гірше» і «краще», гроші закінчуються у {share(d.chances.out_of_money)} випадків. Точніше за самі оцінки це не буде.
               </p>
             )}
-            {!part && d.discount && <p>Знижка {share(d.discount.discount)} лишає з речі {money(d.discount.margin_discounted)}{d.discount.times ? `. Щоб заробити стільки ж, продати треба в ${decimal(d.discount.times)} раза більше` : ``}.</p>}
+            {!part && (
+              <More title="Своя націнка і знижка">
+                <OwnMarkup d={d} onSaved={q.setData} />
+                <Discount d={d} onSaved={q.setData} />
+              </More>
+            )}
             {!part && <Downloads />}
           </div>
         )
@@ -230,8 +238,101 @@ export function Money({ topic }: BlockProps) {
   )
 }
 
+/** Гроші після зразків: спершу висновок, потім «було в плані» і «стало» поруч. */
+function Again({ a }: { a: Loose | null }) {
+  if (!a) return <p className="text-lg">Справжньої собівартості ще немає. Впишіть її в картку речі, коли зразок готовий, і тут стане видно різницю з планом.</p>
+  const row = (k: string) => a.rows.find((x: Loose) => x.key === k)
+  const left = row('left')
+  const say = (x: Loose, v: number | null) => (v === null ? 'не вийти' : x.unit === 'грн' ? money(v) : x.unit ? `${v} ${x.unit}` : decimal(v))
+  const less = Math.round(left.now) < Math.round(left.was)
+  return (
+    <section className="flex flex-col gap-3">
+      <H>
+        {Math.round(left.now) === Math.round(left.was) ? `З речі лишається стільки ж, як у плані: ${money(left.now)}` : `З речі тепер лишається ${money(left.now)}, ${less ? 'менше' : 'більше'}, ніж у плані`}
+      </H>
+      <Table caption="Було в плані і стало після зразків" head={['Що', 'Було в плані', 'Стало']} rows={a.rows.filter((x: Loose) => x.key !== 'price' || Math.round(x.was) !== Math.round(x.now)).map((x: Loose) => [x.title, say(x, x.was), say(x, x.now)])} />
+      <Quiet>{a.items === a.of ? 'Собівартість справжня, зі зразків, з урахуванням кількості кожної речі.' : `Справжню собівартість знаємо для ${a.items} з ${a.of} речей. Для решти взято пропозицію виробника.`} Бізнес-план уже рахує з нею.</Quiet>
+    </section>
+  )
+}
+
+/** Число, яке питають не одразу, а на своєму кроці: бажана націнка, знижка. */
+export function LaterNumber({ k, d, title, unit, hint, onSaved }: { k: string; d: Loose; title: string; unit: string; hint: string; onSaved: (v: Loose) => void }) {
+  const { api, take } = useBlock('/money')
+  const [value, setValue] = useState(val(d.numbers[k]?.value))
+  const { run, busy, Err } = useDo()
+  const wrong = value.trim() !== '' && Number.isNaN(toNumber(value))
+  if (!take) return null
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(() => api.put<Loose>(`/money/numbers/${k}`, { value: value.trim() ? toNumber(value) : null }).then(onSaved))
+      }}
+    >
+      <label htmlFor={`later-${k}`} className="font-bold">
+        {title}
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input id={`later-${k}`} className="w-28" inputMode="decimal" aria-describedby={`later-${k}-h`} value={value} onChange={(e) => setValue(e.target.value)} />
+        {unit}
+        <Button type="submit" variant="outline" disabled={busy || wrong || value === val(d.numbers[k]?.value)}>
+          Порахувати
+        </Button>
+      </div>
+      <p id={`later-${k}-h`} className="text-muted-foreground">
+        {hint}
+      </p>
+      <Err />
+    </form>
+  )
+}
+
+const OwnMarkup = ({ d, onSaved }: { d: Loose; onSaved: (v: Loose) => void }) => (
+  <LaterNumber k="target_markup" d={d} title="Яка націнка вам потрібна" unit="" hint="3,3 — досвід курсу, а не закон. Впишіть своє число, і Сонар порівнюватиме з ним." onSaved={onSaved} />
+)
+
+/** Ціна знижки: у скільки разів більше треба продати, щоб заробити стільки ж. */
+export function Discount({ d, onSaved }: { d: Loose; onSaved: (v: Loose) => void }) {
+  const x = d.discount
+  return (
+    <section className="flex flex-col gap-3">
+      {x && (
+        <p className="text-lg">
+          Знижка {share(x.discount)} лишає з речі {money(x.margin_discounted)} замість {money(x.margin)}.
+          {x.times ? ` Щоб заробити стільки ж, продати треба в ${decimal(x.times)} раза більше.` : ' Скільки не продавай, це збиток.'}
+        </p>
+      )}
+      {d.result && <LaterNumber k="discount" d={d} title="Яку знижку думаєте зробити" unit="%" hint="Нічого не змінить у цінах. Лише покаже, чого знижка коштує." onSaved={onSaved} />}
+    </section>
+  )
+}
+
+/** Ціни довкола: конкуренти й межі, які називали люди. Чого не знаємо, того не показуємо. */
+function Around() {
+  const rivals = useBlock<Loose[]>('/competitors/prices').q.data ?? []
+  const said = useBlock('/words').q.data?.price
+  if (!rivals.length && !said) return <Quiet>Цін конкурентів і відповідей людей про ціну ще немає.</Quiet>
+  return (
+    <ul className="flex flex-col gap-1">
+      {rivals.map((c) => (
+        <li key={c.category}>
+          {c.category[0].toUpperCase() + c.category.slice(1)} в інших: від {money(c.min)} до {money(c.max)}, посередині {money(c.median)}
+        </li>
+      ))}
+      {said && (
+        <li>
+          Люди називали близько {money(said.named)}
+          {said.high ? `, щонайбільше ${money(said.high)}` : ''}. На словах зазвичай обіцяють більше, ніж платять: з поправкою це {money(said.corrected)}
+        </li>
+      )}
+    </ul>
+  )
+}
+
 /** Ціну можна пересунути й одразу побачити, що зміниться. Нічого не зберігається, доки не натиснути. */
-function Price({ r, editable }: { r: Loose; editable: boolean }) {
+function Price({ r, editable, own }: { r: Loose; editable: boolean; own: boolean }) {
   const { api, take, q } = useBlock('/money')
   const [price, setPrice] = useState(r.price)
   const [got, setGot] = useState<Loose>(r)
@@ -252,8 +353,9 @@ function Price({ r, editable }: { r: Loose; editable: boolean }) {
       )}
       <p aria-live="polite">
         Із речі лишається {money(got.left)}. {got.break_even ? `У нуль — від ${got.break_even.units} речей на місяць.` : 'У нуль не вийти.'} Націнка {decimal(got.markup.markup)}
-        {got.markup.below && `, а щоб витримати знижки й опт, бажано ${decimal(got.markup.target)}`}.
+        {got.markup.below && `, а ${own ? 'ви хочете' : 'досвід курсу радить'} ${decimal(got.markup.target)}`}.
       </p>
+      {editable && <Around />}
       {editable && take && price !== r.price && (
         <Button
           variant="outline"
@@ -381,15 +483,30 @@ export function Plan() {
           </div>
           {d.speech?.lines?.length > 0 && (
             <section className="flex flex-col gap-3">
-              <H>Якщо є одна хвилина</H>
+              <H>Якщо є дві хвилини</H>
               {d.speech.lines.map((l: Loose) => (
                 <p key={l.title}>
                   <span className="text-muted-foreground">{l.title}: </span>
                   {l.text}
                 </p>
               ))}
-              {d.speech.too_long && <p>За хвилину стільки не сказати. Скоротіть.</p>}
+              {d.speech.too_long && <p>За дві хвилини стільки не сказати. Скоротіть.</p>}
             </section>
+          )}
+          {d.sides?.length > 0 && (
+            <More title="Сильне, слабке, можливості й загрози">
+              <Quiet>Це видно з ваших рішень і чисел. Що з цього головне, вирішуєте ви.</Quiet>
+              {d.sides.map((x: Loose) => (
+                <div key={x.title}>
+                  <p className="font-bold">{x.title}</p>
+                  <ul className="list-disc pl-6">
+                    {x.items.map((y: string) => (
+                      <li key={y}>{y}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </More>
           )}
           {d.sections.map((x: Loose) => (
             <section key={x.title} className="flex flex-col gap-3">

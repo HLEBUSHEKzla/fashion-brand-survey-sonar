@@ -97,6 +97,7 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [category, setCategory] = useState('')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
 
@@ -105,7 +106,7 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
     setPending(true)
     setError(undefined)
     try {
-      const p = await api.createProject(name.trim(), description.trim())
+      const p = await api.createProject(name.trim(), description.trim(), category.trim())
       setOpen(false)
       onCreated(p)
     } catch (err) {
@@ -125,11 +126,14 @@ function CreateProjectDialog({ onCreated }: { onCreated: (p: Project) => void })
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Новий проєкт</DialogTitle>
-          <DialogDescription>Одразу відкриється перший крок: кілька запитань про те, яким буде бренд. Категорію й решту можна вказати пізніше.</DialogDescription>
+          <DialogDescription>Одразу відкриється перший крок: кілька запитань про те, яким буде бренд. Крім назви, усе можна вказати пізніше.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Field label="Назва" htmlFor="pname">
             <Input id="pname" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Робоча назва бренду" />
+          </Field>
+          <Field label="Що ви робите" htmlFor="pcat">
+            <Input id="pcat" maxLength={120} value={category} onChange={(e) => setCategory(e.target.value)} placeholder="сумки, дощовики, прикраси" />
           </Field>
           <Field label="Опис" htmlFor="pdesc">
             <Textarea id="pdesc" value={description} onChange={(e) => setDescription(e.target.value)} />

@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Loose } from '@/lib/utils'
 import { plural } from '@/lib/utils'
+import type { PathApi } from '../api'
 import { Grow, ModelButton, More, Said } from '../bits'
+import type { SheetRow } from '../types'
 import { H, Loaded, Pick, Quiet, Table, useBlock, useDo } from './kit'
 
 const people = (n: number) => `${n} ${plural(n, 'людина', 'людини', 'людей')}`
@@ -330,7 +332,8 @@ function Scores({ x, criteria, onSave }: { x: Loose; criteria: string[]; onSave:
 
 /** Сумніви людей і чи є на них відповідь у картці товару. */
 export function Doubts() {
-  const { q } = useBlock('/book/doubts')
+  const { api, q, take } = useBlock('/book/doubts')
+  const { run, busy, Err } = useDo(q.reload)
   return (
     <Loaded q={q}>
       {(d) => (
@@ -344,7 +347,7 @@ export function Doubts() {
           {d.doubts.map((x: Loose) => (
             <article key={x.text} className="flex flex-col gap-2 border-t border-border pt-4">
               <p className="text-lg font-bold">«{x.text}»</p>
-              <p>{x.answer || 'Відповіді ще немає.'}</p>
+              {take ? <Reply key={x.answer} x={x} busy={busy} onSave={(answer) => run(() => reply(api, x.text, answer))} /> : <p>{x.answer || 'Відповіді ще немає.'}</p>}
               <Quiet>{people(x.people)}</Quiet>
               <More title="Що сказали">
                 {x.quotes.slice(0, 4).map((y: Loose, i: number) => (
@@ -353,8 +356,33 @@ export function Doubts() {
               </More>
             </article>
           ))}
+          <Err />
         </div>
       )}
     </Loaded>
+  )
+}
+
+/** Відповідь лягає в таблицю «Відповіді на сумніви». Решту рядків беремо свіжими, щоб не стерти чужі. */
+const reply = async (api: PathApi, doubt: string, answer: string) => {
+  const rows = (await api.sheet('answers')).data as SheetRow[]
+  await api.saveSheet('answers', [...rows.filter((r) => r.doubt !== doubt), ...(answer.trim() ? [{ doubt, answer: answer.trim() }] : [])])
+}
+
+function Reply({ x, busy, onSave }: { x: Loose; busy: boolean; onSave: (v: string) => void }) {
+  const [v, setV] = useState<string>(x.answer)
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSave(v)
+      }}
+    >
+      <Grow rows={2} className="min-h-20 text-base" aria-label={`Що про це написано в картці товару: ${x.text}`} placeholder="Що про це написано в картці товару" value={v} onChange={(e) => setV(e.target.value)} />
+      <Button type="submit" size="sm" variant="outline" className="w-fit" disabled={busy || v.trim() === x.answer}>
+        Записати відповідь
+      </Button>
+    </form>
   )
 }

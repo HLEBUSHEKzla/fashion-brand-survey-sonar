@@ -8,6 +8,9 @@ import { Block, hasBlock } from './blocks'
 import { SHARED_SHEETS, WORK_TITLES } from './links'
 import { SheetEditor } from './SheetEditor'
 
+/** Відповіді людей видно лише після власного прогнозу: після результату кожен «завжди так і думав». */
+const RESULTS = ['heard', 'ours', 'sides', 'words', 'links', 'portraits']
+
 /** Робочий екран: одна справа кроку. Вказівки, що стосуються саме її, стоять згори. */
 export function WorkPage() {
   const { id } = useProject()
@@ -28,7 +31,14 @@ export function WorkPage() {
         <h1 className="display-1">{(title ?? 'такого екрана немає').toLowerCase()}</h1>
       </header>
       <Hints hints={mine} step={step} here />
-      {known && (sheet ? <SheetEditor key={sheet} sheetKey={sheet} heading={false} onSaved={q.reload} /> : <Block key={block} name={block} step={step} />)}
+      {known && q.data && step === 2 && !q.data.results_open && RESULTS.includes(block) ? (
+        <div className="flex max-w-2xl flex-col items-start gap-4">
+          <p className="text-lg">Спершу запишіть, що ви думаєте почути. Коли результат уже перед очима, здається, що так і думали.</p>
+          <Link to={`/projects/${id}/steps/2/prepare`} className="font-bold underline underline-offset-4">
+            Записати свій прогноз
+          </Link>
+        </div>
+      ) : known && (step !== 2 || q.data) && (sheet ? <SheetEditor key={sheet} sheetKey={sheet} heading={false} onSaved={q.reload} /> : <Block key={block} name={block} step={step} />)}
     </div>
   )
 }

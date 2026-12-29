@@ -99,6 +99,8 @@ export const toNumber = (s: string) => (s.trim() === '' ? Number.NaN : Number(s.
 
 function Choice({ q, labelledBy, onChange }: Props) {
   const [picked, setPicked] = useState<string[]>(() => (Array.isArray(q.answer?.value) ? (q.answer.value as string[]) : []))
+  const [own, setOwn] = useState(q.answer?.text ?? '')
+  const field = useId()
   const toggle = (id: string) => {
     const next = q.multi ? (picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]) : [id]
     setPicked(next)
@@ -113,6 +115,20 @@ function Choice({ q, labelledBy, onChange }: Props) {
           {o.text}
         </label>
       ))}
+      {q.with_text && (
+        <div className="mt-2 flex flex-col gap-2">
+          <label htmlFor={field}>Свій варіант</label>
+          <Input
+            id={field}
+            className="text-lg"
+            value={own}
+            onChange={(e) => {
+              setOwn(e.target.value)
+              onChange({ text: e.target.value })
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

@@ -1,9 +1,12 @@
 import type { ComponentType } from 'react'
 import { CheckText, Circle, Doubts, Names, Propositions } from './brand'
-import { Combos, ItemCards, Items, ListCost, Matrix, Moodboard, NeedMatrix, Quantity, Samples, Tests } from './collection'
+import { BatchOrdered, Combos, Fivefold, ItemCards, Items, ListCost, MaterialNotes, Matrix, Moodboard, NeedMatrix, Quantity, Samples, Tests } from './collection'
 import type { BlockProps } from './kit'
+import { Assumptions, Heard, Literature } from './evidence'
+import { Competitors, Prices } from './market'
 import { ChannelsLeft, Funding, Grant, Money, Numbers, Plan } from './money'
-import { Archetypes, Assumptions, ClientPath, Competitors, Groups, Heard, Links, Literature, People, Portraits, Prices, Survey, Words } from './research'
+import { Ours, Sides } from './ours'
+import { Archetypes, ClientPath, Groups, Links, OverTime, People, Portraits, Survey, Words } from './research'
 import { Accuracy, Reviews, Sales } from './sales'
 
 /** Ім'я з шаблону кроку → блок. Ті самі блоки стоять і на робочому екрані, і в темі зустрічі. */
@@ -11,9 +14,12 @@ const BLOCKS: Record<string, ComponentType<BlockProps>> = {
   survey: Survey,
   people: People,
   groups: Groups,
+  ours: Ours,
+  sides: Sides,
   words: Words,
   links: Links,
   portraits: Portraits,
+  over_time: OverTime,
   client_path: ClientPath,
   heard: Heard,
   assumptions: Assumptions,
@@ -42,6 +48,9 @@ const BLOCKS: Record<string, ComponentType<BlockProps>> = {
   matrix: Matrix,
   tests: Tests,
   samples: Samples,
+  fivefold: Fivefold,
+  batch_ordered: BatchOrdered,
+  material_notes: MaterialNotes,
   sales: Sales,
   accuracy: Accuracy,
   reviews: Reviews,
@@ -49,7 +58,7 @@ const BLOCKS: Record<string, ComponentType<BlockProps>> = {
 
 export const hasBlock = (name: string) => name.split(':')[0] in BLOCKS
 
-export function Block({ name, step, topic }: { name: string } & BlockProps) {
+export function Block({ name, ...props }: { name: string } & BlockProps) {
   const View = BLOCKS[name.split(':')[0]]
-  return View ? <View step={step} topic={topic} /> : null
+  return View ? <View {...props} /> : null
 }

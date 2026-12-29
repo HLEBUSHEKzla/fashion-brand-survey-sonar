@@ -174,6 +174,7 @@ export interface Project {
   id: number | string
   name: string
   description?: string
+  category?: string
   role?: Role
   brand_dna?: unknown
   research_goals?: unknown
@@ -216,8 +217,8 @@ export const api = {
   health: () => request<Loose>('/health', { auth: false }),
 
   projects: () => request<unknown>('/api/projects'),
-  createProject: (name: string, description: string) =>
-    request<Project>('/api/projects', { method: 'POST', json: { name, description } }),
+  createProject: (name: string, description: string, category = '') =>
+    request<Project>('/api/projects', { method: 'POST', json: { name, description, category } }),
   project: (id: Id) => request<Project>(p(id)),
   updateBrand: (id: Id, brand_dna: unknown, research_goals: unknown) =>
     request(`${p(id)}/brand`, { method: 'PUT', json: { brand_dna, research_goals } }),
@@ -297,7 +298,7 @@ export const api = {
   methods: () => request<Loose>('/api/methods'),
   changePassword: (old_password: string, new_password: string) =>
     request<Loose>('/api/auth/password', { method: 'POST', json: { old_password, new_password } }),
-  patchProject: (id: Id, patch: { name?: string; description?: string }) => request<Project>(p(id), { method: 'PATCH', json: patch }),
+  patchProject: (id: Id, patch: { name?: string; description?: string; category?: string }) => request<Project>(p(id), { method: 'PATCH', json: patch }),
   deleteProject: (id: Id, confirm: string) => request<Loose>(p(id), { method: 'DELETE', query: { confirm } }),
   members: (id: Id) => request<unknown>(`${p(id)}/members`),
   addMember: (id: Id, m: { email: string; name?: string; role: string; password?: string }) => request<Loose>(`${p(id)}/members`, { method: 'POST', json: m }),
@@ -318,6 +319,7 @@ export const api = {
   dataQuality: (id: Id) => request<Loose>(`${p(id)}/data-quality`),
   planTest: (id: Id, body: Loose) => request<Loose>(`${p(id)}/behavior-tests`, { method: 'POST', json: body }),
   testResult: (id: Id, tid: Id, body: { seen: number; did: number; note: string }) => request<Loose>(`${p(id)}/behavior-tests/${tid}/result`, { method: 'PUT', json: body }),
+  signalKind: (id: Id, sid: Id, kind: string) => request<Loose>(`${p(id)}/signals/${sid}/kind`, { method: 'PUT', json: { kind } }),
   deleteRespondent: (id: Id, rid: Id) => request<Loose>(`${p(id)}/respondents/${rid}`, { method: 'DELETE' }),
 
   addCode: (id: Id, code: { name: string; definition: string; include: string; exclude: string; example: string }) =>

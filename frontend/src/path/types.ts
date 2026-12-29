@@ -13,7 +13,29 @@ export interface Hint {
   topic: string
   blocks: string
   quote?: string
+  second_quote?: string
   note?: string
+  /** тримається на закритій відповіді, тож видно її лише автору */
+  only_you?: boolean
+}
+
+export interface OpenQuestion {
+  question_id: string
+  text: string
+  topic_id: string
+  step: number
+  needed_at: number
+  who: string
+  mine: boolean
+}
+
+export interface Pack {
+  id: string
+  title: string
+  kind: 'category' | 'situation'
+  active: boolean
+  auto: boolean
+  steps: number[]
 }
 
 export interface StepShort {
@@ -70,11 +92,11 @@ export interface StepView {
   glossary: string
   state: string
   state_words: string
-  now: { title: string; text: string; button: string | null; to: string | null }
+  now: { title: string; text: string; button: string | null; to: string | null; other?: { text: string; to: string } }
   questions_count: number
   minutes: number
   hints: Hint[]
-  dismissed: { code: string; text: string; reason: string; by: string }[]
+  dismissed: { code: string; text: string; reason: string; by: string; only_you: boolean }[]
   model: { needed: boolean; price: number }
   minimum: { text: string; ok: boolean }[]
   bring: { text: string; ok: boolean; do: string; how: string; to: string }[]
@@ -85,13 +107,15 @@ export interface StepView {
   differ: string[]
   decisions: Decision[]
   returns: { topic_id: string; title: string; step: number; note: string }[]
-  open_questions: number
+  open_questions: OpenQuestion[]
   after: { out: string; back: string; enough: string; early: string }
   before: StepView['after'] | null
   topics: { id: string; title: string; point: boolean }[]
   work: string[]
   sheets: { id: string; title: string; filled: boolean }[]
   deeper: number
+  /** записане до появи шляху: матеріал для першої зустрічі */
+  had: { title: string; text: string }[]
   results_open: boolean
   extra: { funding?: { name: string; gives: string; costs: string }[]; maker_questions?: string[]; sensitive_check?: string }
   next: { n: number; title: string; heading: string } | null
@@ -134,6 +158,7 @@ export interface PrepareView {
   title: string
   minutes: number
   lesson: string
+  parts: Record<string, string>
   questions: Question[]
   deeper: { id: string; text: string; answer: Answer | null }[]
 }
@@ -146,9 +171,11 @@ export interface Topic {
   many: boolean
   night: boolean
   ground: string
+  grounds: { id: string; label: string }[]
+  on_guess: boolean
   sheet: Sheet | null
   answers: { question: string; question_id: string; items: { who: string; text: string; unknown?: boolean }[] }[]
-  view: { verdict: 'agree' | 'differ' | 'unknown'; quotes: { who: string; quote: string }[]; only_one: { who: string; quote: string }[]; note: string; objections: Objection[] } | null
+  view: { verdict: 'agree' | 'differ' | 'unknown' | 'solo' | 'one'; changed?: boolean; quotes: { who: string; quote: string }[]; only_one: { who: string; quote: string }[]; note: string; objections?: Objection[] } | null
   hints: Hint[]
   decision: Decision | null
   point: number | null
@@ -183,6 +210,8 @@ export interface Meeting {
   closed: boolean
   order: { id: string; title: string; outcome: string | null }[]
   topic: Topic
+  deeper: { question_id: string; question: string; items: { who: string; text: string }[] }[]
+  price: number
   people: { label: string; name: string }[]
 }
 
@@ -201,6 +230,8 @@ export interface Summary {
   later: Settled[]
   after: StepView['after']
   copy: string
+  /** партію вирішено замовити: у підсумку видно, на чому тримається кожна річ */
+  ordered: boolean
 }
 
 export interface SheetField {
