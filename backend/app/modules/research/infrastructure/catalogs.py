@@ -1,4 +1,5 @@
-"""Відкриті каталоги наукових праць. OpenAlex шукає, Crossref підтверджує, що праця існує і її не відкликано."""
+"""Відкриті каталоги наукових праць. Шукає OpenAlex, а коли він не відповідає, то Crossref. Crossref же підтверджує, що праця існує і її не відкликано."""
+import html
 import ipaddress
 import re
 import socket
@@ -6,6 +7,8 @@ from typing import Protocol
 from urllib.parse import quote, urlparse
 
 import httpx
+
+from app.shared.config import get_settings
 
 AGENT = {"User-Agent": "research-client/1.0"}  # без назви проєкту й контактів
 DOI = re.compile(r"10\.\d{4,9}/\S+")
@@ -29,9 +32,19 @@ def _abstract(index: dict | None) -> str:
     return " ".join(w for _, w in places)
 
 
+def _plain(markup: str) -> str:
+    """Анотація з Crossref приходить із тегами JATS і словом «Abstract» на початку."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))
+    return re.sub(r"^\s*abstract\b[:.]?\s*", "", re.sub(r"\s+", " ", text), flags=re.I).strip()
+
+
+def _retracted(m: dict) -> bool:
+    return any("retract" in (u.get("type") or "") for u in m.get("update-to", []) + m.get("updated-by", []))
+
+
 class OpenCatalog:
-    def __init__(self) -> None:
-        self.http = httpx.Client(timeout=15, headers=AGENT, follow_redirects=True)
+    def __init__(self, http: httpx.Client | None = None) -> None:
+        self.http = http or httpx.Client(timeout=15, headers=AGENT, follow_redirects=True)
 
     def _get(self, url: str, **params) -> httpx.Response:
         try:
@@ -43,8 +56,32 @@ class OpenCatalog:
         return r
 
     def search(self, query, since, limit):
+        try:
+            return self._openalex(query, since, limit)
+        except CatalogDown:
+            return self._crossref(query, since, limit)  # впаде і цей — скажемо, що каталог не відповідає
+
+    def _crossref(self, query, since, limit):
+        only = "type:journal-article,has-abstract:true" + (f",from-pub-date:{since}" if since else "")
+        r = self._get("https://api.crossref.org/works", **{"query.bibliographic": query, "filter": only, "rows": limit})
+        if r.status_code != 200:
+            raise CatalogDown(f"HTTP {r.status_code}")
+        out = []
+        for w in r.json().get("message", {}).get("items", []):
+            title, text = _plain(" ".join(w.get("title") or [])), _plain(w.get("abstract", ""))
+            if not w.get("DOI") or not text:
+                continue
+            year = (((w.get("issued") or {}).get("date-parts") or [[None]])[0] or [None])[0]
+            out.append({"doi": w["DOI"], "title": title, "year": year, "venue": _plain(" ".join(w.get("container-title") or [])), "abstract": text[:3000], "retracted": _retracted(w),
+                        "review": bool(re.search(r"meta-analy|systematic review|literature review", title, re.I)), "cited": w.get("is-referenced-by-count") or 0,
+                        "funders": [f["name"] for f in w.get("funder") or [] if f.get("name")][:3]})
+        return out
+
+    def _openalex(self, query, since, limit):
         # коми й двокрапки в OpenAlex мають службове значення
         params = {"search": re.sub(r"[^\w\s-]", " ", query), "per-page": limit}
+        if key := get_settings().openalex_api_key:
+            params["api_key"] = key
         if since:
             params["filter"] = f"from_publication_date:{since}-01-01"
         r = self._get("https://api.openalex.org/works", **params)
@@ -66,8 +103,7 @@ class OpenCatalog:
         if r.status_code != 200:
             return None
         m = r.json().get("message", {})
-        notes = [u.get("type", "") for u in m.get("update-to", []) + m.get("updated-by", [])]
-        return {"title": " ".join(m.get("title") or []), "retracted": any("retract" in n for n in notes)}
+        return {"title": " ".join(m.get("title") or []), "retracted": _retracted(m)}
 
     def page(self, url):
         """Текст сторінки. Адресу дала модель, тому внутрішню мережу не відкриваємо."""

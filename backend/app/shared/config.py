@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     langsmith_api_key: str = ""
     langsmith_project: str = "sonar"
 
+    # каталог наукових праць OpenAlex; без ключа шукаємо в Crossref
+    openalex_api_key: str = ""
+
     # запитів за хвилину з однієї адреси: вхід і дії, що викликають модель
     rate_login: int = 10
     rate_paid: int = 30
