@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.modules.brandbook.domain.naming import CHECKS, RESULTS, classes_in, done, words_in
 from app.modules.brandbook.infrastructure.models import NameRow
 from app.modules.competitors.api import listing as competitors
-from app.modules.journey.api import all_packs, by_slot, pack_ids, participants, sheet, values_of
+from app.modules.journey.api import all_packs, by_slot, may_see, pack_ids, participants, project_steps, sheet, values_of
 from app.modules.methods.api import association_match, equal_weights, name_similarity
 from app.shared.db import SessionLocal, utcnow
 from app.shared.events import subscribe
@@ -62,10 +62,10 @@ def needed_classes(s: Session, project_id: int) -> set[int]:
     return set().union(*(classes_in(packs[i].classes) for i in pack_ids(s, project_id)), set())
 
 
-def intended(s: Session, project_id: int) -> list[str]:
-    """Слова, які мають спадати на думку: їх засновники записали на кроці платформи."""
+def intended(s: Session, project_id: int, viewer_id: int | None = None) -> list[str]:
+    """Слова, які мають спадати на думку: їх засновники записали на кроці платформи. З viewer_id — ті, що вже видно цій людині."""
     out = []
-    for a in values_of(s, project_id, "q3.3"):
+    for a in values_of(s, project_id, "q3.3", viewer_id=viewer_id):
         value = a["value"] if isinstance(a["value"], list) else words_in(a["text"])
         out += [str(v.get("text") or v.get("name") or "") if isinstance(v, dict) else str(v) for v in value]
     return list(dict.fromkeys(w.strip().lower() for w in out if w.strip()))
@@ -150,12 +150,20 @@ def out(r: NameRow, people: dict[int, str], want: list[str], others: list[str], 
             "top_words": [{"word": w, "people": n} for w, n in heard.most_common(5)], "match": association_match(want, [h["words"] for h in r.heard])}
 
 
+def _open_to(s: Session, project_id: int, rows: list[NameRow], viewer_id: int | None) -> list[NameRow]:
+    """Зустріч могли почати без когось. Поки ця людина не надіслала свого списку, назв із чужих списків вона не бачить."""
+    if viewer_id is None or may_see(s, project_id, project_steps(s, project_id)[4], viewer_id):
+        return rows
+    theirs = {(x.get("name") or "").strip().lower() for a in values_of(s, project_id, "q4.1", private=True) if a["user_id"] != viewer_id and isinstance(a["value"], list) for x in a["value"]}
+    return [r for r in rows if r.status in ("main", "spare") or viewer_id in r.authors or r.name.lower() not in theirs]
+
+
 def listing(s: Session, project_id: int, viewer_id: int | None = None) -> dict:
     """Чужих оцінок не показуємо: видно власні, скільки людей оцінило і спільний підсумок, коли оцінили всі."""
-    rows = rows_of(s, project_id)
+    rows = _open_to(s, project_id, rows_of(s, project_id), viewer_id)
     people = {p["user_id"]: p["name"] for p in participants(s, project_id)}
     others = [c["name"] for c in competitors(s, project_id)]
-    want, classes = intended(s, project_id), needed_classes(s, project_id)
+    want, classes = intended(s, project_id, viewer_id), needed_classes(s, project_id)
     live = [r for r in rows if r.status != "out"]
     return {"names": [out(r, people, want, others, classes, viewer_id) for r in rows], "intended": want, "classes": sorted(classes), "checks": CHECKS, "results": RESULTS,
             "statuses": STATUSES, "choice": choice(s, project_id, live) if all(set(map(str, people)) <= set(r.scores) for r in live if r.scores) else None,

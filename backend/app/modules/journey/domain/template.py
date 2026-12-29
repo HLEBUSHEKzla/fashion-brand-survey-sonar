@@ -151,6 +151,7 @@ class Step(Strict):
     minutes: int
     lesson: str
     page: str
+    parts: dict[int, str] = {}   # назви частин підготовки, коли їх більше ніж одна
     questions: list[Question]
     topics: list[Topic]
     sheets: list[Sheet] = []

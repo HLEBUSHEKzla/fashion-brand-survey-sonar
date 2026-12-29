@@ -7,6 +7,7 @@ from app.modules.journey.application.decisions import mark_changed
 from app.modules.journey.application.setup import project_steps, read_sheet
 from app.modules.journey.domain.template import Sheet
 from app.modules.journey.infrastructure.models import SheetRow
+from app.modules.journey.infrastructure.templates import all_packs
 from app.shared.events import publish
 
 LIMIT = 200
@@ -79,6 +80,8 @@ def put(s: Session, project_id: int, key: str, data, user_id: int | None) -> dic
             raise ValueError(f"Не більше {sheet.max}: інакше порівняння втрачає сенс")
     else:
         clean = _clean(sheet, data if isinstance(data, dict) else {})
+    if key == "own_correction" and clean.get("promised") and clean.get("bought", 0) > clean["promised"]:
+        raise ValueError("Купили не може бути більше, ніж обіцяли: рахуємо лише тих, хто обіцяв")
     row = read_sheet(s, project_id, key)
     before = row.data if row else None
     if row is None:
@@ -94,6 +97,8 @@ def put(s: Session, project_id: int, key: str, data, user_id: int | None) -> dic
 
 
 def choose_packs(s: Session, project_id: int, ids: list[str], user_id: int) -> None:
+    if unknown := set(ids) - set(all_packs()):
+        raise ValueError(f"Такого набору запитань немає: {', '.join(sorted(unknown))}")
     row = read_sheet(s, project_id, "_packs")
     if row is None:
         row = SheetRow(project_id=project_id, key="_packs")

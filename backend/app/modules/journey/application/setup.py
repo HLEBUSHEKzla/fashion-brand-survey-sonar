@@ -17,11 +17,12 @@ def read_sheet(s: Session, project_id: int, key: str):
     return s.scalar(select(SheetRow).where(SheetRow.project_id == project_id, SheetRow.key == key))
 
 
-def pack_ids(s: Session, project_id: int) -> tuple[str, ...]:
+def pack_ids(s: Session, project_id: int, chosen: bool = True) -> tuple[str, ...]:
+    """Набори запитань: один за категорією, решту команда вмикає сама."""
     auto = category_pack(get_context(s, project_id).category)
-    row = read_sheet(s, project_id, "_packs")
-    chosen = [i for i in (row.data.get("ids", []) if row else []) if i in all_packs()]
-    return tuple(dict.fromkeys(([auto] if auto else []) + chosen))
+    row = read_sheet(s, project_id, "_packs") if chosen else None
+    picked = [i for i in (row.data.get("ids", []) if row else []) if i in all_packs()]
+    return tuple(dict.fromkeys(([auto] if auto else []) + picked))
 
 
 def project_steps(s: Session, project_id: int) -> dict[int, Step]:

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.journey.application import answers
 from app.modules.journey.application.setup import participants, project_steps
-from app.modules.journey.domain.template import GROUNDS, OUTCOMES, Topic
+from app.modules.journey.domain.template import GROUNDS, OUTCOMES, Step, Topic
 from app.modules.journey.infrastructure.models import AnswerRow, DecisionRow
 from app.modules.journey.infrastructure.templates import dependency_names
 from app.shared.db import utcnow
@@ -48,7 +48,7 @@ def out(d: DecisionRow, names: dict[int, str] | None = None) -> dict:
 def _dependents(s: Session, project_id: int, key: str) -> list[tuple[Topic, DecisionRow]]:
     topics = {t.id: t for x in project_steps(s, project_id).values() for t in x.topics}
     return [(topics[d.topic_id], d) for d in current(s, project_id)
-            if d.topic_id in topics and key in topics[d.topic_id].needs and d.outcome == "agreed"]
+            if d.topic_id in topics and key in topics[d.topic_id].needs and d.outcome != "later"]
 
 
 def mark_changed(s: Session, project_id: int, key: str, because: str, skip: str | None = None) -> list[dict]:
@@ -76,6 +76,8 @@ def decide(s: Session, project_id: int, n: int, topic_id: str, user_id: int, bod
     outcome, statement, option, reason = body["outcome"], body.get("statement", "").strip(), body.get("option", ""), body.get("reason", "").strip()
     if outcome not in OUTCOMES:
         raise ValueError("Тему завершують одним із трьох способів: домовились, перевіримо, повернемось")
+    if outcome == "check" and not statement:
+        raise ValueError("Запишіть одним реченням, що саме перевіряєте")
     if outcome != "later" and not statement and not topic.decision:
         raise ValueError("Запишіть одним реченням, про що домовились")
     if topic.decision and outcome == "agreed":
@@ -108,7 +110,16 @@ def decide(s: Session, project_id: int, n: int, topic_id: str, user_id: int, bod
             publish(s, "HypothesisProposed", {"project_id": project_id, "text": text, "step": n, "topic": topic.title})
     publish(s, "JourneyDecided", {"project_id": project_id, "step": n, "topic_id": topic_id, "slot": topic.slot, "outcome": outcome})
     chosen = next((o for o in topic.options if o.id == option), None)
-    return {**out(row), "affected": affected, "back": chosen.back if chosen else None}
+    back = chosen.back if chosen else None
+    return {**out(row), "affected": affected, "back": back, "stays": _stays(s, project_id, row, back) if back else []}
+
+
+def _stays(s: Session, project_id: int, made: DecisionRow, back: str) -> list[str]:
+    """Повертаємось до попередньої теми. Що з вирішеного на неї не спирається, те лишається чинним."""
+    topics = {t.id: t for x in project_steps(s, project_id).values() for t in x.topics}
+    key = topics[back].gives if back in topics else None
+    return [topics[d.topic_id].title for d in current(s, project_id)
+            if d.topic_id in topics and d.topic_id not in (back, made.topic_id) and d.outcome != "later" and d.step <= made.step and key not in topics[d.topic_id].needs]
 
 
 def keep(s: Session, project_id: int, decision_id: int, user_id: int, reason: str) -> dict:
@@ -149,3 +160,34 @@ def returns(s: Session, project_id: int, step: int) -> list[dict]:
 
 def slept(d: DecisionRow | None) -> bool:
     return bool(d) and utcnow() - aware(d.created_at) >= NIGHT
+
+
+def after_night(s: Session, project_id: int, step: Step) -> tuple[str, DecisionRow] | None:
+    """Рішення, яке має пережити ніч: ще зарано (wait) чи час спитати «Досі подобається?» (ask)."""
+    night = {t.id for t in step.topics if t.night}
+    d = next((d for d in current(s, project_id, step.n) if d.topic_id in night and d.outcome == "agreed"), None)
+    if d is None or any(x.get("kind") == "night" for x in d.refs or []):
+        return None
+    return ("ask" if slept(d) else "wait"), d
+
+
+def still_like(s: Session, project_id: int, decision_id: int, user_id: int) -> dict:
+    """Перечитали після ночі й лишили. Запис стає частиною рішення."""
+    d = s.get(DecisionRow, decision_id)
+    if d is None or d.project_id != project_id or not d.current:
+        raise KeyError(decision_id)
+    if not slept(d):
+        raise NotYet("Ще зарано. Перечитайте завтра")
+    if not any(x.get("kind") == "night" for x in d.refs or []):
+        d.refs = [*(d.refs or []), {"kind": "night", "text": "перечитали після ночі, досі подобається", "by": user_id, "at": utcnow().isoformat()}]
+        s.commit()
+    return out(d)
+
+
+def on_guess(s: Session, project_id: int, topic: Topic) -> bool:
+    """Тема спирається на аудиторію, про яку поки лише здогадуються. Це не заважає вирішувати, але має бути видно."""
+    if "audience" not in topic.needs:
+        return False
+    gives = {t.id for x in project_steps(s, project_id).values() for t in x.topics if t.gives == "audience"}
+    last = next((d for d in reversed(current(s, project_id)) if d.topic_id in gives and d.outcome != "later"), None)
+    return last is None or last.outcome == "check" or last.ground == "assumption"

@@ -1,26 +1,33 @@
 """Книга бренду складається з рішень зустрічей. Окремо її не пишуть, порожніх сторінок не буває."""
+import io
+
+from docx import Document
+from docx.image.exceptions import UnrecognizedImageError
+from docx.shared import Cm
 from sqlalchemy.orm import Session
 
 from app.modules.brandbook.application import drafts, names, platform
 from app.modules.brandbook.domain.naming import CHECKS, RESULTS
-from app.modules.journey.api import current_decisions, decision_out, history, participants, project_steps, sheet, sheet_view
+from app.modules.journey.api import current_decisions, decision_out, deeper_said, history, participants, project_steps, put_aside, sheet, sheet_view, waiting
 from app.modules.projects.api import get_context
 from app.shared.events import collect
 from app.shared.word import build
 
 PAGES = {"idea": "Хто ми", "people": "Для кого", "platform": "Платформа", "name": "Ім'я і вигляд", "money": "Гроші", "collection": "Колекція", "batch": "Зразки і партія",
-         "launch": "Запуск", "lessons": "Чого навчились"}
+         "launch": "Запуск", "lessons": "Чого навчились", "aside": "Що лишили як є"}
 # Одна книга, різні читачі. skip — блоки, які цьому читачеві ні до чого
 VIEWS = {
     "all": {"title": "Уся книга", "pages": list(PAGES), "skip": set()},
-    "designer": {"title": "Для дизайнера", "pages": ["idea", "people", "platform", "name", "collection"], "skip": {"ownership", "path", "numbers", "item_numbers"}},
-    "lawyer": {"title": "Для юриста", "pages": ["name"], "skip": {"brief", "name_criteria", "name_short", "name_final"}},
-    "maker": {"title": "Для виробництва", "pages": ["collection", "batch"], "skip": {"moodboard", "item_numbers", "money_again", "frozen", "depth", "fit", "concept"}},
-    "investor": {"title": "Для інвестора", "pages": ["idea", "people", "platform", "money", "collection", "batch"], "skip": {"stop", "tests"}},
+    "designer": {"title": "Для дизайнера", "pages": ["idea", "people", "platform", "name", "collection"], "skip": {"ownership", "path", "numbers", "item_numbers", "deeper"}},
+    "lawyer": {"title": "Для юриста", "pages": ["name"], "skip": {"brief", "name_criteria", "name_short", "name_final", "deeper"}},
+    "maker": {"title": "Для виробництва", "pages": ["collection", "batch"], "skip": {"moodboard", "item_numbers", "money_again", "frozen", "depth", "fit", "concept", "deeper"}},
+    "investor": {"title": "Для інвестора", "pages": ["idea", "people", "platform", "money", "collection", "batch"], "skip": {"stop", "tests", "deeper"}},
 }
 WE = {"ground": "we_decided", "ground_label": "ми вирішили"}
 PEOPLE = {"ground": "people_said", "ground_label": "люди сказали"}
 GUESS = {"ground": "assumption", "ground_label": "поки припущення"}
+THOUGHT = {"ground": "assumption", "ground_label": "думка, ще не рішення"}
+PICTURE = Cm(7)
 
 
 def _table(s: Session, project_id: int, key: str) -> dict | None:
@@ -97,7 +104,22 @@ def _platform_blocks(s: Session, project_id: int) -> list[dict]:
     return out
 
 
-def book(s: Session, project_id: int, view: str = "all") -> dict:
+def _deeper_blocks(s: Session, project_id: int, step) -> list[dict]:
+    """«Копнути глибше»: думки з іменами. Поки хтось не надіслав своїх відповідей на кроці, чужих у книзі немає."""
+    if not step.deeper or waiting(s, project_id, step):
+        return []
+    return [{"key": "deeper", "title": x["question"], "items": [f"{a['name']}: {a['text']}" for a in x["items"]], **THOUGHT} for x in deeper_said(s, project_id, step)]
+
+
+def _aside_blocks(s: Session, project_id: int) -> list[dict]:
+    """Вказівки, які команда прочитала й лишила все як є. Те, що стосується чиєїсь закритої відповіді, сюди не йде."""
+    rows, steps = put_aside(s, project_id), project_steps(s, project_id)
+    return [{"key": "aside", "title": f"Крок {n}. {steps[n].title}", **WE, "table": {"head": ["Що помітив Сонар", "Чому лишили як є", "Хто"], "rows": [[x["text"], x["reason"], x["by"]] for x in got]}}
+            for n in steps if (got := [x for x in rows if x["step"] == n])]
+
+
+def book(s: Session, project_id: int, view: str = "all", files: bool = False) -> dict:
+    """files — разом із самими зображеннями, лише для вивантаження."""
     who = {p["user_id"]: p["name"] for p in participants(s, project_id)}
     blocks: dict[str, list[dict]] = {k: [] for k in PAGES}
     rows = {(d.step, d.topic_id): d for d in current_decisions(s, project_id) if d.outcome != "later" and d.statement}
@@ -106,10 +128,13 @@ def book(s: Session, project_id: int, view: str = "all") -> dict:
             if d := rows.get((n, t.id)):
                 full = decision_out(d, who)
                 note = GUESS if d.outcome == "check" else {}
-                blocks[step.page].append({**full, **note, "key": t.slot, "kind": "decision", "title": t.title, "text": d.statement, "decided": bool(t.decision)})
+                stands = "; ".join(x["text"] for x in d.refs or [] if isinstance(x, dict) and x.get("text"))
+                blocks[step.page].append({**full, **note, "note": stands, "key": t.slot, "kind": "decision", "title": t.title, "text": d.statement, "decided": bool(t.decision)})
+        blocks[step.page] += _deeper_blocks(s, project_id, step)
+    blocks["aside"] = _aside_blocks(s, project_id)
     for page, extra in (("people", _people_blocks), ("platform", _platform_blocks), ("name", _name_blocks)):
         blocks[page] += extra(s, project_id)
-    for part in collect(s, "BookPages", {"project_id": project_id}):
+    for part in collect(s, "BookPages", {"project_id": project_id, "files": files}):
         for page, extra in part.items():
             blocks[page] += extra
     cut = VIEWS[view]
@@ -129,16 +154,40 @@ def topic_history(s: Session, project_id: int, topic_id: str) -> list[dict]:
 
 
 def book_docx(s: Session, project_id: int, view: str = "all", page: str = "") -> bytes:
-    data = book(s, project_id, view)
+    data = book(s, project_id, view, files=True)
     pages = [p for p in data["pages"] if not page or p["key"] == page]
     if not pages:
         raise ValueError("Цієї сторінки ще немає: вона з'явиться після рішень на зустрічі")
-    out = []
+    out, pictures = [], []
     for p in pages:
         blocks = []
         for b in p["blocks"]:
             notes = [f"Підстава: {b['ground_label']}." if b.get("ground_label") else "", f"Чому: {b['reason']}" if b.get("reason") else "", b.get("note") or "",
                      "Варто переглянути: змінилося " + ", ".join(x["name"] for x in b["stale"]) + "." if b.get("stale") else ""]
-            blocks.append({"title": b["title"], "text": b.get("text"), "items": b.get("items"), "table": b.get("table"), "note": " ".join(x for x in notes if x)})
+            pictures += b.get("images") or []
+            items = b.get("items") or [x["caption"] for x in b.get("images") or []]
+            blocks.append({"title": b["title"], "text": b.get("text"), "items": items, "table": b.get("table"), "note": " ".join(x for x in notes if x)})
         out.append({"title": p["title"], "blocks": blocks})
-    return build(data["name"], VIEWS[view]["title"] if not page else PAGES[page], out)
+    return _with_pictures(build(data["name"], VIEWS[view]["title"] if not page else PAGES[page], out), pictures)
+
+
+def _with_pictures(data: bytes, pictures: list[dict]) -> bytes:
+    """Ставить зображення над їхніми підписами. Якого формату Word не знає, від того лишається підпис."""
+    pictures = [x for x in pictures if x.get("data")]
+    if not pictures:
+        return data
+    doc, at = Document(io.BytesIO(data)), 0
+    rows = [p for p in doc.paragraphs if p.style.name == "List Bullet"]
+    for x in pictures:
+        spot = next((i for i in range(at, len(rows)) if rows[i].text == x["caption"]), None)
+        if spot is None:
+            continue
+        at = spot + 1
+        run = rows[spot].insert_paragraph_before().add_run()
+        try:
+            run.add_picture(io.BytesIO(x["data"]), width=PICTURE)
+        except (UnrecognizedImageError, ValueError, ZeroDivisionError):
+            rows[spot].add_run(" (зображення дивіться в Сонарі)")
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()

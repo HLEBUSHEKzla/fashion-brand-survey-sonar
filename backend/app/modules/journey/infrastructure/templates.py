@@ -29,6 +29,12 @@ def dependency_names() -> dict[str, str]:
     return _read(FOLDER / "dependencies.yaml")
 
 
+@lru_cache
+def ground_rules() -> dict[str, dict]:
+    """Ділянка рішення → за яких даних можна написати «люди сказали» чи «порахували»."""
+    return _read(FOLDER / "grounds.yaml")
+
+
 def category_pack(category: str) -> str | None:
     low = category.lower()
     return next((p.id for p in all_packs().values() if p.kind == "category" and any(m in low for m in p.match)), None)

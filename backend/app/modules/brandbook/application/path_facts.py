@@ -12,13 +12,13 @@ from app.shared.events import answer
 from statistics import median
 
 
-def _far(s: Session, project_id: int) -> tuple[float | None, str | None]:
+def _far(s: Session, project_id: int, viewer_id: int | None = None) -> tuple[float | None, str | None]:
     """Наскільки «схожий на нас» бренд дорожчий чи дешевший. Беремо лише тих, кого назвали схожими, або всіх, якщо не назвали.
 
     У бренду буває кілька категорій, а ціну люди називали за одну річ. Тому порівнюємо з найближчою ціною: рюкзак не робить дорогим того, хто шиє й сумки.
     """
     rows = [c for c in competitors(s, project_id) if c["facts"]["prices"]]
-    said = [str(x).lower() for a in values_of(s, project_id, "q2.3") for x in [*a["text"].splitlines(), *(a["value"] if isinstance(a["value"], list) else [])]]
+    said = [str(x).lower() for a in values_of(s, project_id, "q2.3", viewer_id=viewer_id) for x in [*a["text"].splitlines(), *(a["value"] if isinstance(a["value"], list) else [])]]
     alike = [c for c in rows if any(c["name"].lower() in x for x in said if not x.strip().startswith("не ми"))] or rows
     checks = answer_checks(s, project_id)["price"]
     ours = checks["corrected"] if checks else median([p["median"] for p in price_map(s, project_id)] or [0])
@@ -39,7 +39,7 @@ def facts(s: Session, payload: dict) -> dict:
     heard = [w for h in (asked.heard if asked else []) for w in dict.fromkeys(h["words"])]
     exact = (main.checks.get("exact") or {}) if main else {}
     missing = sorted(names.needed_classes(s, pid) - set(exact.get("classes", []))) if exact else []
-    ratio, far = _far(s, pid)
+    ratio, far = _far(s, pid, payload.get("viewer_id"))
     said = [d.statement for k, d in platform.agreed(s, pid).items() if k in dict(platform.SLOTS)] + [sheet(s, pid, "voice").get("samples", "")]
     left = next((d for d in about["doubts"] if not d["answer"]), None)
     return {

@@ -163,3 +163,59 @@ def _facts(pid):
         return facts.gather(s, pid)
 
 
+
+
+def test_names_from_lists_wait_for_own_list(client, book):
+    """Зустріч почали без другого засновника: чужого списку він не бачить, доки не надішле свого."""
+    fill(client, book, "first", {"q4.1": {"value": [{"name": "Корсо", "meaning": "Вулиця"}]}}, step=4)
+    fill(client, book, "first", {"q3.1": "Чесність", "q3.2": "Бабуся", "q3.3": "Мокрий асфальт", "q3.4": "Перший.", "q3.5": "Дякуємо."}, step=3)
+    assert client.post(f"{book['url']}/steps/4/meeting", headers=book["first"]).status_code == 200
+    see = lambda who: client.get(f"{book['book']}/names", headers=book[who]).json()  # noqa: E731
+    assert [x["name"] for x in see("first")["names"]] == ["Корсо"]
+    for who in ("second", "guest"):
+        assert see(who)["names"] == [] and see(who)["intended"] == [], who
+    client.post(f"{book['book']}/names", json={"name": "Злива"}, headers=book["second"])
+    assert [x["name"] for x in see("second")["names"]] == ["Злива"], "власну назву видно одразу"
+    fill(client, book, "second", {"q4.1": {"value": [{"name": "Капюшон", "meaning": ""}]}}, step=4)
+    assert "Корсо" in [x["name"] for x in see("second")["names"]]
+
+
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc0000003010100c9fe92ef0000000049454e44ae426082")
+
+
+def test_moodboard_pictures_reach_the_document(client, book):
+    url = f"/api/projects/{book['id']}/collection/images"
+    webp = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 40
+    for name, data, kind, caption in (("a.png", PNG, "image/png", "Колір мокрого асфальту"), ("b.webp", webp, "image/webp", "Світло ліхтаря")):
+        r = client.post(url, files={"file": (name, data, kind)}, data={"kind": "mood", "caption": caption}, headers=book["first"])
+        assert r.status_code == 200, r.text
+    got = client.get(book["book"], headers=book["guest"]).json()
+    block = next(b for p in got["pages"] for b in p["blocks"] if b["key"] == "moodboard")
+    assert [x["caption"] for x in block["images"]] == ["Колір мокрого асфальту", "Світло ліхтаря"] and "data" not in block["images"][0]
+    r = client.get(f"{book['book']}.docx", headers=book["guest"])
+    assert r.status_code == 200
+    doc = Document(io.BytesIO(r.content))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert len(doc.inline_shapes) == 1 and "Колір мокрого асфальту" in text
+    assert "Світло ліхтаря (зображення дивіться в Сонарі)" in text
+
+
+def test_ground_in_the_book_shows_what_stands_behind(client, book):
+    with SessionLocal() as s:
+        quotes = [{"fragment": f"L{i}-1", "who": f"L{i}", "quote": "боюся, що не вгадаю розмір"} for i in range(3)]
+        s.add(DraftRow(project_id=book["id"], kind="people", data={"portraits": [], "path": [], "doubts": [{"text": "не вгадаю розмір", "quotes": quotes}]}))
+        s.commit()
+    known = _facts(book["id"])
+    assert known["doubt_people"] == 3
+    steps = client.get(f"{book['url']}/steps/9", headers=book["first"]).json()
+    topic = next(t["id"] for t in steps["topics"] if _slot(9, t["id"]) == "card")
+    r = decide(client, book, topic, n=9, statement="Таблиця з мірками біля кожної речі").json()
+    assert (r["ground"], r["refs"][0]["text"]) == ("people_said", "про сумніви сказали людей: 3")
+    page = client.get(book["book"], headers=book["first"]).json()["pages"]
+    assert "про сумніви сказали людей: 3" in str(page)
+
+
+def _slot(n, topic_id):
+    from app.modules.journey.infrastructure.templates import base_steps
+
+    return next(x for x in base_steps() if x.n == n).topic(topic_id).slot

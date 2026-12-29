@@ -34,10 +34,9 @@ def _day(text) -> date | None:
         return None
 
 
-def _numbers(s: Session, project_id: int, question_id: str, viewer_id: int | None) -> list[float]:
+def _numbers(s: Session, project_id: int, question_id: str, viewer_id: int | None = None) -> list[float]:
     """Закрите число видно лише його автору, тож і у вказівку воно потрапляє лише для автора."""
-    return [x["value"] for x in answers.values_of(s, project_id, question_id, private=True)
-            if isinstance(x["value"], (int, float)) and (not x["private"] or x["user_id"] == viewer_id)]
+    return [x["value"] for x in answers.values_of(s, project_id, question_id, viewer_id=viewer_id) if isinstance(x["value"], (int, float))]
 
 
 def _limits_without_rule(limits: list[str], rules: list[dict]) -> list[str]:
@@ -53,7 +52,7 @@ def own(s: Session, project_id: int, viewer_id: int | None = None, draft: dict |
     people = participants(s, project_id)
 
     money, payout = _numbers(s, project_id, "q1.m2", viewer_id), _numbers(s, project_id, "q5.2", viewer_id)
-    aloud = _numbers(s, project_id, "q1.h2", viewer_id)
+    aloud = _numbers(s, project_id, "q1.h2")
     sources = sheet("sources")
     values, touch, voice = [v for v in sheet("values") if v.get("name")], sheet("touch"), sheet("voice")
     limits = lines(agreed["limits"].statement) if "limits" in agreed else []
@@ -75,7 +74,8 @@ def own(s: Session, project_id: int, viewer_id: int | None = None, draft: dict |
     partner, market, rule = sheet("partner"), sheet("market"), sheet("weak_rule")
     features = [f for f in sheet("features") if f.get("feature")]
     forecasts = list(s.scalars(select(ForecastRow).where(ForecastRow.project_id == project_id)))
-    kept = own_correction(int(c.get("bought", 0)), int(c.get("promised", 0))) if (c := sheet("own_correction")) else None
+    c = sheet("own_correction")
+    kept = own_correction(int(c.get("bought", 0)), int(c["promised"])) if c.get("promised") and c.get("bought", 0) <= c["promised"] else None
 
     sensitive = None
     concept = dec.get("concept")
@@ -92,6 +92,7 @@ def own(s: Session, project_id: int, viewer_id: int | None = None, draft: dict |
         **{f"decided_{k}": k in agreed for k in ("idea", "proposition", "accuracy", "next_items", "open_need", "money_rules", "restock")},
         **{f"decision_{i}": points[i] in agreed for i in points},
         "assumptions": len(lines(dec["audience"].statement)) if "audience" in dec and dec["audience"].outcome != "later" else 0,
+        "audience_unknown": any(x["question_id"] == "q1.4" for x in answers.open_questions(s, project_id, viewer_id=viewer_id)),
         "money_month_min": min(money, default=None), "think_aloud_people": max(aloud, default=None),
         "sources_total": len(sources), "sources_strangers": sum(x.get("audience") == "strangers" for x in sources),
         "niche_missing": len(empty_niche), "niche_missing_names": names(empty_niche),
@@ -136,7 +137,7 @@ def _gathered(s: Session, project_id: int, viewer_id: int | None) -> dict:
 
 def _gather(s: Session, project_id: int, viewer_id: int | None, draft: dict | None) -> dict:
     out = own(s, project_id, viewer_id, draft)
-    for part in collect(s, "JourneyFacts", {"project_id": project_id, "known": out}):
+    for part in collect(s, "JourneyFacts", {"project_id": project_id, "known": out, "viewer_id": viewer_id}):
         out.update(part)
     return out
 

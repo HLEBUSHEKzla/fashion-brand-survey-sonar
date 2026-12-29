@@ -20,9 +20,10 @@ from app.modules.methods.api import is_verbatim
 from app.shared.prompts import load_prompt
 
 LEVELS = {"stop": ("Стоп", 0), "warn": ("Увага", 1), "note": ("Знати", 2)}
-ON_SCREEN = 3
+CLOSED = {"money_month_min", "payout_month_min", "payout_month_max", "payout_gap"}  # рахуються з відповідей, які автор міг закрити
 # слова, які оголошує сам текст вказівки, а не умова
 _FIELD = r"\{(\w+)"
+_PAIR = re.compile(r"^(.*?) ?Порівняйте: «(.*)»$", re.S)
 
 
 def digest(data) -> str:
@@ -59,11 +60,11 @@ def _gaps(step_n: int, steps: dict[int, Step], facts: dict) -> list[dict]:
     return out
 
 
-def materials(s: Session, project_id: int, step: Step) -> list[dict]:
-    """Усе, що модель може прочитати про крок. Закритих відповідей тут немає."""
+def materials(s: Session, project_id: int, step: Step, viewer_id: int | None = None) -> list[dict]:
+    """Усе, що модель може прочитати про крок. Закритих відповідей тут немає. З viewer_id — лише те, що видно цій людині."""
     docs, made = [], {d.topic_id for d in current(s, project_id) if d.outcome != "later"}
     talked = {q for t in step.topics if t.id in made for q in t.questions}  # домовились — далі читаємо рішення, а не чернетки до нього
-    for qid, rows in answers.visible(s, project_id, step, None).items():
+    for qid, rows in answers.shared(s, project_id, step, viewer_id).items():
         if qid in talked:
             continue
         for a in rows:
@@ -82,6 +83,28 @@ def materials(s: Session, project_id: int, step: Step) -> list[dict]:
     return docs + texts(s, project_id, step.n)
 
 
+def _findings(s: Session, project_id: int, step: Step, viewer_id: int | None) -> list[dict]:
+    """Що помітила модель. Показуємо, доки кожна цитата є в матеріалах, які цій людині вже можна бачити."""
+    rows = list(s.scalars(select(FindingRow).where(FindingRow.project_id == project_id, FindingRow.step == step.n).order_by(FindingRow.id)))
+    if not rows:
+        return []
+    by_code, out = {h.id: h for h in step.hints}, []
+    read = "\n".join(d["text"] for d in materials(s, project_id, step, viewer_id))
+    sees = viewer_id is None or answers.may_see(s, project_id, step, viewer_id)
+    for f in rows:
+        h, pair = by_code.get(f.code), _PAIR.match(f.note)
+        note, second = pair.groups() if pair else (f.note, "")
+        if h and all(is_verbatim(q, read, case_sensitive=False) for q in (f.quote, second) if q):  # виправили текст — вказівка зникає сама
+            out.append(_out(h, h.text, digest(f.quote), {"quote": f.quote, "second_quote": second, "note": note if sees else ""}))
+    return out
+
+
+def _alone(d: DismissedHintRow) -> bool:
+    """Відхилено те, що бачив лише автор закритої відповіді. Старі записи без позначки впізнаємо за фактами."""
+    facts = d.facts or {}
+    return facts["_only"] if "_only" in facts else bool(CLOSED & set(facts))
+
+
 def for_step(s: Session, project_id: int, n: int, viewer_id: int | None = None, facts: dict | None = None) -> list[dict]:
     """Усі чинні вказівки кроку, найважливіша перша. Відхилені не повертаються, доки не змінилися дані."""
     steps = project_steps(s, project_id)
@@ -92,17 +115,21 @@ def for_step(s: Session, project_id: int, n: int, viewer_id: int | None = None, 
         if h.when and expr.true(h.when, facts):
             used = used_facts(h, facts)
             found.append(_out(h, fill(h.text, facts), digest(used), {"facts": used}))
-    by_code = {h.id: h for h in step.hints}
-    rows = list(s.scalars(select(FindingRow).where(FindingRow.project_id == project_id, FindingRow.step == n).order_by(FindingRow.id)))
-    if rows:
-        read = "\n".join(d["text"] for d in materials(s, project_id, step))
-        for f in rows:
-            h = by_code.get(f.code)
-            if h and is_verbatim(f.quote, read, case_sensitive=False):  # виправили текст — вказівка зникає сама
-                found.append(_out(h, h.text, digest(f.quote), {"quote": f.quote, "note": f.note}))
-    dismissed = {(d.code, d.basis) for d in s.scalars(select(DismissedHintRow).where(DismissedHintRow.project_id == project_id))}
-    alive = [h for h in found if (h["code"], h["basis"]) not in dismissed]
+    found += _findings(s, project_id, step, viewer_id)
+    rows = s.scalars(select(DismissedHintRow).where(DismissedHintRow.project_id == project_id))
+    gone = {(d.code, d.basis) for d in rows if not _alone(d) or d.user_id == viewer_id}
+    alive = [h for h in found if (h["code"], h["basis"]) not in gone]
+    if viewer_id is not None and _has_closed(s, project_id, viewer_id):
+        common = gather(s, project_id, None)
+        by_code = {h.id: h for h in step.hints}
+        for h in alive:
+            if "facts" in h:
+                h["only_you"] = h["facts"] != used_facts(by_code[h["code"]], common) or not expr.true(by_code[h["code"]].when, common)
     return sorted(alive, key=lambda h: (LEVELS[h["level"]][1], -h["cost"], h["code"]))
+
+
+def _has_closed(s: Session, project_id: int, user_id: int) -> bool:
+    return any(a.private and a.sent for a in answers.rows_of(s, project_id, user_id=user_id))
 
 
 def stops_for(s: Session, project_id: int, n: int, topic_id: str, statement: str = "") -> list[dict]:
@@ -116,24 +143,54 @@ def stops_for(s: Session, project_id: int, n: int, topic_id: str, statement: str
     return [h for h in now if h["code"] in after]
 
 
-def dismiss(s: Session, project_id: int, n: int, code: str, user_id: int, reason: str) -> None:
+def dismiss(s: Session, project_id: int, n: int, code: str, user_id: int, reason: str, shared: bool = False) -> None:
+    """shared — відхиляють на спільному екрані зустрічі, де закритих чисел немає ні в кого."""
     if len(reason.strip()) < 3:
         raise ValueError("Напишіть коротко, чому вам і так добре. За пів року це буде корисно")
-    hint = next((h for h in for_step(s, project_id, n, user_id) if h["code"] == code), None)
+    hint = next((h for h in for_step(s, project_id, n, None if shared else user_id) if h["code"] == code), None)
     if hint is None:
         raise KeyError(code)
-    s.add(DismissedHintRow(project_id=project_id, code=code, basis=hint["basis"], facts=hint.get("facts") or {"text": hint["text"]},
-                           reason=reason.strip(), user_id=user_id))
+    only = bool(hint.get("only_you"))  # закрите число автора не потрапляє ні в текст для інших, ні в сам запис
+    facts = {"_only": only, "_step": n, **({} if only else {**(hint.get("facts") or {}), "_text": hint["text"]})}
+    s.add(DismissedHintRow(project_id=project_id, code=code, basis=hint["basis"], facts=facts, reason=reason.strip(), user_id=user_id))
     s.commit()
 
 
-def dismissed(s: Session, project_id: int, n: int) -> list[dict]:
-    """Відхилене не зникає безслідно: видно, що саме і з якою причиною."""
-    texts_by = {h.id: h.text for h in project_steps(s, project_id)[n].hints}
-    people = {p["user_id"]: p["name"] for p in participants(s, project_id)}
+def acknowledge(s: Session, project_id: int, n: int, code: str, user_id: int) -> None:
+    """«Зрозуміло» на нагадуванні: воно зникає лише в того, хто прочитав, і нікуди не записується."""
+    hint = next((h for h in for_step(s, project_id, n, user_id) if h["code"] == code), None)
+    if hint is None or hint["to"] != "step":
+        raise KeyError(code)
+    s.add(DismissedHintRow(project_id=project_id, code=code, basis=hint["basis"], facts={"_only": True, "_seen": True, "_step": n}, reason="Зрозуміло", user_id=user_id))
+    s.commit()
+
+
+def _dismissed(s: Session, project_id: int) -> list[DismissedHintRow]:
     rows = s.scalars(select(DismissedHintRow).where(DismissedHintRow.project_id == project_id).order_by(DismissedHintRow.id.desc()))
-    return [{"code": d.code, "text": fill(texts_by[d.code], d.facts or {}), "reason": d.reason, "by": people.get(d.user_id, ""),
-             "at": d.created_at.isoformat()} for d in rows if d.code in texts_by]
+    return [d for d in rows if not (d.facts or {}).get("_seen")]
+
+
+def put_aside(s: Session, project_id: int, viewer_id: int | None = None) -> list[dict]:
+    """Відхилене не зникає безслідно: видно, що саме, де і з якою причиною. Без viewer_id — лише спільне, для книги."""
+    steps = project_steps(s, project_id)
+    known = {h.id: (x.n, h) for x in steps.values() for h in x.hints}
+    people = {p["user_id"]: p["name"] for p in participants(s, project_id)}
+    out = []
+    for d in _dismissed(s, project_id):
+        facts, (n, h) = d.facts or {}, known.get(d.code, (None, None))
+        only = _alone(d)
+        if only and (viewer_id is None or d.user_id != viewer_id):
+            continue
+        text = facts.get("_text") or facts.get("text") or (h and fill(h.text, gather(s, project_id, viewer_id) if only else facts))
+        if text:
+            out.append({"code": d.code, "step": facts.get("_step", n), "text": text, "reason": d.reason, "by": people.get(d.user_id, ""), "at": d.created_at.isoformat(), "only_you": only})
+    return out
+
+
+def dismissed(s: Session, project_id: int, n: int, viewer_id: int | None = None) -> list[dict]:
+    """Відхилене на цьому кроці. Вказівку про пропущений крок, записану без номера, показуємо на всіх пізніших."""
+    late = lambda x: x["step"] is None and x["code"].startswith("Ш.") and int(x["code"][2:]) < n  # noqa: E731
+    return [x for x in put_aside(s, project_id, viewer_id) if x["step"] == n or late(x)]
 
 
 class Finding(BaseModel):
@@ -162,13 +219,13 @@ def model_state(s: Session, project_id: int, n: int) -> dict:
     return {"needed": last is None or last.basis != digest(docs), "price": rough_price(sum(len(d["text"]) for d in docs) + 3000, 1200)}
 
 
-def check_with_model(s: Session, project_id: int, n: int) -> list[dict]:
+def check_with_model(s: Session, project_id: int, n: int, viewer_id: int | None = None) -> list[dict]:
     """Один виклик на крок. Зауваження без дослівної цитати відкидає код."""
     step = project_steps(s, project_id)[n]
     checks, docs = _model_checks(s, project_id, step), materials(s, project_id, step)
     basis = digest(docs)
     if not checks or not docs or not model_state(s, project_id, n)["needed"]:
-        return for_step(s, project_id, n)
+        return for_step(s, project_id, n, viewer_id)
     system, _ = load_prompt("journey", "hints")
     listing = "\n".join(f'<check id="{h.id}">{h.check}</check>' for h in checks)
     user = f"<checks>\n{listing}\n</checks>\n{documents_block(numbered(docs))}\nЗнайди лише те, що справді видно в матеріалах."
@@ -184,12 +241,12 @@ def check_with_model(s: Session, project_id: int, n: int) -> list[dict]:
             s.add(FindingRow(project_id=project_id, step=n, code=f.check_id, quote=f.quote.strip(), note=note))
     s.add(CheckRunRow(project_id=project_id, step=n, basis=basis))
     s.commit()
-    return for_step(s, project_id, n)
+    return for_step(s, project_id, n, viewer_id)
 
 
 def rejected_share(s: Session, project_id: int) -> list[dict]:
     """Які вказівки відхиляють: ту, яку відхиляють завжди, варто прибрати з шаблону."""
     count: dict[str, int] = {}
-    for d in s.scalars(select(DismissedHintRow).where(DismissedHintRow.project_id == project_id)):
+    for d in (d for d in _dismissed(s, project_id) if not _alone(d)):
         count[d.code] = count.get(d.code, 0) + 1
     return [{"code": k, "dismissed": v} for k, v in sorted(count.items(), key=lambda x: -x[1])]

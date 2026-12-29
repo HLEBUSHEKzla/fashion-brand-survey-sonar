@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.modules.journey.application.setup import is_host, participants, project_steps
 from app.modules.journey.domain.template import Question, Step
-from app.modules.journey.infrastructure.models import AnswerRow, ForecastRow
+from app.modules.journey.infrastructure.models import AnswerRow, DecisionRow, ForecastRow
 from app.modules.llm.api import get_gateway
-from app.shared.events import publish
+from app.shared.events import answer, publish
 from app.shared.prompts import load_prompt
 
 MAX_CLARIFY = 3  # більше трьох уточнень за раз — уже допит
@@ -68,7 +68,17 @@ def prepare(s: Session, project_id: int, n: int, user_id: int) -> dict:
     return {"step": n, "title": step.title, "minutes": step.minutes, "lesson": step.lesson,
             "questions": [{**q.model_dump(exclude={"fact"}), "options": [{"id": o.id, "text": o.t} for o in q.options],
                            "answer": own_out(mine.get(q.id))} for q in asked(step, is_host(s, project_id, user_id))],
-            "deeper": [{**d.model_dump(), "answer": own_out(mine.get(d.id))} for d in step.deeper]}
+            "parts": step.parts, "deeper": [{**d.model_dump(), "answer": own_out(mine.get(d.id))} for d in step.deeper]}
+
+
+def _check(q: Question | None, value) -> None:
+    """Відповідь має ту форму, яку потім читають зустріч і підрахунки."""
+    if q is None or value is None or q.kind not in ("forecast", "names"):
+        return
+    if not isinstance(value, list) or not all(isinstance(x, dict) for x in value):
+        raise ValueError("Не схоже на відповідь до цього запитання")
+    if q.kind == "forecast" and not all(isinstance(p := x.get("probability", 0.5), (int, float)) and 0 <= p <= 1 for x in value):
+        raise ValueError("Певність має бути від 0 до 100 зі 100")
 
 
 def save(s: Session, project_id: int, n: int, question_id: str, user_id: int, patch: dict) -> dict:
@@ -80,12 +90,15 @@ def save(s: Session, project_id: int, n: int, question_id: str, user_id: int, pa
         raise KeyError(question_id)
     if q and q.host and not is_host(s, project_id, user_id):
         raise PermissionError("На це запитання відповідає ведучий")
+    _check(q, patch.get("value"))
     row = s.scalar(select(AnswerRow).where(AnswerRow.project_id == project_id, AnswerRow.question_id == question_id, AnswerRow.user_id == user_id))
     if row is None:
         row = AnswerRow(project_id=project_id, step=n, question_id=question_id, user_id=user_id, text="",
                         private=bool(q and q.private), unknown=False, sent=False, clarify="", clarified=False)
         s.add(row)
     changed = any(k in patch and patch[k] != getattr(row, k) for k in ("text", "value"))
+    if q and q.kind == "forecast" and changed and row.unknown:
+        row.sent = False  # після «Не знаю» прогноз ще треба надіслати, інакше результати відкрилися б без нього
     for k in ("text", "value", "unknown"):
         if k in patch:
             setattr(row, k, patch[k])
@@ -108,11 +121,11 @@ def send(s: Session, project_id: int, n: int, user_id: int) -> dict:
     missing = _missing(step, mine, False)
     if missing:
         raise ValueError(f"Лишилося без відповіді: {len(missing)}. Можна написати «Не знаю»")
-    first = not any(a.sent for a in mine.values() if step.question(a.question_id))
     for a in mine.values():
         if filled(a) and not a.question_id.startswith("opinion:"):
             a.sent = True
-    if first:
+    told = select(ForecastRow.id).where(ForecastRow.project_id == project_id, ForecastRow.step == n, ForecastRow.user_id == user_id, ForecastRow.about == "")
+    if s.scalar(told.limit(1)) is None:
         _forecasts(s, project_id, step, mine, user_id)
     s.commit()
     publish(s, "JourneyAnswersSent", {"project_id": project_id, "step": n})
@@ -129,15 +142,33 @@ def _forecasts(s: Session, project_id: int, step: Step, mine: dict[str, AnswerRo
                                       probability=min(0.99, max(0.01, float(x.get("probability") or 0.5)))))
 
 
+def _needed(step: Step) -> set[str]:
+    return {q.id for q in step.questions if q.part == 1 and not q.host}
+
+
+def owes(s: Session, project_id: int, step: Step, user_id: int) -> set[str]:
+    """Обов'язкові запитання, на які ця людина ще не надіслала відповіді."""
+    return _needed(step) - {a.question_id for a in rows_of(s, project_id, step.n, user_id) if a.sent}
+
+
 def has_sent(s: Session, project_id: int, step: Step, user_id: int) -> bool:
-    need = {q.id for q in step.questions if q.part == 1 and not q.host}
-    sent = {a.question_id for a in rows_of(s, project_id, step.n, user_id) if a.sent}
-    return need <= sent
+    return not owes(s, project_id, step, user_id)
 
 
 def waiting(s: Session, project_id: int, step: Step) -> list[dict]:
     """Хто з учасників ще не надіслав."""
     return [p for p in participants(s, project_id) if not has_sent(s, project_id, step, p["user_id"])]
+
+
+def may_see(s: Session, project_id: int, step: Step, viewer_id: int) -> bool:
+    """Чужі відповіді відкриваються після власних, а тому, хто не бере участі, коли надіслали всі.
+
+    Запитання, яке шаблон додав пізніше, уже відкритого не закриває: сховано лише відповіді на нього.
+    """
+    if viewer_id not in {p["user_id"] for p in participants(s, project_id)}:
+        return not waiting(s, project_id, step)
+    need = _needed(step)
+    return not need or owes(s, project_id, step, viewer_id) != need
 
 
 def visible(s: Session, project_id: int, step: Step, viewer_id: int | None) -> dict[str, list[dict]]:
@@ -146,20 +177,41 @@ def visible(s: Session, project_id: int, step: Step, viewer_id: int | None) -> d
     Закриту бачить лише автор. Голоси не розкривають, хто голосував.
     """
     people = {p["user_id"]: p for p in participants(s, project_id)}
-    # хто не бере участі, той відповіді бачить, лише коли надіслали всі учасники
-    allowed = viewer_id is None or (has_sent(s, project_id, step, viewer_id) if viewer_id in people else not waiting(s, project_id, step))
+    allowed = viewer_id is None or may_see(s, project_id, step, viewer_id)
+    debt = owes(s, project_id, step, viewer_id) if viewer_id in people else set()
     out: dict[str, list[dict]] = {}
     for a in rows_of(s, project_id, step.n):
         q = step.question(a.question_id)
         if q is None or not filled(a):
             continue
         own = viewer_id is not None and a.user_id == viewer_id
-        if not own and (not a.sent or a.private or not allowed or q.kind == "votes"):
+        if not own and (not a.sent or a.private or not allowed or a.question_id in debt or q.kind == "votes"):
             continue
         who = people.get(a.user_id, {"name": "Учасник", "label": "Учасник"})
         out.setdefault(a.question_id, []).append({"user_id": a.user_id, "who": who["label"], "name": who["name"], "text": as_text(a, q),
-                                                  "value": a.value, "unknown": a.unknown, "own": own, "private": a.private})
+                                                  "value": a.value, "unknown": a.unknown, "own": own, "private": a.private,
+                                                  "extra": a.text.strip() if q.kind == "choice" else ""})
     return out
+
+
+def shared(s: Session, project_id: int, step: Step, viewer_id: int | None) -> dict[str, list[dict]]:
+    """Відповіді спільного екрана, які цій людині вже можна бачити. Закритих тут немає навіть для автора."""
+    rows = visible(s, project_id, step, None)
+    if viewer_id is None:
+        return rows
+    joins = viewer_id in {p["user_id"] for p in participants(s, project_id)}
+    allowed, debt = may_see(s, project_id, step, viewer_id), owes(s, project_id, step, viewer_id) if joins else set()
+    left = {q: [a for a in xs if a["user_id"] == viewer_id or (allowed and q not in debt)] for q, xs in rows.items()}
+    return {q: xs for q, xs in left.items() if xs}
+
+
+def deeper_said(s: Session, project_id: int, step: Step) -> list[dict]:
+    """Надіслані відповіді на «Копнути глибше». Матеріал для розмови, а не тема, яку треба закрити."""
+    people = {p["user_id"]: p for p in participants(s, project_id)}
+    rows = [a for a in rows_of(s, project_id, step.n) if a.sent and a.text.strip() and a.user_id in people]
+    found = [{"question_id": d.id, "question": d.text, "items": [{"who": people[a.user_id]["label"], "name": people[a.user_id]["name"], "text": a.text.strip()}
+                                                                 for a in rows if a.question_id == d.id]} for d in step.deeper]
+    return [x for x in found if x["items"]]
 
 
 def open_private(s: Session, project_id: int, question_id: str, user_id: int, opened: bool) -> dict:
@@ -172,18 +224,41 @@ def open_private(s: Session, project_id: int, question_id: str, user_id: int, op
     return own_out(row)
 
 
-def open_questions(s: Session, project_id: int, by_step: int | None = None) -> list[dict]:
-    """Усі «не знаю» з кроком, на якому без відповіді вже не можна."""
+def _settled(s: Session, project_id: int, steps: dict[int, Step]) -> tuple[set, dict[str, int]]:
+    """Теми, які команда вже вирішила, і останній крок, на якому прояснили аудиторію, ціну тощо."""
+    rows = s.scalars(select(DecisionRow).where(DecisionRow.project_id == project_id, DecisionRow.current.is_(True), DecisionRow.outcome != "later"))
+    topics, clear = set(), {}
+    for d in rows:
+        topics.add((d.step, d.topic_id))
+        t = steps[d.step].topic(d.topic_id) if d.step in steps else None
+        if t and t.gives:
+            clear[t.gives] = max(d.step, clear.get(t.gives, 0))
+    return topics, clear
+
+
+def open_questions(s: Session, project_id: int, by_step: int | None = None, viewer_id: int | None = None) -> list[dict]:
+    """Усі «не знаю» з кроком, на якому без відповіді вже не можна. Коли команда це вирішила, запитання закрите.
+
+    Чуже «не знаю» теж відповідь, тому його видно лише після власної.
+    """
     steps = project_steps(s, project_id)
     people = {p["user_id"]: p["name"] for p in participants(s, project_id)}
+    topics, clear = _settled(s, project_id, steps)
+    seen: dict[int, dict] = {}
     out = []
     for a in rows_of(s, project_id):
         q = steps[a.step].question(a.question_id) if a.step in steps else None
         if not (q and a.unknown and a.sent) or a.private:
             continue
-        needed = q.required_by or min(a.step + 1, max(steps))
-        if by_step is None or needed <= by_step:
-            out.append({"question_id": q.id, "text": q.text, "step": a.step, "needed_at": needed, "who": people.get(a.user_id, "Учасник")})
+        needed, topic = q.required_by or min(a.step + 1, max(steps)), steps[a.step].topic(q.topic)
+        if (by_step is not None and needed > by_step) or (a.step, q.topic) in topics or clear.get(topic.gives, 0) > a.step:
+            continue
+        if viewer_id is not None and a.user_id != viewer_id:
+            if a.step not in seen:
+                seen[a.step] = shared(s, project_id, steps[a.step], viewer_id)
+            if not any(x["user_id"] == a.user_id for x in seen[a.step].get(q.id, [])):
+                continue
+        out.append({"question_id": q.id, "text": q.text, "topic_id": q.topic, "step": a.step, "needed_at": needed, "who": people.get(a.user_id, "Учасник"), "mine": a.user_id == viewer_id})
     return sorted(out, key=lambda x: (x["needed_at"], x["step"]))
 
 
@@ -201,11 +276,26 @@ def votes(s: Session, project_id: int, question_id: str = "q8.1") -> dict[str, d
     return out
 
 
-def values_of(s: Session, project_id: int, question_id: str, private: bool = False) -> list[dict]:
-    """Надіслані відповіді на одне запитання. Закриті лише для підрахунків, коли це дозволено явно."""
-    rows = s.scalars(select(AnswerRow).where(AnswerRow.project_id == project_id, AnswerRow.question_id == question_id, AnswerRow.sent.is_(True)))
-    return [{"user_id": a.user_id, "text": a.text, "value": a.value, "private": a.private} for a in rows
-            if not a.unknown and (private or not a.private)]
+def everyone_voted(s: Session, project_id: int, question_id: str = "q8.1") -> bool:
+    """Проголосували всі, хто взагалі відповідає. До того про розкол мовчимо, інакше підкажемо голос тому, хто ще думає."""
+    sent = [AnswerRow.project_id == project_id, AnswerRow.sent.is_(True)]
+    voted = set(s.scalars(select(AnswerRow.user_id).where(*sent, AnswerRow.question_id == question_id)))
+    return bool(voted) and set(s.scalars(select(AnswerRow.user_id).where(*sent))) <= voted
+
+
+def values_of(s: Session, project_id: int, question_id: str, private: bool = False, viewer_id: int | None = None) -> list[dict]:
+    """Надіслані відповіді на одне запитання. Закриті лише для підрахунків, коли це дозволено явно.
+
+    З viewer_id — те, що вже видно цій людині: своє завжди, чуже після власної відповіді й лише відкрите.
+    """
+    rows = [a for a in s.scalars(select(AnswerRow).where(AnswerRow.project_id == project_id, AnswerRow.question_id == question_id, AnswerRow.sent.is_(True))) if not a.unknown]
+    if viewer_id is not None:
+        step = project_steps(s, project_id).get(rows[0].step) if rows else None
+        allowed = step is not None and may_see(s, project_id, step, viewer_id)
+        rows = [a for a in rows if a.user_id == viewer_id or (allowed and not a.private)]
+    elif not private:
+        rows = [a for a in rows if not a.private]
+    return [{"user_id": a.user_id, "text": a.text, "value": a.value, "private": a.private} for a in rows]
 
 
 class Clarification(BaseModel):
@@ -236,3 +326,20 @@ def clarify(s: Session, project_id: int, n: int, user_id: int) -> list[dict]:
             out.append({"question_id": item.question_id, "ask": ask})
     s.commit()
     return out
+
+
+def _strings(value) -> list[str]:
+    """Слова, які людина написала всередині складної відповіді: прогнози, назви, причини голосу."""
+    if isinstance(value, dict):
+        return [t for x in value.values() for t in _strings(x)]
+    return [t for x in value for t in _strings(x)] if isinstance(value, list) else [value] if isinstance(value, str) else []
+
+
+def private_texts(s: Session, payload: dict) -> dict:
+    """Єдине місце, де закриті й ненадіслані відповіді виходять на шину: research лише звіряє з ними запит у мережу, далі сервера вони не йдуть."""
+    made = s.scalars(select(DecisionRow).where(DecisionRow.project_id == payload["project_id"], DecisionRow.current.is_(True)))
+    said = [t for a in rows_of(s, payload["project_id"]) for t in (a.text, *_strings(a.value))] + [t for d in made for t in (d.statement, d.reason)]
+    return {"texts": [t for t in said if t and t.strip()]}
+
+
+answer("PrivateTexts", private_texts)

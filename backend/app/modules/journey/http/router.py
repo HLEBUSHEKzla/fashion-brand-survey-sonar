@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.modules.identity.api import Role, project_access
-from app.modules.journey.application import answers, decisions, forecasts, hints, materials, meetings, sheets, state
+from app.modules.journey.application import answers, decisions, forecasts, grounds, hints, materials, meetings, sheets, state
 from app.modules.journey.application.setup import pack_ids
 from app.modules.journey.infrastructure.templates import all_packs
 from app.shared.db import get_session
@@ -47,6 +47,11 @@ class MoveIn(BaseModel):
     position: int
 
 
+class MeetingIn(BaseModel):
+    topic: str = ""
+    again: bool = False  # порівняти ще раз те, що змінилося під час зустрічі
+
+
 class OpinionIn(BaseModel):
     text: str = Field(max_length=4000)
     option: str = ""
@@ -58,11 +63,14 @@ class DecisionIn(BaseModel):
     option: str = ""
     reason: str = Field(default="", max_length=4000)
     ground: str | None = None
-    refs: list = []
 
 
 class ReasonIn(BaseModel):
     reason: str = Field(max_length=2000)
+
+
+class DismissIn(ReasonIn):
+    meeting: bool = False  # відхиляють на спільному екрані
 
 
 class SheetIn(BaseModel):
@@ -124,23 +132,31 @@ async def post_materials(project_id: int, n: int, file: UploadFile, user=Take, s
     return {"matches": _guard(materials.suggest, s, project_id, n, user.id, file.filename or "", data)}
 
 
-@router.post("/steps/{n}/meeting")
-def post_meeting(project_id: int, n: int, user=Take, s: Session = Db):
-    _guard(meetings.start, s, project_id, n)
-    return meetings.view(s, project_id, n, user.id)
-
-
-@router.get("/steps/{n}/meeting")
-def get_meeting(project_id: int, n: int, user=Look, s: Session = Db):
-    if (found := _guard(meetings.view, s, project_id, n, user.id)) is None:
+def _meeting(s: Session, project_id: int, n: int, user_id: int) -> dict:
+    if (found := _guard(meetings.view, s, project_id, n, user_id)) is None:
         raise HTTPException(404, "Зустріч ще не починали")
     return found
 
 
+@router.post("/steps/{n}/meeting")
+def post_meeting(project_id: int, n: int, body: MeetingIn | None = None, user=Take, s: Session = Db):
+    """Починає зустріч. Завершену відкриває знову на вказаній темі."""
+    body = body or MeetingIn()
+    _guard(meetings.enter, s, project_id, n, user.id)
+    _guard(meetings.start, s, project_id, n, body.topic, body.again)
+    return _meeting(s, project_id, n, user.id)
+
+
+@router.get("/steps/{n}/meeting")
+def get_meeting(project_id: int, n: int, user=Look, s: Session = Db):
+    return _meeting(s, project_id, n, user.id)
+
+
 @router.post("/steps/{n}/meeting/move")
 def post_move(project_id: int, n: int, body: MoveIn, user=Take, s: Session = Db):
+    _guard(meetings.enter, s, project_id, n, user.id)
     _guard(meetings.move, s, project_id, n, body.position)
-    return meetings.view(s, project_id, n, user.id)
+    return _meeting(s, project_id, n, user.id)
 
 
 @router.post("/steps/{n}/meeting/close")
@@ -152,19 +168,22 @@ def post_close(project_id: int, n: int, user=Take, s: Session = Db):
 @router.post("/steps/{n}/topics/{topic_id}/opinion")
 def post_opinion(project_id: int, n: int, topic_id: str, body: OpinionIn, user=Take, s: Session = Db):
     _guard(meetings.give_opinion, s, project_id, n, topic_id, user.id, body.text, body.option)
-    return meetings.view(s, project_id, n, user.id)
+    return meetings.view(s, project_id, n, user.id) if answers.may_see(s, project_id, answers.step_of(s, project_id, n), user.id) else None
 
 
 @router.post("/steps/{n}/topics/{topic_id}/objections")
 def post_objections(project_id: int, n: int, topic_id: str, user=Take, s: Session = Db):
+    _guard(meetings.enter, s, project_id, n, user.id)
     return {"objections": _guard(meetings.object_to, s, project_id, n, topic_id)}
 
 
 @router.post("/steps/{n}/topics/{topic_id}/decide")
 def post_decision(project_id: int, n: int, topic_id: str, body: DecisionIn, user=Take, s: Session = Db):
     stops = hints.stops_for(s, project_id, n, topic_id, body.statement.strip()) if body.outcome == "agreed" else []
+    topic = _guard(answers.step_of, s, project_id, n).topic(topic_id)
+    stands = _guard(grounds.choose, s, project_id, topic, body.outcome, body.ground) if topic else {}
     heard = {"objections": meetings.objections_to(s, project_id, n, topic_id)}  # заперечення лишаються поруч із рішенням
-    made = _guard(decisions.decide, s, project_id, n, topic_id, user.id, {**body.model_dump(), **heard}, stops)
+    made = _guard(decisions.decide, s, project_id, n, topic_id, user.id, {**body.model_dump(), **stands, **heard}, stops)
     return {**made, "stops": hints.stops_for(s, project_id, n, topic_id) if body.outcome == "agreed" else []}
 
 
@@ -178,6 +197,12 @@ def post_keep(project_id: int, decision_id: int, body: ReasonIn, user=Take, s: S
     return _guard(decisions.keep, s, project_id, decision_id, user.id, body.reason)
 
 
+@router.post("/decisions/{decision_id}/still")
+def post_still(project_id: int, decision_id: int, user=Take, s: Session = Db):
+    """«Досі подобається?» — так."""
+    return _guard(decisions.still_like, s, project_id, decision_id, user.id)
+
+
 @router.get("/steps/{n}/summary")
 def get_summary(project_id: int, n: int, user=Look, s: Session = Db):
     return _guard(meetings.summary, s, project_id, n)
@@ -186,12 +211,20 @@ def get_summary(project_id: int, n: int, user=Look, s: Session = Db):
 @router.post("/steps/{n}/hints/check")
 def post_check(project_id: int, n: int, user=Take, s: Session = Db):
     _guard(answers.step_of, s, project_id, n)
-    return hints.check_with_model(s, project_id, n)
+    return hints.check_with_model(s, project_id, n, user.id)
 
 
 @router.post("/steps/{n}/hints/{code}/dismiss")
-def post_dismiss(project_id: int, n: int, code: str, body: ReasonIn, user=Take, s: Session = Db):
-    _guard(hints.dismiss, s, project_id, n, code, user.id, body.reason)
+def post_dismiss(project_id: int, n: int, code: str, body: DismissIn, user=Take, s: Session = Db):
+    if body.meeting:
+        _guard(meetings.enter, s, project_id, n, user.id)
+    _guard(hints.dismiss, s, project_id, n, code, user.id, body.reason, body.meeting)
+    return {"ok": True}
+
+
+@router.post("/steps/{n}/hints/{code}/seen")
+def post_seen(project_id: int, n: int, code: str, user=Take, s: Session = Db):
+    _guard(hints.acknowledge, s, project_id, n, code, user.id)
     return {"ok": True}
 
 
@@ -212,7 +245,7 @@ def put_sheet(project_id: int, key: str, body: SheetIn, user=Take, s: Session = 
 
 @router.get("/open-questions")
 def get_open(project_id: int, user=Look, s: Session = Db):
-    return answers.open_questions(s, project_id)
+    return answers.open_questions(s, project_id, viewer_id=user.id)
 
 
 @router.get("/forecasts")
@@ -230,8 +263,8 @@ def post_forecast(project_id: int, forecast_id: int, body: OutcomeIn, user=Take,
 
 @router.get("/packs")
 def get_packs(project_id: int, user=Look, s: Session = Db):
-    active = pack_ids(s, project_id)
-    return [{"id": p.id, "title": p.title, "kind": p.kind, "active": p.id in active} for p in all_packs().values()]
+    active, auto = pack_ids(s, project_id), pack_ids(s, project_id, chosen=False)
+    return [{"id": p.id, "title": p.title, "kind": p.kind, "active": p.id in active, "auto": p.id in auto, "steps": sorted({x.step for x in [*p.questions, *p.hints]})} for p in all_packs().values()]
 
 
 @router.put("/packs")

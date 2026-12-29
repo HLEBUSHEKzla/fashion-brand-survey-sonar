@@ -99,6 +99,7 @@ def build_people(s: Session, project_id: int) -> dict:
 
     portraits = []
     for p in res.parsed.portraits[:3]:
+        # риса, під якою не лишилося справжньої цитати, стоїть «без цитат», а чи лишити її здогадом, питає вказівка В2.3
         traits = [{"kind": t.kind if t.kind in KINDS else "хто", "text": t.text.strip(), "quotes": real(t.quotes), "guess": False} for t in p.traits if t.text.strip()]
         if any(t["quotes"] for t in traits):  # портрет без жодної справжньої цитати — вигадка
             portraits.append({"id": len(portraits) + 1, "name": p.name.strip(), "situation": p.situation.strip(), "traits": traits})
@@ -147,7 +148,7 @@ def edit_portrait(s: Session, project_id: int, portrait_id: int, patch: dict) ->
     if new := patch.get("add"):
         if not (new.get("text") or "").strip():
             raise ValueError("Напишіть, що додати до портрета")
-        p["traits"].append({"kind": new.get("kind") if new.get("kind") in KINDS else "хто", "text": new["text"].strip(), "quotes": [], "guess": False})
+        p["traits"].append({"kind": new.get("kind") if new.get("kind") in KINDS else "хто", "text": new["text"].strip(), "quotes": [], "guess": False, "by": "team"})
     row.data = data
     s.commit()
     return people(s, project_id)

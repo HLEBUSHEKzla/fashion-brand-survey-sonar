@@ -1,0 +1,30 @@
+# Коли рішення справді тримається на словах людей або на розрахунку. Без цих даних Сонар не пише «люди сказали» чи «порахували».
+# Ключ — ділянка рішення (slot теми), when — умова над фактами, say — що саме за нею стоїть.
+heard: {when: "people > 0", say: "відповіли людей: {people}"}
+portraits: {when: "portraits > 0", say: "портретів: {portraits}, відповіли людей: {people}"}
+real_audience: {when: "people > 0", say: "відповіли людей: {people}, з них незнайомих {strangers}"}
+client_path: {when: "portraits > 0", say: "відповіли людей: {people}"}
+prices: {when: "competitors > 0 or survey_price is not None", say: "конкурентів у порівнянні: {competitors}, відповіли людей: {people}"}
+name_final: {when: "association_people > 0", say: "назви почули людей: {association_people}"}
+unit_cost: {when: "cost_plan is not None", say: "собівартість {cost_plan} грн"}
+price: {when: "price is not None", say: "ціна {price} грн"}
+unit_left: {when: "finance_ready", say: "числа бізнес-плану"}
+start_money: {when: "finance_ready", say: "числа бізнес-плану"}
+break_even: {when: "finance_ready", say: "числа бізнес-плану"}
+slow: {when: "finance_ready", say: "повільний сценарій бізнес-плану"}
+item_needs: {when: "our_items_share < 1", say: "за речами стоять потреби людей"}
+list_cost: {when: "items_money > 0", say: "сума переліку {items_money} грн"}
+quantity: {when: "items_money > 0", say: "сума переліку {items_money} грн"}
+item_prices: {when: "items_money > 0", say: "сума переліку {items_money} грн"}
+matrix: {when: "items_money > 0", say: "сума переліку {items_money} грн"}
+money_again: {when: "markup_real is not None", say: "справжня собівартість зразків"}
+frozen: {when: "half_sold_result is not None", say: "якщо продасться половина"}
+card: {when: "doubt_people > 0", say: "про сумніви сказали людей: {doubt_people}"}
+sold: {when: "sales_positions > 0", say: "речей у знімку продажів: {sales_positions}"}
+full_price: {when: "sales_positions > 0", say: "речей у знімку продажів: {sales_positions}"}
+restock: {when: "sales_positions > 0", say: "речей у знімку продажів: {sales_positions}"}
+weak_items: {when: "sales_positions > 0", say: "речей у знімку продажів: {sales_positions}"}
+accuracy: {when: "sales_positions > 0", say: "прогнози поруч із продажами"}
+reviews: {when: "sales_positions > 0", say: "відгуки покупців"}
+next_items: {when: "sales_positions > 0", say: "речей у знімку продажів: {sales_positions}"}
+open_need: {when: "people > 0", say: "відповіли людей: {people}"}

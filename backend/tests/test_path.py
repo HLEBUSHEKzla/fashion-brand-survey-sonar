@@ -259,4 +259,4 @@ def test_deeper_cards_are_never_a_debt(client, team):
 
 
 def test_state_words_cover_every_state():
-    assert set(state.WORDS) == {"not_prepared", "data", "waiting", "ready", "meeting", "after", "done", "review"}
+    assert set(state.WORDS) == {"not_prepared", "data", "waiting", "ready", "meeting", "after", "done", "review", "more"}
