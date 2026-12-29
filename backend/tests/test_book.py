@@ -108,12 +108,16 @@ def test_check_shows_excerpt_and_rule(client, book):
 
 
 def test_book_has_no_empty_pages(client, book):
-    assert client.get(book["book"], headers=book["first"]).json()["pages"] == []
+    empty = client.get(book["book"], headers=book["first"]).json()
+    assert empty["pages"] == []
+    assert [p["key"] for p in empty["ahead"]] == ["idea", "people", "platform", "name", "money", "collection", "batch", "launch", "lessons"]
+    assert all(p["steps"] and p["about"] for p in empty["ahead"]), "зміст наперед каже, після якого кроку і про що"
     assert client.get(f"{book['book']}.docx", headers=book["first"]).status_code == 422
     make_platform(client, book)
     decide(client, book, "t3.2", n=3, statement="Для тих, хто ходить пішки щодня.")
     got = client.get(book["book"], headers=book["first"]).json()
     assert [p["key"] for p in got["pages"]] == ["idea", "platform"]
+    assert not {"idea", "platform"} & {p["key"] for p in got["ahead"]}
     block = got["pages"][0]["blocks"][0]
     assert block["ground_label"] and block["version"] == 1 and block["by"] == "first"
     assert any(b["key"] == "circle" for b in got["pages"][1]["blocks"])

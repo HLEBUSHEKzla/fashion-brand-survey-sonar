@@ -1,4 +1,4 @@
-"""Книга бренду складається з рішень зустрічей. Окремо її не пишуть, порожніх сторінок не буває."""
+"""Книга бренду складається з рішень зустрічей. Окремо її не пишуть. Чого ще немає, видно у змісті: після якого кроку з'явиться і про що."""
 import io
 
 from docx import Document
@@ -118,12 +118,24 @@ def _aside_blocks(s: Session, project_id: int) -> list[dict]:
             for n in steps if (got := [x for x in rows if x["step"] == n])]
 
 
+def _ahead(steps: dict, cut: dict, ready: set[str]) -> list[dict]:
+    """Сторінки, яких ще немає: з яких кроків вони складуться і про що там буде."""
+    out = []
+    for k in cut["pages"]:
+        made = [x for x in steps.values() if x.page == k]
+        if k not in ready and made:
+            out.append({"key": k, "title": PAGES[k], "steps": [{"n": x.n, "title": x.title} for x in made],
+                        "about": [{"title": t.title, "ask": t.ask} for x in made for t in x.topics if t.slot not in cut["skip"]]})
+    return out
+
+
 def book(s: Session, project_id: int, view: str = "all", files: bool = False) -> dict:
     """files — разом із самими зображеннями, лише для вивантаження."""
     who = {p["user_id"]: p["name"] for p in participants(s, project_id)}
     blocks: dict[str, list[dict]] = {k: [] for k in PAGES}
     rows = {(d.step, d.topic_id): d for d in current_decisions(s, project_id) if d.outcome != "later" and d.statement}
-    for n, step in project_steps(s, project_id).items():
+    steps = project_steps(s, project_id)
+    for n, step in steps.items():
         for t in step.topics:
             if d := rows.get((n, t.id)):
                 full = decision_out(d, who)
@@ -140,7 +152,7 @@ def book(s: Session, project_id: int, view: str = "all", files: bool = False) ->
     cut = VIEWS[view]
     pages = [{"key": k, "title": PAGES[k], "blocks": got} for k in cut["pages"] if (got := [b for b in blocks[k] if b["key"] not in cut["skip"]])]
     versions = platform.versions(s, project_id)
-    return {"name": _title(s, project_id), "pages": pages, "views": [{"key": k, "title": v["title"]} for k, v in VIEWS.items()],
+    return {"name": _title(s, project_id), "pages": pages, "ahead": _ahead(steps, cut, {p["key"] for p in pages}), "views": [{"key": k, "title": v["title"]} for k, v in VIEWS.items()],
             "platform": {"version": versions[0].version, "at": versions[0].created_at.isoformat()} if versions else None}
 
 

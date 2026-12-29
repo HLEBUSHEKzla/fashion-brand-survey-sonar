@@ -23,13 +23,14 @@ export function BookPage() {
   const q = useApi(() => api.get(`/book?view=${view}`), [id, view])
   const { run, busy, Err } = useDo()
   const pages: Loose[] = q.data?.pages ?? []
-  const now = pages.find((p) => p.key === page)
+  const ahead: Loose[] = q.data?.ahead ?? []
+  const now = [...pages, ...ahead].find((p) => p.key === page)
   useTitle(now ? `${now.title}. Книга бренду` : 'Книга бренду')
   if (q.error && !q.data) return <Trouble error={q.error} onRetry={q.reload} />
   if (!q.data) return <Spinner />
   const d = q.data
   const tail = view === 'all' ? '' : `?view=${view}`
-  if (!pages.length)
+  if (!pages.length && !ahead.length)
     return (
       <div className="flex max-w-2xl flex-col gap-6">
         <h1 className="display-1">книга бренду</h1>
@@ -39,7 +40,7 @@ export function BookPage() {
         </Link>
       </div>
     )
-  if (!now) return <Navigate to={`/projects/${id}/book/${pages[0].key}${tail}`} replace />
+  if (!now) return <Navigate to={`/projects/${id}/book/${(pages[0] ?? ahead[0]).key}${tail}`} replace />
   const get = (one: string) => run(() => api.download(`/book.docx?view=${view}${one ? `&page=${one}` : ''}`, one ? `brand-${one}.docx` : `brand-${view}.docx`))
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
@@ -55,13 +56,27 @@ export function BookPage() {
               </li>
             ))}
           </ul>
+          {ahead.length > 0 && (
+            <>
+              <p className="mt-6 text-muted-foreground">З’являться далі</p>
+              <ul className="flex flex-wrap gap-x-6 lg:flex-col">
+                {ahead.map((p) => (
+                  <li key={p.key}>
+                    <NavLink to={`/projects/${id}/book/${p.key}${tail}`} className={({ isActive }) => cn('block py-2', isActive ? 'font-bold' : 'text-muted-foreground underline decoration-1 underline-offset-4')}>
+                      {p.title}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </nav>
         <More title="Вивантажити">
           <Pick label="Для кого" value={view} options={d.views.map((v: Loose) => [v.key, v.title])} onChange={(v) => setParams(v === 'all' ? {} : { view: v })} />
-          <Button variant="outline" size="sm" className="w-fit" disabled={busy} onClick={() => get('')}>
+          <Button variant="outline" size="sm" className="w-fit" disabled={busy || !pages.length} onClick={() => get('')}>
             Усе це
           </Button>
-          <Button variant="outline" size="sm" className="w-fit" disabled={busy} onClick={() => get(now.key)}>
+          <Button variant="outline" size="sm" className="w-fit" disabled={busy || !now.blocks} onClick={() => get(now.key)}>
             Лише цю сторінку
           </Button>
           <Err />
@@ -77,11 +92,39 @@ export function BookPage() {
       </aside>
       <article className="flex max-w-3xl flex-col gap-12">
         <h1 className="display-1">{now.title.toLowerCase()}</h1>
-        {now.blocks.map((b: Loose, i: number) => (
-          <Entry key={`${b.key}-${i}`} b={b} onChange={q.reload} />
-        ))}
+        {now.blocks ? now.blocks.map((b: Loose, i: number) => <Entry key={`${b.key}-${i}`} b={b} onChange={q.reload} />) : <Ahead p={now} />}
       </article>
     </div>
+  )
+}
+
+/** Сторінка, якої ще немає: звідки вона візьметься і що на ній буде. */
+function Ahead({ p }: { p: Loose }) {
+  const { id } = useProject()
+  return (
+    <section className="flex flex-col gap-6">
+      <p className="text-lg">
+        Цієї сторінки ще немає. Вона складеться з рішень на {p.steps.length > 1 ? 'кроках' : 'кроці'}{' '}
+        {p.steps.map((s: Loose, i: number) => (
+          <span key={s.n}>
+            {i > 0 && ' і '}
+            <Link to={`/projects/${id}/steps/${s.n}`} className="underline underline-offset-4">
+              {s.n}. {s.title}
+            </Link>
+          </span>
+        ))}
+        .
+      </p>
+      <h2 className="text-lg font-bold">Що тут буде</h2>
+      <dl className="flex flex-col gap-4">
+        {p.about.map((t: Loose) => (
+          <div key={t.title}>
+            <dt className="font-bold">{t.title}</dt>
+            <dd>{t.ask}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
@@ -162,7 +205,7 @@ function Stale({ b, canTake, onChange }: { b: Loose; canTake: boolean; onChange:
         </Link>
       </p>
       {canTake && (
-        <More title="Лишаємо як є">
+        <More fold title="Лишаємо як є">
           <form
             className="flex flex-wrap gap-3"
             onSubmit={(e) => {
@@ -184,23 +227,19 @@ function Stale({ b, canTake, onChange }: { b: Loose; canTake: boolean; onChange:
 
 /** Чому так вирішили, що заперечували і як було раніше. */
 function Story({ id, b }: { id: string; b: Loose }) {
-  const [open, setOpen] = useState(false)
   if (!b.reason && !b.objections?.length && b.version < 2) return null
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="w-fit cursor-pointer underline decoration-1 underline-offset-4">Як до цього дійшли</summary>
-      <div className="mt-3 flex flex-col gap-3 pl-6">
-        {b.reason && <p>Чому: {b.reason}</p>}
-        {b.objections?.map((o: Loose, i: number) => (
-          <p key={i}>Заперечення: {o.text}</p>
-        ))}
-        {open && b.version > 1 && <Before id={id} b={b} />}
-        <Quiet>
-          Записано {new Date(b.created_at).toLocaleDateString('uk-UA')}
-          {b.by && `, ${b.by}`}
-        </Quiet>
-      </div>
-    </details>
+    <More title="Як до цього дійшли">
+      {b.reason && <p>Чому: {b.reason}</p>}
+      {b.objections?.map((o: Loose, i: number) => (
+        <p key={i}>Заперечення: {o.text}</p>
+      ))}
+      {b.version > 1 && <Before id={id} b={b} />}
+      <Quiet>
+        Записано {new Date(b.created_at).toLocaleDateString('uk-UA')}
+        {b.by && `, ${b.by}`}
+      </Quiet>
+    </More>
   )
 }
 
