@@ -1,0 +1,228 @@
+/** Форми відповідей /journey. Описано лише те, що малюють екрани шляху. */
+
+export type HintLevel = 'stop' | 'warn' | 'note'
+
+export interface Hint {
+  code: string
+  level: HintLevel
+  text: string
+  why: string
+  source: string
+  do: string
+  to: string
+  topic: string
+  blocks: string
+  quote?: string
+  note?: string
+}
+
+export interface StepShort {
+  n: number
+  key: string
+  title: string
+  state: string
+  state_words: string
+  current: boolean
+  future: boolean
+}
+
+export interface PathOverview {
+  current: number
+  opened: number
+  host: boolean
+  participant: boolean
+  people: { name: string; label: string; me: boolean }[]
+  steps: StepShort[]
+}
+
+export interface Decision {
+  id: number
+  step: number
+  topic_id: string
+  slot: string
+  outcome: 'agreed' | 'check' | 'later'
+  outcome_label: string
+  statement: string
+  option: string
+  reason: string
+  ground: string
+  ground_label: string
+  objections: Objection[]
+  version: number
+  stale: { because: string }[]
+  by: string
+  created_at: string
+  title: string
+}
+
+export interface Objection {
+  text: string
+  quote?: string
+}
+
+export interface StepView {
+  n: number
+  key: string
+  title: string
+  heading: string
+  goal: string
+  lesson: string
+  glossary: string
+  state: string
+  state_words: string
+  now: { title: string; text: string; button: string | null; to: string | null }
+  questions_count: number
+  minutes: number
+  hints: Hint[]
+  dismissed: { code: string; text: string; reason: string; by: string }[]
+  model: { needed: boolean; price: number }
+  minimum: { text: string; ok: boolean }[]
+  bring: { text: string; ok: boolean; do: string; how: string; to: string }[]
+  people: { name: string; sent: boolean }[]
+  me: { participant: boolean; host: boolean; sent: boolean }
+  meeting: { open: boolean; at: string } | null
+  meeting_price: number
+  differ: string[]
+  decisions: Decision[]
+  returns: { topic_id: string; title: string; step: number; note: string }[]
+  open_questions: number
+  after: { out: string; back: string; enough: string; early: string }
+  before: StepView['after'] | null
+  topics: { id: string; title: string; point: boolean }[]
+  work: string[]
+  sheets: { id: string; title: string; filled: boolean }[]
+  deeper: number
+  results_open: boolean
+  extra: { funding?: { name: string; gives: string; costs: string }[]; maker_questions?: string[]; sensitive_check?: string }
+  next: { n: number; title: string; heading: string } | null
+}
+
+export type AnswerValue = unknown
+
+export interface Answer {
+  text: string
+  value: AnswerValue
+  unknown: boolean
+  sent: boolean
+  private: boolean
+  clarify: string
+}
+
+export interface Question {
+  id: string
+  part: number
+  text: string
+  why: string
+  used_in: string
+  topic: string
+  kind: 'text' | 'list' | 'number' | 'choice' | 'names' | 'forecast' | 'votes'
+  unit: string
+  weak: string
+  strong: string
+  options: { id: string; text: string }[]
+  multi: boolean
+  private: boolean
+  secret: boolean
+  host: boolean
+  with_text: boolean
+  helper: string
+  answer: Answer | null
+}
+
+export interface PrepareView {
+  step: number
+  title: string
+  minutes: number
+  lesson: string
+  questions: Question[]
+  deeper: { id: string; text: string; answer: Answer | null }[]
+}
+
+export interface Topic {
+  id: string
+  title: string
+  ask: string
+  helper: string
+  many: boolean
+  night: boolean
+  ground: string
+  sheet: Sheet | null
+  answers: { question: string; question_id: string; items: { who: string; text: string; unknown?: boolean }[] }[]
+  view: { verdict: 'agree' | 'differ' | 'unknown'; quotes: { who: string; quote: string }[]; only_one: { who: string; quote: string }[]; note: string; objections: Objection[] } | null
+  hints: Hint[]
+  decision: Decision | null
+  point: number | null
+  options: { id: string; text: string }[]
+  opinions: { mine: { text: string; option: string } | null; waiting: string[]; open: boolean; items: { who: string; text: string; option: string }[] } | null
+  evidence: Evidence | null
+  stops?: Hint[]
+  price?: number
+  archetypes: { name: string; about: string; because: { text: string; who: string[] }[] }[]
+}
+
+export interface EvidenceItem {
+  title: string
+  text: string
+  level?: number
+  people?: number
+  kind?: string
+  only_words?: boolean
+  quotes: { quote: string; who: string }[]
+}
+
+export interface Evidence {
+  for: EvidenceItem[]
+  against: EvidenceItem[]
+  margins: { title: string; text: string }[]
+}
+
+export interface Meeting {
+  step: number
+  title: string
+  position: number
+  closed: boolean
+  order: { id: string; title: string; outcome: string | null }[]
+  topic: Topic
+  people: { label: string; name: string }[]
+}
+
+export interface Settled {
+  title: string
+  text: string
+  reason: string
+  ground: string
+}
+
+export interface Summary {
+  step: number
+  title: string
+  agreed: Settled[]
+  check: Settled[]
+  later: Settled[]
+  after: StepView['after']
+  copy: string
+}
+
+export interface SheetField {
+  id: string
+  label: string
+  hint: string
+  kind: 'text' | 'number' | 'choice' | 'tick' | 'date'
+  options: Record<string, string>
+  long: boolean
+  must: boolean
+}
+
+export type SheetRow = Record<string, string | number | boolean>
+
+export interface Sheet {
+  step: number
+  id: string
+  title: string
+  note: string
+  rows: boolean
+  max: number | null
+  preset: SheetRow[]
+  fields: SheetField[]
+  data: SheetRow | SheetRow[]
+}

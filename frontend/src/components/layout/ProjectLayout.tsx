@@ -13,18 +13,19 @@ import { Badge } from '@/components/ui/badge'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { OfflineBanner } from '@/components/OfflineBanner'
+import { ROLE_LABELS } from '@/lib/roles'
+import { isPath, PathNav } from '@/path/PathNav'
 
 interface NavItem {
   to: string
   label: string
-  end?: boolean
 }
 
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Підготовка',
     items: [
-      { to: '', label: 'Огляд', end: true },
+      { to: 'overview', label: 'Огляд' },
       { to: 'plan', label: 'План і аудит' },
       { to: 'data', label: 'Дані' },
     ],
@@ -68,7 +69,6 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 /** Наскрізна нумерація розділів курсивом замість іконок. */
 const NAV_NUMBER = Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items).map((it, i) => [it.to, i + 1]))
 
-const ROLE_LABELS: Record<string, string> = { owner: 'власник', analyst: 'аналітик', viewer: 'глядач' }
 
 export function ProjectLayout() {
   const { projectId = '' } = useParams()
@@ -84,24 +84,33 @@ export function ProjectLayout() {
       id: projectId,
       project: project.data,
       reload: project.reload,
-      canEdit: !!project.data && project.data.role !== 'viewer',
+      canEdit: !!project.data && ['owner', 'analyst'].includes(String(project.data.role)),
+      canTake: !!project.data && project.data.role !== 'viewer',
     }),
     [projectId, project.data, project.reload],
   )
 
-  const nav = (
-    <nav aria-label="Розділи проєкту" className="flex flex-col gap-8">
+  const onPath = isPath(loc.pathname)
+  const meeting = /\/steps\/\d+\/meeting$/.test(loc.pathname) // спільний екран: меню не відволікає
+  const close = () => setOpen(false)
+
+  const nav = onPath ? (
+    <PathNav onGo={close} />
+  ) : (
+    <nav aria-label="Режим дослідника" className="flex flex-col gap-8">
+      <Link to={`/projects/${projectId}`} onClick={close} className="w-fit font-bold underline decoration-2 underline-offset-8">
+        Повернутися до шляху
+      </Link>
       {NAV_GROUPS.map((g) => (
         <div key={g.title} role="group" aria-labelledby={`nav-${g.title}`}>
           <p id={`nav-${g.title}`} className="label-caps mb-3 text-muted-foreground">
             {g.title}
           </p>
           <div className="flex flex-col">
-            {g.items.map(({ to, label, end }) => (
+            {g.items.map(({ to, label }) => (
               <NavLink
                 key={to}
-                to={to ? `/projects/${projectId}/${to}` : `/projects/${projectId}`}
-                end={end}
+                to={`/projects/${projectId}/${to}`}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
                   cn(
@@ -126,7 +135,7 @@ export function ProjectLayout() {
     <ProjectContext.Provider value={ctx}>
       <div className="flex min-h-screen">
         {/* Бічна панель (десктоп) */}
-        <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-border lg:flex">
+        <aside className={cn('sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-border', !meeting && 'lg:flex')}>
           <div className="px-8 py-6">
             <Link to="/projects" aria-label="Сонар — до списку проєктів">
               <Logo />
@@ -143,7 +152,7 @@ export function ProjectLayout() {
         {/* Мобільне меню */}
         <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
           <DialogPrimitive.Portal>
-            <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/60 lg:hidden" />
+            <DialogPrimitive.Overlay className={cn('fixed inset-0 z-40 bg-ink/60', !meeting && 'lg:hidden')} />
             <DialogPrimitive.Content
               aria-describedby={undefined}
               onCloseAutoFocus={(e) => {
@@ -152,7 +161,8 @@ export function ProjectLayout() {
                 if (openedAt.current === window.location.pathname) menuBtn.current?.focus()
                 else document.getElementById('main')?.focus({ preventScroll: true })
               }}
-              className="fixed inset-y-0 left-0 z-40 flex w-80 max-w-[85vw] flex-col overflow-y-auto bg-background p-6 text-foreground lg:hidden">
+              className={cn('fixed inset-y-0 left-0 z-40 flex w-80 max-w-[85vw] flex-col overflow-y-auto bg-background p-6 text-foreground', !meeting && 'lg:hidden')}
+            >
               <DialogPrimitive.Title className="sr-only">Меню розділів</DialogPrimitive.Title>
               <div className="mb-4 flex items-center justify-between">
                 <Logo />
@@ -171,7 +181,7 @@ export function ProjectLayout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 border-b border-border bg-background">
             <div className="flex items-center gap-4 px-6 py-3 lg:px-16">
-              <Button variant="ghost" size="icon" ref={menuBtn} className="lg:hidden" onClick={() => { openedAt.current = loc.pathname; setOpen(true) }} aria-label="Відкрити меню розділів">
+              <Button variant="ghost" size="icon" ref={menuBtn} className={cn(!meeting && 'lg:hidden')} onClick={() => { openedAt.current = loc.pathname; setOpen(true) }} aria-label="Відкрити меню розділів">
                 <Menu aria-hidden />
               </Button>
               <Link to="/projects" className="hidden text-muted-foreground hover:text-foreground sm:block">

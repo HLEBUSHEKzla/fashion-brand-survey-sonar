@@ -38,6 +38,15 @@ const DecisionsPage = page(() => import('@/modules/decisions/DecisionsPage'), 'D
 const ReportPage = page(() => import('@/modules/reports/ReportPage'), 'ReportPage')
 const InsightsPage = page(() => import('@/modules/insights/InsightsPage'), 'InsightsPage')
 const MethodsPage = page(() => import('@/modules/methods/MethodsPage'), 'MethodsPage')
+const HomePage = page(() => import('@/path/HomePage'), 'HomePage')
+const StepPage = page(() => import('@/path/StepPage'), 'StepPage')
+const PreparePage = page(() => import('@/path/PreparePage'), 'PreparePage')
+const MeetingPage = page(() => import('@/path/MeetingPage'), 'MeetingPage')
+const SummaryPage = page(() => import('@/path/SummaryPage'), 'SummaryPage')
+const WorkPage = page(() => import('@/path/WorkPage'), 'WorkPage')
+const BookPage = page(() => import('@/path/BookPage'), 'BookPage')
+const AskPage = page(() => import('@/path/AskPage'), 'AskPage')
+const OpenQuestionsPage = page(() => import('@/path/OpenQuestionsPage'), 'OpenQuestionsPage')
 const SettingsPage = page(() => import('@/modules/settings/SettingsPage'), 'SettingsPage')
 
 function RequireAuth() {
@@ -97,7 +106,19 @@ export default function App() {
             <Route path="/" element={<Navigate to="/projects" replace />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:projectId" element={<ProjectLayout />}>
-              <Route index element={<OverviewPage />} />
+              {/* шлях */}
+              <Route index element={<HomePage />} />
+              <Route path="steps/:n" element={<StepPage />} />
+              <Route path="steps/:n/prepare" element={<PreparePage />} />
+              <Route path="steps/:n/meeting" element={<MeetingPage />} />
+              <Route path="steps/:n/summary" element={<SummaryPage />} />
+              <Route path="steps/:n/work/:block" element={<WorkPage />} />
+              <Route path="book" element={<BookPage />} />
+              <Route path="book/:page" element={<BookPage />} />
+              <Route path="ask" element={<AskPage />} />
+              <Route path="open-questions" element={<OpenQuestionsPage />} />
+              {/* режим дослідника, адреси ті самі, що й були */}
+              <Route path="overview" element={<OverviewPage />} />
               <Route path="plan" element={<PlanAuditPage />} />
               <Route path="data" element={<DataPage />} />
               <Route path="codebook" element={<CodebookPage />} />

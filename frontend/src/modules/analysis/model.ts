@@ -2,7 +2,7 @@ import { arr, list, num, pick, str, textOf, type Loose } from '@/lib/utils'
 
 export interface Signal {
   id: string
-  /** Числовий id у базі — для PATCH /signals/{id}/review і POST /signals/{id}/behavior */
+  /** Числовий id у базі — для PATCH /signals/{id}/review */
   dbId?: number
   title: string
   description?: string
@@ -34,7 +34,6 @@ export interface Signal {
   share?: { k?: number; n?: number; value?: number; low?: number; high?: number }
   weakEvidence?: number
   wave2?: Loose
-  behavior?: Loose
   counterCheck?: { searched?: boolean; fragments?: number; respondents?: number; found?: number }
   sensitivity?: Loose
   top?: { k?: number; frequency?: number }
@@ -108,7 +107,6 @@ export function normalizeSignal(s: Loose, i: number): Signal {
     })(),
     weakEvidence: num(s, 'weak_evidence'),
     wave2: obj(pick(s, 'wave2')),
-    behavior: obj(pick(s, 'behavior')),
     counterCheck: (() => {
       const o = obj(pick(s, 'counter_check'))
       return o ? { searched: typeof o.searched === 'boolean' ? (o.searched as boolean) : undefined, fragments: num(o, 'fragments'), respondents: num(o, 'respondents'), found: num(o, 'found') } : undefined

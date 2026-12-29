@@ -1,0 +1,55 @@
+import type { ComponentType } from 'react'
+import { CheckText, Circle, Doubts, Names, Propositions } from './brand'
+import { Combos, ItemCards, Items, ListCost, Matrix, Moodboard, NeedMatrix, Quantity, Samples, Tests } from './collection'
+import type { BlockProps } from './kit'
+import { ChannelsLeft, Funding, Grant, Money, Numbers, Plan } from './money'
+import { Archetypes, Assumptions, ClientPath, Competitors, Groups, Heard, Links, Literature, People, Portraits, Prices, Survey, Words } from './research'
+import { Accuracy, Reviews, Sales } from './sales'
+
+/** Ім'я з шаблону кроку → блок. Ті самі блоки стоять і на робочому екрані, і в темі зустрічі. */
+const BLOCKS: Record<string, ComponentType<BlockProps>> = {
+  survey: Survey,
+  people: People,
+  groups: Groups,
+  words: Words,
+  links: Links,
+  portraits: Portraits,
+  client_path: ClientPath,
+  heard: Heard,
+  assumptions: Assumptions,
+  archetypes: Archetypes,
+  competitors: Competitors,
+  prices: Prices,
+  literature: Literature,
+  propositions: Propositions,
+  circle: Circle,
+  check: CheckText,
+  names: Names,
+  doubts: Doubts,
+  numbers: Numbers,
+  money: Money,
+  plan: Plan,
+  funding: Funding,
+  grant: Grant,
+  channels: ChannelsLeft,
+  moodboard: Moodboard,
+  items: Items,
+  list_cost: ListCost,
+  need_matrix: NeedMatrix,
+  combos: Combos,
+  item_cards: ItemCards,
+  quantity: Quantity,
+  matrix: Matrix,
+  tests: Tests,
+  samples: Samples,
+  sales: Sales,
+  accuracy: Accuracy,
+  reviews: Reviews,
+}
+
+export const hasBlock = (name: string) => name.split(':')[0] in BLOCKS
+
+export function Block({ name, step, topic }: { name: string } & BlockProps) {
+  const View = BLOCKS[name.split(':')[0]]
+  return View ? <View step={step} topic={topic} /> : null
+}

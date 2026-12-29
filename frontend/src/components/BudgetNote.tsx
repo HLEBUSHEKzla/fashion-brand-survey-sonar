@@ -15,7 +15,7 @@ export function RerunHint({ projectId, stage, stageLabel, className }: { project
   return (
     <p role="status" className={cn('rounded-md bg-accent-soft px-6 py-4', className)}>
       Зміни враховуються лише після перерахунку. Перезапусти конвеєр з етапу «{stageLabel}» на екрані{' '}
-      <Link to={`/projects/${projectId}?reset=${stage}`} className="text-primary underline-offset-2 hover:underline">
+      <Link to={`/projects/${projectId}/overview?reset=${stage}`} className="text-primary underline-offset-2 hover:underline">
         «Огляд»
       </Link>
       .

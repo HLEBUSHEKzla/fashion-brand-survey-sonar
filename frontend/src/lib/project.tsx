@@ -5,8 +5,10 @@ export interface ProjectCtx {
   id: string
   project: Project | undefined
   reload: () => Promise<void>
-  /** Чи може поточна роль змінювати дані (analyst або owner). */
+  /** Режим дослідника: змінювати дані й запускати розбір може ведучий (analyst або owner). */
   canEdit: boolean
+  /** Шлях: відповідати, вирішувати й заповнювати таблиці може і засновник. */
+  canTake: boolean
 }
 
 export const ProjectContext = createContext<ProjectCtx | null>(null)

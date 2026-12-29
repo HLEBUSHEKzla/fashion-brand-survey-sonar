@@ -18,8 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DataState, InlineError } from '@/components/states'
 import { Logo } from '@/components/Logo'
 import { ThemeToggle } from '@/components/ThemeToggle'
+import { ROLE_LABELS } from '@/lib/roles'
 
-export const ROLE_LABELS: Record<string, string> = { owner: 'власник', analyst: 'аналітик', viewer: 'глядач' }
 
 export function ProjectsPage() {
   const { user, logout } = useAuth()
@@ -69,7 +69,7 @@ export function ProjectsPage() {
               Кожен проєкт — одне дослідження аудиторії: план, сирі дані, кодбук, сигнали з доказами і журнал рішень команди.
             </p>
           </div>
-          <CreateProjectDialog onCreated={(p) => nav(`/projects/${p.id}?start=1`)} />
+          <CreateProjectDialog onCreated={(p) => nav(`/projects/${p.id}`)} />
         </div>
 
         <DataState
@@ -210,7 +210,7 @@ function ProjectCard({ p, onChanged, demoBusy, onDemo, note }: { p: Project; onC
       </CardContent>
       <CardFooter className="flex-wrap">
         <Button asChild>
-          <Link to={`/projects/${p.id}${nResp === 0 ? '?start=1' : ''}`}>
+          <Link to={`/projects/${p.id}`}>
             Відкрити
           </Link>
         </Button>

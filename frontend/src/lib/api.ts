@@ -316,8 +316,8 @@ export const api = {
   closedAnswers: (id: Id) => request<Loose>(`${p(id)}/closed-answers`),
   contrasts: (id: Id, by?: string) => request<Loose>(`${p(id)}/closed-answers/contrasts${by ? `?by=${encodeURIComponent(by)}` : ''}`),
   dataQuality: (id: Id) => request<Loose>(`${p(id)}/data-quality`),
-  recordBehavior: (id: Id, sid: Id, body: { kind: string; description: string; n: number; passed: boolean }) =>
-    request<Loose>(`${p(id)}/signals/${encodeURIComponent(String(sid))}/behavior`, { method: 'POST', json: body }),
+  planTest: (id: Id, body: Loose) => request<Loose>(`${p(id)}/behavior-tests`, { method: 'POST', json: body }),
+  testResult: (id: Id, tid: Id, body: { seen: number; did: number; note: string }) => request<Loose>(`${p(id)}/behavior-tests/${tid}/result`, { method: 'PUT', json: body }),
   deleteRespondent: (id: Id, rid: Id) => request<Loose>(`${p(id)}/respondents/${rid}`, { method: 'DELETE' }),
 
   addCode: (id: Id, code: { name: string; definition: string; include: string; exclude: string; example: string }) =>

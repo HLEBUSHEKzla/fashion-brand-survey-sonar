@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Field } from '@/components/ui/label'
-import { Select } from '@/components/ui/select'
 import { EvidenceBadge, FragileBadge, VerdictBadge } from '@/components/evidence'
 import { Quote, sourceTypeLabel } from '@/components/quote'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { api } from '@/lib/api'
 import { useProject } from '@/lib/project'
 import { formatDate, num, pick, str } from '@/lib/utils'
+import { BehaviorTests } from './BehaviorTests'
 import type { Signal } from './model'
 
 export const QUADRANTS: Record<string, { label: string; hint: string }> = {
@@ -29,7 +29,6 @@ const REVIEW: Record<string, { label: string; cls: string }> = {
   changed: { label: 'змінено командою', cls: 'text-primary' },
   rejected: { label: 'відхилено командою', cls: 'text-destructive' },
 }
-const BEHAVIOR_KIND: Record<string, string> = { preorder: 'передзамовлення', clicks: 'кліки на лендингу', waitlist: 'лист очікування', sales: 'продажі' }
 
 const CONF_CLS: Record<string, string> = {
   висока: 'text-[var(--ev-behavior-fg)]',
@@ -56,7 +55,6 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
   const { id: projectId, canEdit } = useProject()
   const [open, setOpen] = useState(false)
   const [reviewMode, setReviewMode] = useState<null | 'accepted' | 'changed' | 'rejected'>(null)
-  const [behaviorOpen, setBehaviorOpen] = useState(false)
   const panelId = `sig-${s.id}-details`
   const review = s.review
   const reviewStatus = str(review, 'status')
@@ -167,7 +165,7 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
 
         {!compact && (
           <>
-            {(s.jtbd || (s.kanoPrelim && s.kanoPrelim !== 'unknown') || s.brandFit || s.quadrant || s.wave2 || s.behavior) && (
+            {(s.jtbd || (s.kanoPrelim && s.kanoPrelim !== 'unknown') || s.brandFit || s.quadrant || s.wave2) && (
               <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
                 {s.jtbd && (
                   <div className="md:col-span-2">
@@ -206,17 +204,10 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
                     </dd>
                   </div>
                 )}
-                {s.behavior && (
-                  <div>
-                    <dt className="inline font-medium">Поведінковий тест: </dt>
-                    <dd className="inline text-muted-foreground">
-                      {BEHAVIOR_KIND[str(s.behavior, 'kind') ?? ''] ?? str(s.behavior, 'kind')}, n = {num(s.behavior, 'n') ?? '?'} — {pick(s.behavior, 'passed') === true ? 'поріг пройдено' : 'поріг не пройдено'}
-                      {str(s.behavior, 'description') && `. ${str(s.behavior, 'description')}`}
-                    </dd>
-                  </div>
-                )}
               </dl>
             )}
+
+            <BehaviorTests s={s} onChanged={onChanged} />
 
             {s.priority !== undefined && (
               <p className="text-xs text-muted-foreground">
@@ -248,16 +239,12 @@ export function SignalCard({ s, compact = false, onChanged }: { s: Signal; defau
                 <Button size="sm" variant="ghost" onClick={() => setReviewMode('rejected')}>
                   Відхилити
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setBehaviorOpen(true)}>
-                  Записати поведінковий тест
-                </Button>
               </div>
             )}
           </>
         )}
       </CardContent>
       {reviewMode && <ReviewDialog projectId={projectId} s={s} mode={reviewMode} onClose={() => setReviewMode(null)} onDone={() => onChanged?.()} />}
-      {behaviorOpen && <BehaviorDialog projectId={projectId} s={s} onClose={() => setBehaviorOpen(false)} onDone={() => onChanged?.()} />}
     </Card>
   )
 }
@@ -384,50 +371,6 @@ function ReviewDialog({ projectId, s, mode, onClose, onDone }: { projectId: stri
           </Field>
         </>
       )}
-    </ConfirmDialog>
-  )
-}
-
-function BehaviorDialog({ projectId, s, onClose, onDone }: { projectId: string; s: Signal; onClose: () => void; onDone: () => void }) {
-  const [kind, setKind] = useState('preorder')
-  const [description, setDescription] = useState('')
-  const [n, setN] = useState('')
-  const [passed, setPassed] = useState('yes')
-  return (
-    <ConfirmDialog
-      title={`Поведінковий тест для ${s.id}`}
-      description="Лише поведінка (гроші, кліки, запис у лист очікування) може підняти сигнал до рівня «перевірено поведінкою». Поріг успіху має бути записаний до тесту."
-      confirmLabel="Записати"
-      onConfirm={async () => {
-        const nn = Number(n)
-        if (!description.trim() || !Number.isFinite(nn) || nn <= 0) throw new Error('Опиши тест і вкажи кількість людей')
-        await api.recordBehavior(projectId, s.dbId ?? s.id, { kind, description: description.trim(), n: nn, passed: passed === 'yes' })
-        onDone()
-      }}
-      onClose={onClose}
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Тип тесту" htmlFor={`bh-k-${s.id}`}>
-          <Select id={`bh-k-${s.id}`} value={kind} onValueChange={setKind} options={Object.entries(BEHAVIOR_KIND).map(([value, label]) => ({ value, label }))} />
-        </Field>
-        <Field label="Скільки людей" htmlFor={`bh-n-${s.id}`}>
-          <Input id={`bh-n-${s.id}`} type="number" min={1} value={n} onChange={(e) => setN(e.target.value)} />
-        </Field>
-      </div>
-      <Field label="Що робили і який був поріг" htmlFor={`bh-d-${s.id}`} hint="Напр.: «Лендинг з передзамовленням, 400 переходів, поріг — 3% оплат; оплатили 18».">
-        <Textarea id={`bh-d-${s.id}`} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <Field label="Результат" htmlFor={`bh-p-${s.id}`}>
-        <Select
-          id={`bh-p-${s.id}`}
-          value={passed}
-          onValueChange={setPassed}
-          options={[
-            { value: 'yes', label: 'Поріг пройдено' },
-            { value: 'no', label: 'Поріг не пройдено' },
-          ]}
-        />
-      </Field>
     </ConfirmDialog>
   )
 }
