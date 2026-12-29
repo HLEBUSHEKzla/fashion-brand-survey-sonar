@@ -107,6 +107,7 @@ from app.modules.methods.domain.calculators.answers import (
     removal_margin,
     repeat_agreement,
 )
+from app.modules.methods.domain.calculators.audience import CORE, NEAR, OTHER, UNKNOWN, membership, people_to_reach, side_of
 from app.modules.methods.domain.calculators.naming import (
     association_match,
     name_similarity,
@@ -142,6 +143,13 @@ from app.modules.methods.domain.registry import REGISTRY_VERSION, get_method, li
 
 __all__ = [
     "criteria",
+    "CORE",
+    "NEAR",
+    "OTHER",
+    "UNKNOWN",
+    "membership",
+    "people_to_reach",
+    "side_of",
     "fisher_exact",
     "benjamini_hochberg",
     # реєстр

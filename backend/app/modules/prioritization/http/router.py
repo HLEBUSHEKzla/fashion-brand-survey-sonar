@@ -5,17 +5,25 @@ from sqlalchemy.orm import Session
 from app.modules.identity.api import Role, project_access
 from app.modules.prioritization.api import (
     add_behavior_test,
+    add_clash,
+    add_vision,
     answer_checks,
     assumption_queue,
     behavior_tests,
+    choose,
     closed_summary,
     drop_behavior_test,
+    drop_clash,
+    drop_vision,
     finish_behavior_test,
     group_contrasts,
     links,
+    ours,
     planned_split,
     review_signal,
     set_kind,
+    set_wish,
+    sides,
     signals,
     style_groups,
 )
@@ -56,6 +64,33 @@ class ResultIn(BaseModel):
 
 class ImportanceIn(BaseModel):
     importance: int
+
+
+class SignIn(BaseModel):
+    q: str
+    options: list[str]
+    must: bool = False
+
+
+class OursIn(BaseModel):
+    position: str = ""
+    signs: list[SignIn] = []
+    reason: str = ""
+
+
+class WishIn(BaseModel):
+    point: str
+    wish: int
+
+
+class VisionIn(BaseModel):
+    text: str
+
+
+class ClashIn(BaseModel):
+    a: str
+    b: str
+    note: str
 
 
 def _checked(call):
@@ -147,3 +182,51 @@ def put_result(project_id: int, test_id: int, body: ResultIn, user=Depends(proje
 def delete_test(project_id: int, test_id: int, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
     _checked(lambda: drop_behavior_test(s, project_id, test_id))
     return {"ok": True}
+
+
+@router.get("/ours")
+def get_ours(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    """Кого команда вважає своїми і що від цього змінюється у відповідях."""
+    return ours(s, project_id)
+
+
+@router.put("/ours")
+def put_ours(project_id: int, body: OursIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: choose(s, project_id, body.position, [x.model_dump() for x in body.signs], body.reason, user.name))
+    return ours(s, project_id)
+
+
+@router.get("/sides")
+def get_sides(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    """Бажання засновників і слова людей поруч. Чужі оцінки закриті, доки немає власних."""
+    return sides(s, project_id, user.id)
+
+
+@router.put("/sides/wishes")
+def put_wish(project_id: int, body: WishIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: set_wish(s, project_id, user.id, body.point, body.wish))
+    return sides(s, project_id, user.id)
+
+
+@router.post("/sides/vision")
+def post_vision(project_id: int, body: VisionIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: add_vision(s, project_id, body.text, user.name))
+    return sides(s, project_id, user.id)
+
+
+@router.delete("/sides/vision/{point_id}")
+def delete_vision(project_id: int, point_id: int, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: drop_vision(s, project_id, point_id))
+    return sides(s, project_id, user.id)
+
+
+@router.post("/sides/clashes")
+def post_clash(project_id: int, body: ClashIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: add_clash(s, project_id, body.a, body.b, body.note, user.name))
+    return sides(s, project_id, user.id)
+
+
+@router.delete("/sides/clashes/{clash_id}")
+def delete_clash(project_id: int, clash_id: int, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    _checked(lambda: drop_clash(s, project_id, clash_id))
+    return sides(s, project_id, user.id)

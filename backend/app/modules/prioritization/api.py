@@ -17,13 +17,15 @@ from app.modules.prioritization.application.commands import (
 from app.modules.prioritization.application.behavior import out as test_out
 from app.modules.prioritization.application.behavior import plan_test, record_result, remove_test, tests_of
 from app.modules.prioritization.application.links import links, style_groups
+from app.modules.prioritization.application.ours import choose, groups_by_code, our_codes, ours
 from app.modules.prioritization.application.path_facts import assumption_queue, named_sizes
+from app.modules.prioritization.application.sides import add_clash, add_vision, clashes, drop_clash, drop_vision, set_wish, sides
 from app.modules.prioritization.application.words import answer_checks
 from app.modules.prioritization.domain.claims import KIND_LABELS, RUNGS
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 
 __all__ = ["planned_split", "group_contrasts", "closed_digest", "closed_summary", "quotes_of", "build_signals", "compare_hypotheses", "find_refutations", "enrich_signals", "apply_skeptic", "apply_wave2",
-           "review_signal", "signal_rows", "signals", "set_kind", "resettle", "links", "style_groups", "answer_checks", "assumption_queue", "named_sizes",
+           "review_signal", "signal_rows", "signals", "set_kind", "resettle", "links", "style_groups", "ours", "choose", "our_codes", "groups_by_code", "sides", "set_wish", "add_vision", "drop_vision", "clashes", "add_clash", "drop_clash", "answer_checks", "assumption_queue", "named_sizes",
            "behavior_tests", "add_behavior_test", "finish_behavior_test", "drop_behavior_test"]
 
 

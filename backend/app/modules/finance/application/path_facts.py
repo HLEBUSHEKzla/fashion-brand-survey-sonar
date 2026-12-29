@@ -106,3 +106,13 @@ answer("JourneyFacts", facts)
 answer("JourneyTexts", texts)
 answer("JourneyEvidence", evidence)
 answer("BookPages", pages)
+
+
+def _needed(s: Session, payload: dict) -> dict:
+    """Скільки речей на місяць треба продати, щоб вийти в нуль: з цього видно, чи вистачить вузького кола."""
+    row = current(s, payload["project_id"])
+    got = solved(row) if row else None
+    return {"units": got["break_even"]["units"]} if got and got["break_even"] else {}
+
+
+answer("SalesNeeded", _needed)

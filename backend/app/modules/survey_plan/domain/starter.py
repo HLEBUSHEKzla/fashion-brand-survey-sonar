@@ -129,5 +129,11 @@ def starter_plan(goods: str, hypotheses: list[str]) -> dict:
     }
 
 
+def is_reaction(q: dict) -> bool:
+    """Чи питаємо про ставлення до ідеї, ціни або самого бренду. За такими відповідями не можна вирішувати, хто «наш»."""
+    method = q.get("method") or ""
+    return tense(q) == "future" or method in (INTENT, "repeat", "certainty", "knows_brand", "attention_check") or method.startswith(("van_westendorp", "kano", "maxdiff"))
+
+
 def is_style(q: dict) -> bool:
     return q.get("method") == "style" or bool(STYLE.search(q.get("text", "")))

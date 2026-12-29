@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.shared.db import Base
+from app.shared.db import Base, utcnow
 
 
 class SignalRow(Base):
@@ -72,3 +72,54 @@ class HypothesisCheckRow(Base):
     signal_keys: Mapped[list] = mapped_column(JSON, default=list)
     explanation: Mapped[str] = mapped_column(Text)
     numbers: Mapped[dict | None] = mapped_column(JSON)  # перевірка критерію за закритими питаннями
+
+
+class AudienceChoiceRow(Base):
+    """Кого команда вважає своїми. Кожна зміна ознак — новий рядок: видно, скільки разів їх міняли, уже бачачи відповіді."""
+
+    __tablename__ = "audience_choices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    position: Mapped[str] = mapped_column(String(12), default="")      # many | niche | other | author
+    signs: Mapped[list] = mapped_column(JSON, default=list)            # [{q, options, must}]
+    reason: Mapped[str] = mapped_column(Text, default="")
+    known: Mapped[list] = mapped_column(JSON, default=list)            # чиї анкети вже були, коли обирали ознаки
+    by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class VisionPointRow(Base):
+    """Чого хочуть засновники, навіть якщо люди про це не казали."""
+
+    __tablename__ = "vision_points"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    text: Mapped[str] = mapped_column(Text)
+    by: Mapped[str] = mapped_column(String(120), default="")
+
+
+class WishRow(Base):
+    """Наскільки це важливо одному засновникові. point — твердження висновку або пункт бачення."""
+
+    __tablename__ = "founder_wishes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[int] = mapped_column(Integer)
+    point: Mapped[str] = mapped_column(Text)
+    wish: Mapped[int] = mapped_column(Integer)                         # 0 не наше … 3 без цього бренд не наш
+
+
+class ClashRow(Base):
+    """Два пункти, які, на думку команди, заважають один одному в одній речі."""
+
+    __tablename__ = "point_clashes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    a: Mapped[str] = mapped_column(Text)
+    b: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, default="")
+    by: Mapped[str] = mapped_column(String(120), default="")
