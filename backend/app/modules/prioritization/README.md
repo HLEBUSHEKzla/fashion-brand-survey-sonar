@@ -20,7 +20,8 @@
 
 ## Сутності
 
-- `signals` (`SignalRow`): `id`, `project_id`, `key`, `theme_key`, `title`, `claim`, `level`, `level_label`, `reasons`, `n_respondents`, `source_types`, `counter_share`, `evidence`, `counter_evidence`, `fragility`, `top_k_fragile`, `nmf_supported`, `skeptic`, `unknowns`, `extra` (частка з інтервалом, перевірка спростувань, чутливість, довіра, пріоритет, JTBD, Кано, ДНК, друга хвиля, поведінка), `review`.
+- `signals` (`SignalRow`): `id`, `project_id`, `key`, `theme_key`, `title`, `claim`, `level`, `level_label`, `reasons`, `n_respondents`, `source_types`, `counter_share`, `evidence`, `counter_evidence`, `fragility`, `top_k_fragile`, `nmf_supported`, `skeptic`, `unknowns`, `extra` (частка з інтервалом, перевірка спростувань, чутливість, довіра, пріоритет, JTBD, Кано, ДНК, друга хвиля, стеля рівня, розрив між словами й учинками), `claim_kind`, `review`.
+- `behavior_tests`: перевірка вчинком — сходинка, поріг до початку, скільки бачили, скільки зробили.
 - `hypothesis_checks` (`HypothesisCheckRow`): `id`, `project_id`, `hypothesis_id`, `text`, `status` (supported, contradicted, not_enough), `signal_keys`, `explanation`, `numbers` (перевірені умови критерію).
 
 ## Публічний API (`api.py`)
@@ -29,12 +30,16 @@
 - `build_signals(s, project_id, refutations=None) -> int`
 - `apply_skeptic(s, signal_id, verdict)`, `enrich_signals`, `compare_hypotheses`
 - `closed_summary(s, project_id)`, `closed_digest`: розподіли закритих питань без неуважних і повторних анкет
-- `apply_wave2(s, project_id, findings)`, `record_behavior`, `review_signal`
+- `apply_wave2(s, project_id, findings)`, `review_signal`, `set_kind`, `resettle`
+- `links`: зв'язки між відповідями, насамперед зі стилем одягу. Це привід придивитися, а не висновок: рахується поправка на багато порівнянь
+- `answer_checks`: сім перевірок, чи можна спиратися на слова
+- `behavior_tests`, `add_behavior_test`, `finish_behavior_test`, `drop_behavior_test`
+- `assumption_queue`, `named_sizes`
 - `signal_rows(s, project_id, min_level=1, include_rejected=False)`, `signals(s, project_id)`, `quotes_of(rows, keys, per_signal=3)`
 
 ## Події
 
-Не публікує і не слухає.
+Слухає `AudienceChanged` і `ExternalEvidenceChecked` (переглядає рівні). Відповідає на `JourneyFacts`, `JourneyTexts` і `JourneyEvidence`.
 
 ## Залежності
 

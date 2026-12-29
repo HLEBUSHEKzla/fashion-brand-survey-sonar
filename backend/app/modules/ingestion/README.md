@@ -8,7 +8,8 @@
 
 ## Сутності
 
-- `respondents` (`RespondentRow`): `id`, `project_id`, `code` (F01, I03, T02), `source_type` (form, interview, transcript), `source_file`, `wave`, `service`, `speaker_roles`, `transcript_verified`, `answers`, `created_at`.
+- `respondents` (`RespondentRow`): `id`, `project_id`, `code` (F01, I03, T02), `source_type` (form, interview, transcript), `source_file`, `wave`, `service`, `speaker_roles`, `transcript_verified`, `answers`, `audience` (own — знайомі, strangers — чужі, порожнє — невідомо), `import_id`, `created_at`.
+- `imports`: файл, звідки взяті люди, скільки прочитано.
 - `fragments` (`FragmentRow`): `id`, `project_id`, `respondent_id`, `code`, `source_type`, `question_id`, `speaker_label`, `speaker_role`, `context` (питання інтерв'юера), `text`, `start`, `end`, `low_confidence`, `order`.
 
 ## Публічний API (`api.py`)
@@ -19,12 +20,13 @@
 - `delete_respondent(s, project_id, respondent_id)`
 - `fragments(s, project_id, q=None, source_type=None, respondent=None, only_respondent=True, limit=2000)`
 - `respondents`, `fragment_index`, `corpus_documents(frags)`
+- `set_audience(s, project_id, ids, audience)`, `groups`: свої й чужі рахуються окремо
 - `duplicates(s, project_id)`, `data_quality(s, project_id, questions)`
 - `Anonymizer`
 
 ## Події
 
-Публікує `FragmentsCreated` (підписників немає), `FragmentChanged` і `RespondentDeleted` (слухає `coding`).
+Публікує `AudienceChanged` (слухає `prioritization`). Відповідає на `JourneyFacts`. Ще публікує `FragmentsCreated` (підписників немає), `FragmentChanged` і `RespondentDeleted` (слухає `coding`).
 
 ## Залежності
 

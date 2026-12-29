@@ -20,11 +20,13 @@
 - `save_plan(s, project_id, plan, author="", note="")`, `get_plan`, `question_index(plan)`
 - `run_audit(s, project_id, run_id=None) -> int`, `resolve_finding`, `audit`, `biased_questions`
 - `add_cvi(s, project_id, expert, ratings)`, `cvi`
+- `draft_plan` (стартова анкета з рішень кроку 1), `checks`, `add_plan_check`, `set_importance`, `propose_hypothesis`
+- `is_style`, `BOUGHT`: запитання про стиль і про останню покупку
 - `plan_versions`, `plan_version`, `restore_version`
 
 ## Події
 
-Не публікує і не слухає.
+Слухає `HypothesisProposed`: тему зустрічі завершили кнопкою «Перевіримо».
 
 ## Залежності
 

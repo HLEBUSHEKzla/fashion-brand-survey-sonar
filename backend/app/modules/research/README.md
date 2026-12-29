@@ -7,14 +7,18 @@
 ## Сутності
 
 - `search_runs` (`SearchRunRow`, у `application/commands.py`): `id`, `project_id`, `query`, `summary`, `sources` (`title`, `url`, `claim`, `reliability`, `reason`), `status`, `created_at`.
+- `external_evidence`: дослідження з відкритих каталогів, звірені з висновком: підтримує, суперечить чи про інше, з дослівною цитатою з анотації.
 
 ## Публічний API (`api.py`)
 
 - `search(s, project_id, query) -> dict`, `runs(s, project_id)`
+- `targets` (що варто звірити), `estimate` (ціна до запуску), `check`, `literature`
+
+Каталог наукових праць — OpenAlex (з `OPENALEX_API_KEY`), запасний — Crossref. Crossref також підтверджує, що праця існує і її не відкликано. Знайдене дослідження ніколи не піднімає рівень висновку саме.
 
 ## Події
 
-Не публікує і не слухає.
+Публікує `ExternalEvidenceChecked`. Відповідає на `JourneyFacts` і `ExternalContradictions`.
 
 ## Залежності
 
