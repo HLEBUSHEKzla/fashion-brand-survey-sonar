@@ -9,7 +9,21 @@ from typing import Protocol
 
 from app.modules.ingestion.domain.entities import ParsedSource, Turn
 
-META_COLUMNS = {"timestamp", "respondent_id", "name", "contact", "age_group", "city", "segment"}
+META_COLUMNS = {"timestamp", "respondent_id", "name", "contact", "age_group", "city", "segment", "audience", "seconds"}
+VERSION = "_version"  # стовпець «Q7_version» каже, яку з двох версій запитання бачила людина
+STRANGERS, OWN = "strangers", "own"
+
+
+def audience_of(text) -> str:
+    """Чи знала людина бренд раніше. Незрозуміле лишаємо порожнім, а не вгадуємо."""
+    low = str(text or "").strip().lower()
+    if not low:
+        return ""
+    if re.search(r"stranger|незнайом|не зна|не чу|вперше|ніколи не|^ні\b|^no\b", low):
+        return STRANGERS
+    if re.search(r"\bown\b|\bсво|зна[юєл]|чу(в|ла|ли)|підпис|друз|знайом|купу|^так\b|^yes\b", low):
+        return OWN
+    return ""
 
 
 class SourceParser(Protocol):
@@ -39,6 +53,13 @@ def is_minor(row: dict) -> bool:
     return False
 
 
+def _seconds(text) -> float | None:
+    try:
+        return float(str(text).replace(",", ".")) or None
+    except (TypeError, ValueError):
+        return None
+
+
 class FormsCsvParser:
     """CSV з Google Forms / Typeform: рядок = респондент, колонки = питання."""
 
@@ -55,12 +76,18 @@ class FormsCsvParser:
             if is_minor(row):  # відповіді неповнолітніх не обробляються (ТЗ, «Приватність»)
                 out.append(ParsedSource(respondent_code=code, source_type="form", turns=[], minor=True))
                 continue
-            turns, answers = [], {}
+            turns, answers, versions = [], {}, {}
+            audience = audience_of(row.get("audience"))
             for col, val in row.items():
                 if col is None or col in META_COLUMNS or val is None or not str(val).strip():
                     continue
                 val = str(val).strip()
+                if col.endswith(VERSION):
+                    versions[col.removesuffix(VERSION)] = val.upper()[:1]
+                    continue
                 col = by_text.get(_norm(col), col)
+                if plan_questions.get(col, {}).get("method") == "knows_brand" and not audience:
+                    audience = audience_of(val)
                 qtype = plan_questions.get(col, {}).get("type")
                 is_open = qtype == "open" or (qtype is None and len(val) > 40 and " " in val)
                 if is_open:
@@ -73,6 +100,7 @@ class FormsCsvParser:
             out.append(ParsedSource(
                 respondent_code=code, source_type="form", turns=turns, answers=answers,
                 known_names=[row.get("name") or ""], known_contacts=[row.get("contact") or ""],
+                audience=audience, seconds=_seconds(row.get("seconds")), versions=versions,
             ))
         return out
 

@@ -1,4 +1,5 @@
 """Офлайн-відповіді для шляху створення бренду: прості правила замість моделі, щоб екрани й тести працювали без ключа."""
+import json
 import re
 
 CHECK = re.compile(r'<check id="([^"]+)">(.*?)</check>', re.S)
@@ -88,5 +89,14 @@ def materials(messages, system):
     return {"matches": out}
 
 
-HANDLERS = {"journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
+FUTURE = re.compile(r"купл|купит|купува(ти|л)муть|готов|замовл|доплат", re.I)
+CAUSE = re.compile(r"через|тому що|\bбо\b|причин|завдяки|довіря", re.I)
+
+
+def kinds(messages, system):
+    found = json.loads(re.search(r"<claims>\n(.*?)\n</claims>", messages[0]["content"], re.S).group(1))
+    return {"items": [{"key": c["key"], "kind": "future" if FUTURE.search(c["claim"]) else "cause" if CAUSE.search(c["claim"]) else "experience"} for c in found]}
+
+
+HANDLERS = {"prioritization.kinds": kinds, "journey.clarify": clarify, "journey.compare": compare, "journey.challenge": challenge, "journey.hints": hints,
             "journey.objections": objections, "journey.materials": materials}

@@ -103,7 +103,7 @@ def decide(s: Session, project_id: int, n: int, topic_id: str, user_id: int, bod
     affected = []
     if topic.gives and before and (before.statement, before.option, before.outcome) != (row.statement, row.option, row.outcome):
         affected = mark_changed(s, project_id, topic.gives, f"змінилось рішення «{topic.title}»", skip=topic_id)
-    if outcome == "check":
+    if outcome == "check" or (outcome == "agreed" and topic.slot == "audience" and topic.many):
         for text in lines(statement) if topic.many else [statement]:
             publish(s, "HypothesisProposed", {"project_id": project_id, "text": text, "step": n, "topic": topic.title})
     publish(s, "JourneyDecided", {"project_id": project_id, "step": n, "topic_id": topic_id, "slot": topic.slot, "outcome": outcome})

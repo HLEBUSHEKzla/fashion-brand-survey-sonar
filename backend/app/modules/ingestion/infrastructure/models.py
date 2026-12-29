@@ -21,6 +21,22 @@ class RespondentRow(Base):
     transcript_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     # Закриті відповіді форми (шкали, вибір, ціна) — для кількісних методик і сегментів
     answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    audience: Mapped[str] = mapped_column(String(12), default="")            # own | strangers | "" — ще не знаємо
+    seconds: Mapped[float | None] = mapped_column(Float, default=None)       # скільки людина заповнювала анкету
+    versions: Mapped[dict | None] = mapped_column(JSON, default=dict)        # яку версію запитання вона побачила
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ImportRow(Base):
+    """Підсумок імпорту файлу. Відповідей неповнолітніх не зберігаємо, лише їхню кількість."""
+
+    __tablename__ = "imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    file: Mapped[str] = mapped_column(String(200))
+    people: Mapped[int] = mapped_column(Integer, default=0)
+    minors: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

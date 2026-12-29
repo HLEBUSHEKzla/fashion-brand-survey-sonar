@@ -1,8 +1,12 @@
+from statistics import median
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.modules.ingestion.domain.quality import find_duplicates, respondent_flags, sample_warnings
-from app.modules.ingestion.infrastructure.models import FragmentRow, RespondentRow
+from app.modules.ingestion.infrastructure.models import FragmentRow, ImportRow, RespondentRow
+
+from app.shared.events import answer
 
 
 def respondents(s: Session, project_id: int) -> list[dict]:
@@ -15,7 +19,7 @@ def respondents(s: Session, project_id: int) -> list[dict]:
     return [
         {"id": r.id, "code": r.code, "source_type": r.source_type, "source_file": r.source_file, "service": r.service,
          "speaker_roles": r.speaker_roles, "transcript_verified": r.transcript_verified, "answers": r.answers,
-         "fragments": counts.get(r.id, 0)}
+         "audience": r.audience or "", "seconds": r.seconds, "versions": r.versions or {}, "fragments": counts.get(r.id, 0)}
         for r in rows
     ]
 
@@ -58,15 +62,37 @@ def duplicates(s: Session, project_id: int) -> dict[str, str]:
     return find_duplicates({k: " ".join(v) for k, v in texts.items()})
 
 
+def groups(s: Session, project_id: int) -> dict:
+    """Кого вже почули: своїх, незнайомих і тих, про кого не знаємо. Копії анкет людей не додають."""
+    copies = duplicates(s, project_id)
+    people = [r for r in respondents(s, project_id) if r["code"] not in copies]
+    count = lambda kind: sum(r["audience"] == kind for r in people)  # noqa: E731
+    files = list(s.scalars(select(ImportRow).where(ImportRow.project_id == project_id)))
+    minors, adults = sum(f.minors for f in files), sum(f.people for f in files)
+    return {"people": len(people), "own": count("own"), "strangers": count("strangers"), "unknown": count(""),
+            "talks": sum(r["source_type"] != "form" for r in people), "minors": minors, "minors_share": minors / (minors + adults) if minors else 0.0}
+
+
+def _facts(s: Session, payload: dict) -> dict:
+    g = groups(s, payload["project_id"])
+    return {"people": g["people"], "strangers": g["strangers"], "minors_share": g["minors_share"]}
+
+
+answer("JourneyFacts", _facts)
+
+
 def data_quality(s: Session, project_id: int, questions: dict[str, dict]) -> dict:
     texts: dict[str, list[str]] = {}
     for f in fragments(s, project_id, limit=100000):
         texts.setdefault(f["respondent"], []).append(f["text"])
     dup = duplicates(s, project_id)
     out, by_source = [], {}
-    for r in respondents(s, project_id):
+    everyone = respondents(s, project_id)
+    times = [r["seconds"] for r in everyone if r["seconds"]]
+    usual = median(times) if times else None
+    for r in everyone:
         by_source[r["source_type"]] = by_source.get(r["source_type"], 0) + 1
-        flags = respondent_flags(texts.get(r["code"], []), r["answers"], questions) if r["source_type"] == "form" else []
+        flags = respondent_flags(texts.get(r["code"], []), r["answers"], questions, r["seconds"], usual) if r["source_type"] == "form" else []
         if r["code"] in dup:
             flags.insert(0, {"kind": "duplicate", "duplicate_of": dup[r["code"]],
                              "note": f"Відповіді майже повністю збігаються з {dup[r['code']]}. У доказах вони рахуються як одна людина."})

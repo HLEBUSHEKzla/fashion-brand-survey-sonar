@@ -6,8 +6,12 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.llm.api import get_gateway
+from app.modules.projects.api import get_context
 from app.modules.survey_plan.domain.services import Finding, structural_findings
+from app.modules.survey_plan.domain.starter import add_check, starter_plan
 from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
+from app.shared.db import SessionLocal
+from app.shared.events import subscribe
 from app.shared.prompts import load_prompt
 
 
@@ -114,4 +118,62 @@ def add_cvi(s: Session, project_id: int, expert: str, ratings: dict[str, int]) -
     s.execute(delete(CviRatingRow).where(CviRatingRow.project_id == project_id, CviRatingRow.expert == expert))
     s.add_all(CviRatingRow(project_id=project_id, expert=expert, question_id=q, rating=int(r))
               for q, r in ratings.items() if 1 <= int(r) <= 4)
+    s.commit()
+
+
+# ---------- шлях створення бренду ----------
+
+def draft_plan(s: Session, project_id: int, author: str = "") -> dict:
+    """Чернетка анкети з припущень засновників. Уже складену анкету не замінює."""
+    plan = get_plan(s, project_id) or {}
+    if plan.get("questions"):
+        raise ValueError("Анкета вже є. Її можна правити, а не починати спочатку")
+    known = [h["text"] for h in plan.get("hypotheses", [])]
+    fresh = starter_plan(get_context(s, project_id).goods, known)
+    save_plan(s, project_id, fresh, author, "чернетка")
+    return fresh
+
+
+def add_plan_check(s: Session, project_id: int, kind: str, author: str = "") -> dict:
+    plan = get_plan(s, project_id)
+    if not plan or not plan.get("questions"):
+        raise ValueError("Спершу складіть або завантажте анкету")
+    plan = add_check(plan, kind, get_context(s, project_id).goods)
+    save_plan(s, project_id, plan, author, "додано перевірку")
+    return plan
+
+
+def propose_hypothesis(s: Session, project_id: int, text: str, note: str = "") -> bool:
+    """Те, що команда вирішила перевірити, стає гіпотезою плану. Повтор не додається."""
+    plan = json.loads(json.dumps(get_plan(s, project_id) or {"title": "", "goals": [], "hypotheses": [], "questions": []}))
+    hyps = plan.setdefault("hypotheses", [])
+    if not text.strip() or any(h["text"].strip().lower() == text.strip().lower() for h in hyps):
+        return False
+    n, used = len(hyps) + 1, {h["id"] for h in hyps}
+    while f"H{n}" in used:
+        n += 1
+    hyps.append({"id": f"H{n}", "goal_id": "", "text": text.strip(), "from": note})
+    save_plan(s, project_id, plan, "", f"гіпотеза із зустрічі: {note}" if note else "гіпотеза із зустрічі")
+    return True
+
+
+def _on_hypothesis(p: dict) -> None:
+    with SessionLocal() as s:
+        propose_hypothesis(s, p["project_id"], p["text"], p.get("topic", ""))
+
+
+subscribe("HypothesisProposed", _on_hypothesis)
+
+
+def set_importance(s: Session, project_id: int, hypothesis_id: str, importance: int) -> None:
+    """Наскільки все зламається, якщо припущення хибне: 1 — майже ні, 3 — ідея впаде."""
+    if importance not in (1, 2, 3):
+        raise ValueError("Важливість: 1, 2 або 3")
+    plan = json.loads(json.dumps(get_plan(s, project_id) or {}))
+    h = next((h for h in plan.get("hypotheses", []) if h["id"] == hypothesis_id), None)
+    if h is None:
+        raise KeyError(hypothesis_id)
+    h["importance"] = importance
+    row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == project_id))
+    row.plan = plan  # нової версії анкети це не варте
     s.commit()

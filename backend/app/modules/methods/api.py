@@ -9,7 +9,7 @@ from app.modules.methods.domain.calculators.agreement import (
     needs_recode,
 )
 from app.modules.methods.domain.calculators.bootstrap import bootstrap_ci
-from app.modules.methods.domain.calculators.confidence import Concern, confidence
+from app.modules.methods.domain.calculators.confidence import LABELS, Concern, confidence
 from app.modules.methods.domain.calculators.cvi import (
     ItemCVI,
     PlanCVI,
@@ -223,6 +223,7 @@ __all__ = [
     "paired_p_value",
     "Concern",
     "confidence",
+    "LABELS",
     # А17
     "faithfulness",
     "unsupported_indices",

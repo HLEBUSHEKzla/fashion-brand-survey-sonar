@@ -4,9 +4,29 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.methods.api import item_cvi, s_cvi_ave
+from app.modules.projects.api import get_context
+from app.modules.survey_plan.domain.starter import CHECKS, balance, missing_checks
 from app.modules.survey_plan.infrastructure.models import AuditFindingRow, CviRatingRow, PlanVersionRow, SurveyPlanRow
+from app.shared.events import answer
 
 _SEV = {"high": 0, "medium": 1, "low": 2}
+
+
+def checks(s: Session, project_id: int) -> dict:
+    """Чого бракує анкеті: баланс минулого й майбутнього і перевірки, які можна додати одним натиском."""
+    row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == project_id))
+    plan = row.plan if row else None
+    goods = get_context(s, project_id).goods
+    return {"has_plan": bool(plan and plan.get("questions")), "balance": balance(plan), "hypotheses": (plan or {}).get("hypotheses", []),
+            "add": [{"kind": k, "why": CHECKS[k]["why"], "text": CHECKS[k]["question"]["text"].format(goods=goods)} for k in missing_checks(plan)[:3]]}
+
+
+def _facts(s: Session, payload: dict) -> dict:
+    row = s.scalar(select(SurveyPlanRow).where(SurveyPlanRow.project_id == payload["project_id"]))
+    return balance(row.plan if row else None)
+
+
+answer("JourneyFacts", _facts)
 
 
 def audit(s: Session, project_id: int) -> dict:

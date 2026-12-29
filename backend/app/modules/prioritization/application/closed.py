@@ -54,7 +54,7 @@ class FormalizeOut(BaseModel):
     items: list[Formula]
 
 
-def _forms(s: Session, project_id: int) -> tuple[list[dict], list[dict], dict[str, dict]]:
+def _forms(s: Session, project_id: int, with_codes: bool = False) -> tuple[list[dict], list[dict], dict[str, dict]]:
     questions = question_index(get_plan(s, project_id))
     flags = {r["code"]: [f["kind"] for f in r["flags"]] for r in data_quality(s, project_id, questions)["respondents"]}
     rows, excluded = [], []
@@ -65,7 +65,7 @@ def _forms(s: Session, project_id: int) -> tuple[list[dict], list[dict], dict[st
         if why:
             excluded.append({"code": r["code"], "reason": EXCLUDE[why]})
         else:
-            rows.append(r["answers"])
+            rows.append({"code": r["code"], "answers": r["answers"]} if with_codes else r["answers"])
     return rows, excluded, questions
 
 
@@ -127,8 +127,10 @@ def _binary(questions: dict[str, dict], rows: list[dict]) -> list[tuple[str, str
     for qid, q in questions.items():
         if q.get("type") not in ("single", "multi", "likert") or q.get("method") == "attention_check":
             continue
-        top = [str(i) for i in range(4, 6)]
-        choices = [("оцінка 4–5", top)] if q["type"] == "likert" else [(o, [o]) for o in q.get("options") or []]
+        # верх шкали — її останні дві поділки з п'яти, для 0–10 це 8–10
+        high = int((q.get("scale") or {}).get("max", 5))
+        top = [str(i) for i in range(high - high // 5, high + 1)]
+        choices = [(f"оцінка {top[0]}–{top[-1]}", top)] if q["type"] == "likert" else [(o, [o]) for o in q.get("options") or []]
         for label, options in choices:
             out.append((qid, label, [criteria.picks(r[qid], options) if str(r.get(qid, "")).strip() else None for r in rows]))
     return out

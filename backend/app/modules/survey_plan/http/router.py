@@ -5,7 +5,10 @@ from sqlalchemy.orm import Session
 from app.modules.identity.api import Role, project_access
 from app.modules.survey_plan.api import (
     add_cvi,
+    add_plan_check,
     audit,
+    checks,
+    draft_plan,
     get_plan,
     plan_version,
     plan_versions,
@@ -44,6 +47,29 @@ def put_plan(project_id: int, plan: dict, user=Depends(project_access(Role.ANALY
         raise HTTPException(422, "Ідентифікатори питань повторюються")
     save_plan(s, project_id, plan, user.name)
     return {"ok": True}
+
+
+@router.get("/checks")
+def read_checks(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    return checks(s, project_id)
+
+
+@router.post("/draft")
+def post_draft(project_id: int, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    try:
+        draft_plan(s, project_id, user.name)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    return checks(s, project_id)
+
+
+@router.post("/checks/{kind}")
+def post_check(project_id: int, kind: str, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    try:
+        add_plan_check(s, project_id, kind, user.name)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return checks(s, project_id)
 
 
 @router.get("/audit")

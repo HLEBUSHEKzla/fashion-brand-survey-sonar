@@ -1,15 +1,21 @@
 """Публічний фасад survey_plan."""
 from app.modules.survey_plan.application.commands import (
     add_cvi,
+    add_plan_check,
+    draft_plan,
     get_plan,
+    propose_hypothesis,
     resolve_finding,
     restore_version,
     run_audit,
     save_plan,
+    set_importance,
 )
-from app.modules.survey_plan.application.queries import audit, biased_questions, cvi, plan_version, plan_versions
+from app.modules.survey_plan.application.queries import audit, biased_questions, checks, cvi, plan_version, plan_versions
+from app.modules.survey_plan.domain.starter import BOUGHT, is_style
 
-__all__ = ["save_plan", "get_plan", "run_audit", "add_cvi", "audit", "cvi", "question_index", "biased_questions",
+__all__ = ["draft_plan", "set_importance", "add_plan_check", "propose_hypothesis", "checks", "BOUGHT", "is_style",
+           "save_plan", "get_plan", "run_audit", "add_cvi", "audit", "cvi", "question_index", "biased_questions",
            "resolve_finding", "restore_version", "plan_version", "plan_versions"]
 
 

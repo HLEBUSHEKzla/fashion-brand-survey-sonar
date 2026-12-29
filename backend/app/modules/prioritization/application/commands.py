@@ -9,24 +9,30 @@ from sqlalchemy.orm import Session
 
 from app.modules.analysis.api import nmf_supported, side, theme_rows
 from app.modules.coding.api import assignments
-from app.modules.ingestion.api import corpus_documents, data_quality, duplicates, fragments
-from app.modules.llm.api import ModelRole, documents_block, get_gateway
+from app.modules.ingestion.api import corpus_documents, data_quality, duplicates, fragments, respondents, suspicious
+from app.modules.llm.api import LLMOutputError, ModelRole, documents_block, get_gateway
 from app.modules.methods.api import (
     Concern,
     Evidence,
     confidence,
     evidence_level,
     is_verbatim,
+    LABELS,
     min_supporters,
     paired_p_value,
+    removal_margin,
     signal_fragility,
     top_k_frequency,
     wilson_interval,
 )
+from app.modules.prioritization.application.behavior import tests_of
 from app.modules.prioritization.application.closed import check_hypotheses
+from app.modules.prioritization.domain.claims import CEILING, KIND_LABELS, ceiling, final_level, guess_kind
 from app.modules.prioritization.infrastructure.models import HypothesisCheckRow, SignalRow
 from app.modules.projects.api import get_context
 from app.modules.survey_plan.api import biased_questions, get_plan, question_index
+from app.shared.db import SessionLocal
+from app.shared.events import collect, subscribe
 from app.shared.prompts import load_prompt
 
 
@@ -108,7 +114,7 @@ def confirm_refutations(found: dict[str, list[dict]], claims: dict[str, str], by
 
 # ---------- сигнали ----------
 
-def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]] | None = None) -> int:
+def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]] | None = None, run_id: int | None = None) -> int:
     rows = assignments(s, project_id)
     themes = theme_rows(s, project_id)
     frags = {f["code"]: f for f in fragments(s, project_id, limit=100000)}
@@ -116,7 +122,9 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
     dup = duplicates(s, project_id)  # повтор чужої анкети рахується як та сама людина
     person = lambda r: dup.get(r, r)  # noqa: E731
     quality = data_quality(s, project_id, question_index(get_plan(s, project_id)))
-    flagged = {r["code"] for r in quality["respondents"]}
+    flagged = {r["code"] for r in quality["respondents"] if suspicious(r["flags"])}
+    knows = {r["code"]: r["audience"] for r in respondents(s, project_id)}
+    corrected = {x.claim: x.claim_kind for x in s.scalars(select(SignalRow).where(SignalRow.project_id == project_id)) if x.kind_by == "person"}
 
     def weak_reason(a) -> str:
         """Чому цитата не додає прихильника. Власна розповідь у відповідь на навідне питання лишається доказом."""
@@ -174,6 +182,10 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
         people = set(solid)
         counter_people = {person(c["respondent"]) for c in counter.values()}
         support[th.key] = list(people - counter_people)
+        # скільки людей мали б помилитися, щоб висновок утратив рівень
+        holds = lambda left, ev=evidence, need=level: int(evidence_level([e for e in ev if e.respondent_id in left]).level) >= need  # noqa: E731
+        everyone = {e.respondent_id for e in evidence}
+        margin = removal_margin(sorted(people), lambda left, ev=everyone, ppl=people: holds((ev - ppl) | left)) if level > 1 else 0
         low, high = wilson_interval(len(people), len(sample)) if sample else (0.0, 0.0)
 
         seen, ev_out = set(), []
@@ -192,7 +204,9 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
             fragility={"top_respondent": frag.top_respondent, "top_share": round(frag.top_share, 3), "fragile": frag.fragile,
                        "survives_each_removal": frag.survives_each_removal, "reasons": frag.reasons} if frag else {},
             nmf_supported=nmf_supported(th), unknowns=th.unknowns, review={},
-            extra={"share": {"k": len(people), "n": len(sample), "value": round(len(people) / len(sample), 3) if sample else 0,
+            claim_kind=corrected.get(th.claim) or guess_kind(th.claim), kind_by="person" if th.claim in corrected else "code",
+            extra={"words_level": level, "margin": {"people": margin, "of": len(people)}, "audience": _audience(people, knows),
+                   "share": {"k": len(people), "n": len(sample), "value": round(len(people) / len(sample), 3) if sample else 0,
                              "low": round(low, 3), "high": round(high, 3)},
                    "counter_check": {"searched": refutations is not None, "fragments": len(frags), "respondents": len(sample),
                                      "found": len(counter_people)},
@@ -212,11 +226,100 @@ def build_signals(s: Session, project_id: int, refutations: dict[str, list[dict]
             sig.top_k_fragile = sig.theme_key in ranked and freq[sig.theme_key] < TOP_STABLE
             sig.extra = {**sig.extra, "top": {"k": k, "frequency": round(freq[sig.theme_key], 2)}}
     _rank_ties(signals)
-    update_confidence(signals)
+    _name_kinds(signals, project_id, run_id)
+    for sig in signals:
+        settle(s, sig)
+    update_confidence(s, signals)
     s.execute(delete(SignalRow).where(SignalRow.project_id == project_id))
     s.add_all(signals)
     s.commit()
     return len(signals)
+
+
+def _audience(people: set[str], knows: dict[str, str]) -> dict:
+    kinds = [knows.get(p, "") for p in people]
+    return {"own": kinds.count("own"), "strangers": kinds.count("strangers"), "unknown": kinds.count("")}
+
+
+class KindOut(BaseModel):
+    key: str
+    kind: str
+
+
+class KindsOut(BaseModel):
+    items: list[KindOut]
+
+
+def _name_kinds(sigs: list[SignalRow], project_id: int, run_id: int | None) -> None:
+    """Вид твердження пропонує модель. Без неї лишається здогад за словами, а виправлене людиною не чіпаємо."""
+    todo = [x for x in sigs if x.kind_by != "person"]
+    if not todo:
+        return
+    system, _ = load_prompt("prioritization", "kinds")
+    data = [{"key": x.key, "claim": x.claim} for x in todo]
+    try:
+        res = get_gateway().run(task="prioritization.kinds", system=system, schema=KindsOut, effort="low", max_tokens=4000,
+                                user=f"<claims>\n{json.dumps(data, ensure_ascii=False, indent=1)}\n</claims>\nВизнач вид кожного твердження.",
+                                project_id=project_id, run_id=run_id)
+    except LLMOutputError:
+        return
+    named = {i.key: i.kind for i in res.parsed.items if i.kind in KIND_LABELS}
+    for x in todo:
+        if x.key in named:
+            x.claim_kind, x.kind_by = named[x.key], "model"
+
+
+# ---------- рівень: слова, вчинки, стеля ----------
+
+def words_level(row: SignalRow) -> int:
+    """Рівень за словами, до стелі. У старих записів він збігається з показаним."""
+    return (row.extra or {}).get("words_level") or min(row.level, 3)
+
+
+def settle(s: Session, row: SignalRow) -> None:
+    """Показаний рівень складається зі слів, перевірок вчинком і стелі за видом твердження."""
+    tests = [{"rung": t.rung, "audience": t.audience, "outcome": t.outcome} for t in tests_of(s, row.project_id, row.claim)]
+    aud = (row.extra or {}).get("audience") or {}
+    own_only = bool(aud.get("own")) and not aud.get("strangers") and not aud.get("unknown")
+    cap = ceiling(row.claim_kind or guess_kind(row.claim), [t for t in tests if t["outcome"] == "passed"], own_only)
+    base = words_level(row)
+    row.level = final_level(base, tests, cap["level"])
+    row.level_label = LEVEL_LABELS[row.level]
+    kept = [r for r in row.reasons or [] if not r.startswith(CEILING)]
+    capped = base > row.level and not any(t["outcome"] == "failed" for t in tests)
+    row.reasons = [*kept, f"{CEILING}{LEVEL_LABELS[cap['level']]}, бо {cap['reason']}."] if capped else kept
+    set_extra(row, words_level=base, ceiling={**cap, "label": LEVEL_LABELS[cap["level"]]}, own_only=own_only)
+
+
+def set_kind(s: Session, project_id: int, signal_id: int, kind: str) -> None:
+    x = s.get(SignalRow, signal_id)
+    if x is None or x.project_id != project_id:
+        raise KeyError(signal_id)
+    if kind not in KIND_LABELS:
+        raise ValueError(f"Вид твердження: {', '.join(KIND_LABELS.values())}")
+    x.claim_kind, x.kind_by = kind, "person"
+    settle(s, x)
+    s.commit()
+
+
+def resettle(s: Session, project_id: int, claim: str | None = None) -> None:
+    """Перерахувати рівні після тесту або після того, як людей позначили своїми чи незнайомими."""
+    knows = {r["code"]: r["audience"] for r in respondents(s, project_id)}
+    sigs = list(s.scalars(select(SignalRow).where(SignalRow.project_id == project_id)))
+    for x in sigs:
+        if claim is None or x.claim == claim:
+            set_extra(x, audience=_audience(set((x.extra or {}).get("people", [])), knows))
+            settle(s, x)
+    update_confidence(s, sigs)
+    s.commit()
+
+
+def _on_audience(p: dict) -> None:
+    with SessionLocal() as s:
+        resettle(s, p["project_id"])
+
+
+subscribe("AudienceChanged", _on_audience)
 
 
 def _rank_ties(signals: list[SignalRow]) -> None:
@@ -252,29 +355,54 @@ def _concerns(x: SignalRow) -> list[Concern]:
     return out
 
 
-def update_confidence(sigs: list[SignalRow]) -> None:
+def update_confidence(s: Session, sigs: list[SignalRow]) -> None:
+    """Чуже дослідження, що суперечить висновку, рівня не змінює, а довіру знижує на один крок."""
+    outside = _outside(s, sigs[0].project_id) if sigs else {}
     for x in sigs:
         cs = _concerns(x)
-        set_extra(x, confidence={"label": confidence(cs), "concerns": [{"component": COMPONENTS[c.component], "serious": c.serious, "reason": c.reason} for c in cs]})
+        label = confidence(cs)
+        notes = [{"component": COMPONENTS[c.component], "serious": c.serious, "reason": c.reason} for c in cs]
+        note = outside.get(x.claim)
+        if note:
+            label = LABELS[max(0, LABELS.index(label) - 1)]
+            notes.append({"component": "чужі дослідження", "serious": True, "reason": note})
+        set_extra(x, confidence={"label": label, "concerns": notes})
+
+
+def _on_outside(p: dict) -> None:
+    """Звірка з дослідженнями завершилась: переглянути довіру до висновків, яким вона суперечить."""
+    with SessionLocal() as s:
+        sigs = list(s.scalars(select(SignalRow).where(SignalRow.project_id == p["project_id"])))
+        update_confidence(s, sigs)
+        s.commit()
+
+
+def _outside(s: Session, project_id: int) -> dict[str, str]:
+    return {k: v for part in collect(s, "ExternalContradictions", {"project_id": project_id}) for k, v in part.items()}
+
+
+subscribe("ExternalEvidenceChecked", _on_outside)
 
 
 def set_extra(row: SignalRow, **fields) -> None:
     row.extra = {**(row.extra or {}), **fields}
 
 
-def set_level(row: SignalRow, level: int, reason: str) -> None:
-    row.level, row.level_label = level, LEVEL_LABELS[level]
+def set_level(s: Session, row: SignalRow, level: int, reason: str) -> None:
+    """Змінює рівень за словами. Стеля й перевірки вчинком накладаються поверх нього."""
+    set_extra(row, words_level=min(level, 3))
     row.reasons = [*row.reasons, reason]
+    settle(s, row)
 
 
 def apply_skeptic(s: Session, signal_id: int, verdict: dict) -> None:
     """Скептик може лише знизити рівень. Підняти його здатні тільки нові дані."""
     row = s.get(SignalRow, signal_id)
     row.skeptic = verdict
-    if verdict["verdict"] == "fails" and row.level > 1:
-        set_level(row, 1, "Скептик: докази не підтримують висновок у такому формулюванні — рівень знижено до гіпотези.")
-    elif verdict["verdict"] == "weakens" and row.level > 2:
-        set_level(row, 2, "Скептик: висновок ширший за докази — «підтверджено» знято.")
+    if verdict["verdict"] == "fails" and words_level(row) > 1:
+        set_level(s, row, 1, "Скептик: докази не підтримують висновок у такому формулюванні — рівень знижено до гіпотези.")
+    elif verdict["verdict"] == "weakens" and words_level(row) > 2:
+        set_level(s, row, 2, "Скептик: висновок ширший за докази — «підтверджено» знято.")
     s.commit()
 
 
@@ -317,7 +445,7 @@ def enrich_signals(s: Session, project_id: int, run_id: int | None = None) -> in
                       brand_fit={"verdict": i.brand_fit if i.brand_fit in FIT else "unknown", "reason": i.brand_fit_reason},
                       reactions=[r.model_dump() for r in i.reactions[:3]])
     prioritize(sigs)
-    update_confidence(sigs)
+    update_confidence(s, sigs)
     s.commit()
     return len(items)
 
@@ -352,22 +480,6 @@ def review_signal(s: Session, project_id: int, signal_id: int, status: str, note
     s.commit()
 
 
-def record_behavior(s: Session, project_id: int, signal_id: int, kind: str, description: str, n: int, passed: bool, by: str) -> None:
-    """Поведінковий тест: єдиний шлях до четвертого рівня. Провал тесту знижує рівень до гіпотези."""
-    x = s.get(SignalRow, signal_id)
-    if x is None or x.project_id != project_id:
-        raise KeyError(signal_id)
-    if kind not in ("preorder", "clicks", "waitlist", "sales") or n < 1 or len(description.strip()) < 5:
-        raise ValueError("Вкажіть вид тесту, кількість людей і що саме перевіряли")
-    set_extra(x, behavior={"kind": kind, "description": description.strip(), "n": n, "passed": passed, "by": by})
-    if not passed:
-        set_level(x, 1, f"Поведінковий тест (n = {n}) не підтвердив сигнал.")
-    elif x.level >= 2:
-        set_level(x, 4, f"Поведінковий тест (n = {n}) підтвердив сигнал.")
-    else:
-        x.reasons = [*x.reasons, f"Поведінковий тест (n = {n}) пройдено, але даних респондентів замало: рівень не піднято."]
-    s.commit()
-
 
 def apply_wave2(s: Session, project_id: int, findings: dict[str, dict]) -> None:
     """findings: ключ сигналу → {n, finding, effect: supports|contradicts|unclear}. Лише для справжніх відповідей."""
@@ -376,10 +488,10 @@ def apply_wave2(s: Session, project_id: int, findings: dict[str, dict]) -> None:
         if not f or (x.extra or {}).get("wave2") == f:
             continue
         set_extra(x, wave2=f)
-        if f["effect"] == "contradicts" and x.level > 1:
-            set_level(x, x.level - 1, f"Друга хвиля (n = {f['n']}) суперечить: {f['finding']}")
-        elif f["effect"] == "supports" and x.level == 2 and (x.skeptic or {}).get("verdict") != "fails":
-            set_level(x, 3, f"Друга хвиля (n = {f['n']}) підтримує: {f['finding']}")
+        if f["effect"] == "contradicts" and words_level(x) > 1:
+            set_level(s, x, words_level(x) - 1, f"Друга хвиля (n = {f['n']}) суперечить: {f['finding']}")
+        elif f["effect"] == "supports" and words_level(x) == 2 and (x.skeptic or {}).get("verdict") != "fails":
+            set_level(s, x, 3, f"Друга хвиля (n = {f['n']}) підтримує: {f['finding']}")
     s.commit()
 
 

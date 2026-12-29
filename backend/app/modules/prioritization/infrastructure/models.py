@@ -1,4 +1,6 @@
-from sqlalchemy import JSON, Boolean, Integer, String, Text
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.db import Base
@@ -29,6 +31,32 @@ class SignalRow(Base):
     # частка з інтервалом, пріоритет, JTBD, попередній Кано, відповідність ДНК, реакції, друга хвиля, поведінка
     extra: Mapped[dict | None] = mapped_column(JSON, default=dict)
     review: Mapped[dict | None] = mapped_column(JSON, default=dict)  # рішення людини щодо сигналу
+    # Що саме стверджуємо: experience | cause | future. Від цього залежить стеля рівня
+    claim_kind: Mapped[str] = mapped_column(String(12), default="")
+    kind_by: Mapped[str] = mapped_column(String(12), default="")  # model | person | code
+
+
+class BehaviorTestRow(Base):
+    """Вчинок замість слів. Поріг записують до даних, висновок рахує код."""
+
+    __tablename__ = "behavior_tests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(Integer, index=True)
+    claim: Mapped[str] = mapped_column(Text)                           # тест тримається за твердження: після нового аналізу ключі сигналів інші
+    rung: Mapped[int] = mapped_column(Integer)                         # сходинка 3–7
+    audience: Mapped[str] = mapped_column(String(12), default="")      # own | strangers
+    what: Mapped[str] = mapped_column(Text, default="")                # що саме перевіряли
+    p0: Mapped[float | None] = mapped_column(Float, default=None)      # поріг невдачі
+    p1: Mapped[float | None] = mapped_column(Float, default=None)      # на що сподіваємось
+    planned: Mapped[int | None] = mapped_column(Integer, default=None)
+    threshold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    seen: Mapped[int | None] = mapped_column(Integer, default=None)
+    did: Mapped[int | None] = mapped_column(Integer, default=None)
+    outcome: Mapped[str] = mapped_column(String(12), default="open")   # open | passed | failed | between | few
+    note: Mapped[str] = mapped_column(Text, default="")
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    by: Mapped[str] = mapped_column(String(120), default="")
 
 
 class HypothesisCheckRow(Base):

@@ -12,6 +12,8 @@ DUPLICATE_SIMILARITY = 0.5
 MIN_WORDS_FOR_DUPLICATE = 20
 SHORT_WORDS = 3
 MIN_SCALES = 5
+FAST_SHARE = 1 / 3  # те саме число, що й у методиці attention_checks
+SURE_SIGNS = {"attention", "duplicate"}  # досить однієї такої ознаки, решти треба дві
 
 _WORD = re.compile(r"[\w'’]+")
 
@@ -49,8 +51,10 @@ def attention_expected(question: dict) -> str | None:
     return question.get("expected") or (m.group(1) if m else None)
 
 
-def respondent_flags(texts: list[str], answers: dict, questions: dict[str, dict]) -> list[dict]:
+def respondent_flags(texts: list[str], answers: dict, questions: dict[str, dict], seconds: float | None = None, usual: float | None = None) -> list[dict]:
     flags = []
+    if seconds is not None and usual and seconds < usual * FAST_SHARE:
+        flags.append({"kind": "fast", "note": f"Анкету заповнено за {seconds:g} с, зазвичай на неї йде {usual:g} с."})
     for qid, q in questions.items():
         want = attention_expected(q) if q.get("method") == "attention_check" else None
         if want and answers.get(qid) and str(answers[qid]).strip().lower() != want.strip().lower():
@@ -67,6 +71,12 @@ def respondent_flags(texts: list[str], answers: dict, questions: dict[str, dict]
     if low is not None and high is not None and low >= high:
         flags.append({"kind": "inconsistent", "note": f"«Підозріло дешево» ({low:g}) не менше за «надто дорого» ({high:g})."})
     return flags
+
+
+def suspicious(flags: list[dict]) -> bool:
+    """Анкета навмання: провалене питання на увагу, копія або дві слабші ознаки разом."""
+    kinds = {f["kind"] for f in flags}
+    return bool(kinds & SURE_SIGNS) or len(kinds & {"fast", "straightlining", "inconsistent"}) >= 2
 
 
 def sample_warnings(by_source: dict[str, int]) -> list[str]:

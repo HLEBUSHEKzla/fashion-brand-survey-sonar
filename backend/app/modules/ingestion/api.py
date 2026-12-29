@@ -1,9 +1,10 @@
 """Публічний фасад ingestion."""
-from app.modules.ingestion.application.commands import delete_respondent, edit_fragment, import_file, update_respondent
-from app.modules.ingestion.application.queries import data_quality, duplicates, fragment_index, fragments, respondents
+from app.modules.ingestion.application.commands import delete_respondent, edit_fragment, import_file, set_audience, update_respondent
+from app.modules.ingestion.application.queries import data_quality, duplicates, fragment_index, fragments, groups, respondents
 from app.modules.ingestion.domain.anonymizer import Anonymizer
+from app.modules.ingestion.domain.quality import suspicious
 
-__all__ = ["import_file", "edit_fragment", "delete_respondent", "data_quality", "duplicates", "update_respondent", "fragments", "respondents", "fragment_index", "Anonymizer", "corpus_documents"]
+__all__ = ["set_audience", "groups", "suspicious", "import_file", "edit_fragment", "delete_respondent", "data_quality", "duplicates", "update_respondent", "fragments", "respondents", "fragment_index", "Anonymizer", "corpus_documents"]
 
 
 def corpus_documents(frags: list[dict]) -> list[dict]:

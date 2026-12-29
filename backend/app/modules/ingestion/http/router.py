@@ -8,8 +8,10 @@ from app.modules.ingestion.api import (
     delete_respondent,
     edit_fragment,
     fragments,
+    groups,
     import_file,
     respondents,
+    set_audience,
     update_respondent,
 )
 from app.modules.integrations.api import fetch_sheet_csv
@@ -25,7 +27,13 @@ class SheetIn(BaseModel):
     url: str
 
 
+class AudienceIn(BaseModel):
+    codes: list[str]
+    audience: str
+
+
 class RespondentPatch(BaseModel):
+    audience: str | None = None
     transcript_verified: bool | None = None
     speaker_roles: dict[str, str] | None = None
 
@@ -36,13 +44,13 @@ class FragmentPatch(BaseModel):
 
 
 @router.post("/files")
-async def upload(project_id: int, file: UploadFile = File(...), user=Depends(project_access(Role.ANALYST)),
+async def upload(project_id: int, file: UploadFile = File(...), audience: str = "", user=Depends(project_access(Role.ANALYST)),
                  s: Session = Depends(get_session)):
     data = await file.read()
     if len(data) > MAX_FILE:
         raise HTTPException(413, "Файл більший за 10 МБ")
     try:
-        return import_file(s, project_id, file.filename or "upload.txt", data, question_index(get_plan(s, project_id)))
+        return import_file(s, project_id, file.filename or "upload.txt", data, question_index(get_plan(s, project_id)), audience)
     except (ValueError, UnicodeDecodeError) as exc:
         raise HTTPException(422, f"Не вдалося прочитати файл: {exc}")
 
@@ -67,10 +75,26 @@ def patch_respondent(project_id: int, respondent_id: int, body: RespondentPatch,
     if body.speaker_roles and any(v not in ("interviewer", "respondent") for v in body.speaker_roles.values()):
         raise HTTPException(422, "Роль може бути interviewer або respondent")
     try:
-        update_respondent(s, project_id, respondent_id, body.transcript_verified, body.speaker_roles)
+        update_respondent(s, project_id, respondent_id, body.transcript_verified, body.speaker_roles, body.audience)
     except KeyError:
         raise HTTPException(404, "Респондента не знайдено")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
     return {"ok": True}
+
+
+@router.get("/people")
+def get_people(project_id: int, user=Depends(project_access()), s: Session = Depends(get_session)):
+    """Хто ці люди для бренду. Самих відповідей тут немає."""
+    return {**groups(s, project_id), "list": [{k: r[k] for k in ("id", "code", "source_type", "source_file", "audience")} for r in respondents(s, project_id)]}
+
+
+@router.put("/people/audience")
+def put_audience(project_id: int, body: AudienceIn, user=Depends(project_access(Role.FOUNDER)), s: Session = Depends(get_session)):
+    try:
+        return {"changed": set_audience(s, project_id, body.codes, body.audience)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
 
 
 @router.get("/fragments")

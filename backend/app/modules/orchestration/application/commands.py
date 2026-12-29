@@ -89,7 +89,7 @@ def _themes_and_signals(s: Session, project_id: int, run_id: int) -> dict:
     n = build_themes(s, project_id, run_id)
     # окремий прохід по всьому корпусу лише за спростуваннями
     refutations = find_refutations(s, project_id, run_id)
-    return {"themes": n, "signals": build_signals(s, project_id, refutations),
+    return {"themes": n, "signals": build_signals(s, project_id, refutations, run_id),
             "refutations": sum(len(v) for v in refutations.values())}
 
 
