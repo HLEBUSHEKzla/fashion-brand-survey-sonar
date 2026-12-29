@@ -1,6 +1,6 @@
 # Архітектура Сонара
 
-Сонар — модульний моноліт: один застосунок FastAPI і один деплой, усередині 19 модулів. Обґрунтування лежить у [docs/TZ.md](docs/TZ.md), розділ «Модульна архітектура». Тут коротка карта того, що є в коді.
+Сонар — модульний моноліт: один застосунок FastAPI і один деплой, усередині 23 модулі. Обґрунтування лежить у [docs/TZ.md](docs/TZ.md), розділ «Модульна архітектура», а для шляху бренду в [docs/TZ_BRAND.md](docs/TZ_BRAND.md), розділ 10. Тут коротка карта того, що є в коді.
 
 ## Карта модулів
 
@@ -11,26 +11,30 @@
 | [`methods`](backend/app/modules/methods/README.md) | реєстр методик і калькулятори | немає |
 | [`llm`](backend/app/modules/llm/README.md) | шлюз до Claude: бюджет, кеш, схеми, журнал вартості | llm_calls |
 | [`survey_plan`](backend/app/modules/survey_plan/README.md) | план опитування, етап 0, CVI, версії плану | survey_plans, plan_versions, audit_findings, cvi_ratings |
-| [`ingestion`](backend/app/modules/ingestion/README.md) | форми, інтерв'ю, розшифровки, знеособлення, якість даних | respondents, fragments |
+| [`ingestion`](backend/app/modules/ingestion/README.md) | форми, інтерв'ю, розшифровки, знеособлення, якість даних | respondents, imports, fragments |
 | [`integrations`](backend/app/modules/integrations/README.md) | Google Таблиці | немає |
 | [`coding`](backend/app/modules/coding/README.md) | кодбук, кодування, перевірка цитат, надійність, золотий набір | codebooks, code_assignments, gold_codings, coding_notes, reliability_runs |
 | [`analysis`](backend/app/modules/analysis/README.md) | теми, NMF, крива насичення, глибинний шар | themes, insights, topic_models, saturation |
-| [`prioritization`](backend/app/modules/prioritization/README.md) | пошук спростувань, сигнали, рівні, гіпотези команди | signals, hypothesis_checks |
+| [`prioritization`](backend/app/modules/prioritization/README.md) | пошук спростувань, сигнали, рівні, гіпотези команди, перевірка слів ділом, зв'язки між відповідями | signals, hypothesis_checks, behavior_tests |
 | [`strategy`](backend/app/modules/strategy/README.md) | скептик, альтернативи, бізнес-картка | alternatives |
 | [`quant`](backend/app/modules/quant/README.md) | друга хвиля | wave2 |
 | [`search`](backend/app/modules/search/README.md) | чат з корпусом | chat_messages |
 | [`knowledge`](backend/app/modules/knowledge/README.md) | база знань і перевірка тверджень | kb_documents |
 | [`ideas`](backend/app/modules/ideas/README.md) | банк ідей | ideas |
 | [`competitors`](backend/app/modules/competitors/README.md) | конкуренти за рівнями ринку | competitors |
-| [`research`](backend/app/modules/research/README.md) | пошук в інтернеті | search_runs |
+| [`research`](backend/app/modules/research/README.md) | пошук в інтернеті, звірка висновків з науковими працями | search_runs, external_evidence |
 | [`orchestration`](backend/app/modules/orchestration/README.md) | конвеєр, точки рішення, журнал рішень, демо-набір | pipeline_runs, human_decisions |
 | [`reporting`](backend/app/modules/reporting/README.md) | звіт у Markdown і таблиці CSV | немає |
+| [`journey`](backend/app/modules/journey/README.md) | шлях із 11 кроків: підготовка, зустрічі, рішення, вказівки, прогнози | journey_answers, journey_meetings, journey_decisions, journey_hints, journey_findings, journey_checks, journey_sheets, forecasts |
+| [`brandbook`](backend/app/modules/brandbook/README.md) | книга бренду, платформа, портрети, назви, звірка текстів | brand_platforms, brand_drafts, brand_names |
+| [`finance`](backend/app/modules/finance/README.md) | собівартість, канали, рух грошей, бізнес-план, чернетка заявки | finance_models |
+| [`collection`](backend/app/modules/collection/README.md) | дошка настрою, речі, матриця, зразки, попит, продажі | collection_items, item_tests, need_links, images, sales_snapshots |
 
 `shared`: конфігурація, сесія БД, шина подій з таблицею `outbox`, промпти, обмеження частоти запитів.
 
 `app/seed.py` є окремою командою на рівні збирання застосунку, як і `main.py`: наповнює тестовий проєкт із `backend/seed/knitwear` через `api.py` модулів і не викликає модель.
 
-БД локально SQLite, у docker-compose і на Render PostgreSQL. Alembic поки немає: `models_registry.init_db` створює таблиці й дописує пізніші колонки. Чекпойнти графа лежать окремо, в SQLite-файлі `checkpoints.db`, також коли основна БД PostgreSQL.
+БД локально SQLite, у docker-compose і на Render PostgreSQL. Схему змінює Alembic (`backend/migrations`): під час старту `init_db` перевіряє версію бази, для наявного файлу SQLite спершу робить копію поруч (`sonar.before-….db`) і лише тоді оновлює. Чекпойнти графа лежать окремо, в SQLite-файлі `checkpoints.db`, також коли основна БД PostgreSQL.
 
 ## Залежності
 
@@ -41,25 +45,62 @@ orchestration  → survey_plan, ingestion, coding, analysis, prioritization, str
                  competitors, knowledge, projects, llm
 reporting      → survey_plan, ingestion, coding, analysis, prioritization, strategy, quant,
                  orchestration, projects
-quant          → analysis, prioritization, strategy, llm, methods
-ideas          → prioritization, competitors, knowledge, projects, llm
+brandbook      → journey, prioritization, competitors, knowledge, search, projects, llm, methods
+collection     → journey, finance, prioritization, ideas, projects, methods
+finance        → journey, projects, methods
+journey        → identity, projects, llm, methods
+quant          → analysis, prioritization, strategy, projects, llm, methods
+ideas          → prioritization, competitors, knowledge, search, projects, llm, methods
 competitors    → research, projects, llm
 strategy       → prioritization, projects, llm
+research       → prioritization, ingestion, identity, projects, llm, methods
 prioritization → analysis, coding, ingestion, survey_plan, projects, llm, methods
-analysis       → coding, ingestion, llm, methods
-coding         → ingestion, llm, methods
+analysis       → coding, ingestion, projects, llm, methods
+coding         → ingestion, projects, llm, methods
 knowledge      → search, llm
-search         → ingestion, llm, methods
-survey_plan    → llm, methods
-research       → llm
+search         → ingestion, projects, llm, methods
+survey_plan    → projects, llm, methods
 ingestion      → integrations, survey_plan (лише HTTP-рівень)
 HTTP-рівень    → identity
 усі            → shared
 ```
 
-`methods` і `llm` не залежать від предметних модулів. Контракти [import-linter](backend/.importlinter) перевіряють чистоту `methods`, незалежність `llm` і те, що `domain/` п'яти модулів не імпортують один одного: `cd backend && lint-imports`. Правило «лише через `api.py`» для решти шарів ці контракти не перевіряють.
+`methods` і `llm` не залежать від предметних модулів. Контракти [import-linter](backend/.importlinter) перевіряють чистоту `methods`, незалежність `llm` і те, що `domain/` шести модулів не імпортують один одного, а `journey` не імпортує жодного предметного модуля: `cd backend && lint-imports`. Правило «лише через `api.py`» для решти шарів ці контракти не перевіряють.
 
-Події: `ingestion` → `coding` (`FragmentChanged`, `RespondentDeleted`), `projects` → `orchestration` (`ProjectDeleting`). `FragmentsCreated` і `WaveResultsImported` публікуються без підписників. Обробники виконуються синхронно, помилка обробника лише пишеться в лог, а подія лишається в `outbox` недоставленою.
+Події: `ingestion` → `coding` (`FragmentChanged`, `RespondentDeleted`), `projects` → `orchestration` (`ProjectDeleting`). `FragmentsCreated` і `WaveResultsImported` публікуються без підписників. Шлях додав свої: `JourneyDecided`, `JourneySheetChanged`, `JourneyAnswersSent`, `MeetingStarting` (слухають `brandbook`, `finance`, `collection`), `HypothesisProposed` (`survey_plan`), `AudienceChanged` і `ExternalEvidenceChecked` (`prioritization`). Обробники виконуються синхронно, помилка обробника лише пишеться в лог, а подія лишається в `outbox` недоставленою.
+
+### Запит до всіх модулів одразу
+
+Шляху потрібні факти з усього проєкту, але імпортувати предметні модулі йому не можна. Тому крім подій є запит: `collect("JourneyFacts", …)` питає всіх, хто підписався через `answer(...)`, і складає відповіді докупи.
+
+| Запит | Навіщо | Хто відповідає |
+| --- | --- | --- |
+| `JourneyFacts` | числа й ознаки, за якими рахується стан кроку і вказівки | survey_plan, ingestion, analysis, prioritization, competitors, research, brandbook, finance, collection |
+| `JourneyTexts` | матеріали кроку, в яких мусить знайтися цитата моделі | analysis, prioritization, competitors, brandbook, finance, collection |
+| `JourneyEvidence` | на чому тримається висновок у точці рішення | prioritization, finance, collection |
+| `BookPages` | блоки сторінок книги | finance, collection |
+| `ChatSources` | рішення команди для відповідей чату | brandbook |
+| `ExternalContradictions` | де наукові праці суперечать висновку | research |
+
+### Кеш читання
+
+Екран кроку збирає факти з дев'яти модулів. Щоб не рахувати їх щоразу, функції лише для читання позначено `@until_written` ([revision.py](backend/app/shared/revision.py)): результат живе до першого запису в базу, але не довше десяти хвилин. Для SQLite враховано й зміну файлу іншим процесом. Кеш лежить у пам'яті процесу.
+
+## Шлях бренду
+
+Одинадцять кроків описано у файлах `journey/templates/step01.yaml` … `step11.yaml`; пакети для категорій і ситуацій лежать поряд, у `packs/`.
+
+```
+підготовка (кожен сам) ─▶ надіслати ─▶ зустріч (тема за темою) ─▶ рішення ─▶ книга бренду
+                                                                      │
+          наступні кроки ◀─ залежні рішення «перегляньте» ◀──────────┘
+```
+
+- Стан кроку і вказівки з позначкою `code` рахує код, модель для них не потрібна.
+- Чужі відповіді сервер не віддає, доки людина не надіслала свої. Закриті відповіді не йдуть ні в модель, ні в книгу, ні у вивантаження.
+- Рішення з кроків складають платформу бренду. Вона замінює текстове поле ДНК у промптах.
+- У трьох точках (аудиторія, гроші, партія) друга модель шукає заперечення, не бачачи міркувань першої.
+- Прогнози записуються до результату й звіряються з фактом на кроці 10.
 
 ## Як проходить дослідження
 
@@ -98,6 +139,12 @@ audit ─▶ ingest ─▶ [рішення: дані] ─▶ codebook ─▶ [р
 | Довіра за мотивами CERQual | Словесна оцінка з причинами за чотирма компонентами |
 | Скептик | Факторизований CoVe: на перевірочні питання модель відповідає за цитатами, не бачачи висновку. Вердикт може лише знизити рівень |
 | NMF | Тема порівнюється з порогом випадкового збігу |
+| Свої й незнайомі | Висновок, що тримається лише на своїй аудиторії, не піднімається вище «сигналу» |
+| Вид твердження | Досвід, причина або майбутнє. Слова про майбутнє не піднімаються вище «сигналу», навіть коли анкети й інтерв'ю збіглися |
+| Перевірка ділом | Поріг записано до результату, «пройдено» рахує код. Замало людей означає «даних замало», а не провал |
+| Запас міцності | Скільки людей мають відповісти інакше, щоб висновок змінився |
+| Наукові праці | Шукаються після наших висновків, з каталогу OpenAlex і Crossref, без назви бренду й чисел у запиті. Рівень не піднімають, суперечність знижує довіру щонайбільше на крок |
+| Зв'язки між відповідями | Точний тест Фішера з поправкою на кількість порівнянь. Показано як «може бути збіг», на рівень не впливають |
 | Людина | Чотири точки рішення, відхилені людиною сигнали далі не йдуть |
 
 Межі цих захистів:

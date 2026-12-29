@@ -10,7 +10,10 @@ from app.shared.config import get_settings
 
 WINDOW = 60
 # запити, які викликають модель і коштують грошей
-_PAID = re.compile(r"/(chat|research|pipeline/run|audit/run|pilot|assess|analyze|check)$")
+_PAID = re.compile(
+    r"/(chat|research|research/literature|pipeline/run|audit/run|pilot|assess|analyze|check"
+    r"|clarify|materials|meeting|objections|book/checks|book/people|book/propositions)$"
+)
 _hits: dict[tuple[str, str], deque] = defaultdict(deque)
 
 
